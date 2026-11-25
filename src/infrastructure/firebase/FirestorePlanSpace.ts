@@ -16,13 +16,13 @@ import {
 import { db } from './config';
 import { migrate } from '@infrastructure/persistence/migrate';
 import { diffPlan, PLAN_COLLECTIONS, type PlanDiff } from '@application/use-cases/roomDiff';
-import type { PlanState, PlanCollectionKey } from '@domain/entities/types';
+import type { PlanState, SyncCollectionKey } from '@domain/entities/types';
 
 const MAX_BATCH_OPS = 500;
 const SAFE_DOC_BYTES = 900 * 1024;
 const HARD_DOC_BYTES = 1_040_000;
 
-const ATTACHMENT_FIELD: Partial<Record<PlanCollectionKey, string>> = {
+const ATTACHMENT_FIELD: Partial<Record<SyncCollectionKey, string>> = {
   tasks: 'attachment',
   shopping: 'image',
   seserahan: 'image',
@@ -43,8 +43,8 @@ interface QuerySnap {
 
 export interface PlanSpacePaths {
   root: Ref;
-  collection(key: PlanCollectionKey): CollectionReference;
-  item(key: PlanCollectionKey, id: string): Ref;
+  collection(key: SyncCollectionKey): CollectionReference;
+  item(key: SyncCollectionKey, id: string): Ref;
 }
 
 export interface PlanSpaceHandlers {
@@ -72,7 +72,7 @@ function chunk<T>(items: T[], size: number): T[][] {
 async function writeBigItem(
   ref: Ref,
   item: { id: string } & Record<string, unknown>,
-  coll: PlanCollectionKey,
+  coll: SyncCollectionKey,
   onTooLarge?: () => void,
 ): Promise<void> {
   if (byteLength(item) <= HARD_DOC_BYTES) {
@@ -190,7 +190,7 @@ export async function connectPlanSpace(
   let baseline: PlanState | null = null;
   let hydrated = false;
   let docSeen = false;
-  const seenCollections = new Set<PlanCollectionKey>();
+  const seenCollections = new Set<SyncCollectionKey>();
 
   const emit = () => {
     if (!docSeen || seenCollections.size !== PLAN_COLLECTIONS.length) return;

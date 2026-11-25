@@ -49,7 +49,8 @@ service cloud.firestore {
             'seserahan',
             'shopping',
             'contacts',
-            'guests'
+            'guests',
+            'trash'
           ];
       }
 
@@ -77,6 +78,7 @@ service cloud.firestore {
       match /shopping/{docId}  { allow read, write: if signedIn(); }
       match /contacts/{docId}  { allow read, write: if signedIn(); }
       match /guests/{docId}    { allow read, write: if signedIn(); }
+      match /trash/{docId}     { allow read, write: if signedIn(); }
 
       // Presence: everyone in the room sees who else is here, but a client may
       // only write the doc named after its own auth uid — no impersonating a

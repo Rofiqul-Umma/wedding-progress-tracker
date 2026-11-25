@@ -1,12 +1,13 @@
 import type {
   PlanState,
   PlanCollectionKey,
+  SyncCollectionKey,
   Settings,
   Wedding,
 } from '@domain/entities/types';
 
 /** The plan arrays that sync as per-item documents in any remote plan space. */
-export const PLAN_COLLECTIONS: PlanCollectionKey[] = [
+export const PLAN_COLLECTIONS: SyncCollectionKey[] = [
   'vendors',
   'budget',
   'tasks',
@@ -14,6 +15,7 @@ export const PLAN_COLLECTIONS: PlanCollectionKey[] = [
   'shopping',
   'contacts',
   'guests',
+  'trash',
 ];
 
 /** Backward-compatible room name; rooms and personal accounts sync the same data. */
@@ -29,7 +31,7 @@ export interface CollectionDelta {
 
 /** The minimal set of Firestore changes between two whole plan states. */
 export interface PlanDiff {
-  collections: Record<PlanCollectionKey, CollectionDelta>;
+  collections: Record<SyncCollectionKey, CollectionDelta>;
   /** Present only when the settings singleton changed. */
   settings?: Settings;
   /** Present only when the wedding singleton changed. */
@@ -69,15 +71,15 @@ function diffCollection<T extends { id: string }>(
  * diffs, so they merge without clobbering each other.
  */
 export function diffPlan(prev: PlanState, next: PlanState): PlanDiff {
-  const collections = {} as Record<PlanCollectionKey, CollectionDelta>;
+  const collections = {} as Record<SyncCollectionKey, CollectionDelta>;
   let isEmpty = true;
 
   for (const key of ROOM_COLLECTIONS) {
     // Each `prev[key]`/`next[key]` is a distinct entity array; the diff only
     // relies on the shared `id`, so widen to that common shape.
     const delta = diffCollection(
-      prev[key] as { id: string }[],
-      next[key] as { id: string }[],
+      (prev[key] ?? []) as { id: string }[],
+      (next[key] ?? []) as { id: string }[],
     );
     collections[key] = delta;
     if (delta.upserts.length || delta.deletes.length) isEmpty = false;
@@ -124,6 +126,7 @@ export function summarizePlanDiff(diff: PlanDiff): DiffPushSummary | null {
   if (diff.isEmpty) return null;
 
   for (const key of PLAN_COLLECTIONS) {
+    if (key === 'trash') continue;
     const delta = diff.collections[key];
     if (delta.upserts.length > 0) {
       return {

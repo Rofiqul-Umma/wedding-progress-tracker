@@ -183,6 +183,15 @@ export interface Settings {
   lang: Lang;
 }
 
+/** A soft-deleted entity held in trash for restoration or permanent removal. */
+export interface TrashItem {
+  id: string;
+  collection: PlanCollectionKey;
+  label: string;
+  deletedAt: number;
+  data: Record<string, unknown>;
+}
+
 /** The entire persisted application state. */
 export interface PlanState {
   settings: Settings;
@@ -194,6 +203,7 @@ export interface PlanState {
   shopping: ShoppingItem[];
   contacts: Contact[];
   guests: Guest[];
+  trash?: TrashItem[];
 }
 
 /** The array-typed collections of a plan (used for generic CRUD). */
@@ -205,3 +215,6 @@ export type PlanCollectionKey =
   | 'shopping'
   | 'contacts'
   | 'guests';
+
+/** Collections synced as per-item documents in remote plan spaces. */
+export type SyncCollectionKey = PlanCollectionKey | 'trash';

@@ -749,4 +749,16 @@ export const id = {
     contact: 'Kontak',
     guest: 'Tamu',
   },
+  trash: {
+    title: 'Baru dihapus',
+    note: 'Item yang dihapus disimpan di sini selama 30 hari sebelum dihapus permanen.',
+    empty: 'Sampah kosong.',
+    restore: 'Pulihkan',
+    deleteForever: 'Hapus permanen',
+    emptyTrash: 'Kosongkan sampah',
+    confirmEmpty: 'Hapus permanen semua item di sampah? Tindakan ini tidak bisa dibatalkan.',
+    emptied: 'Sampah dikosongkan',
+    untitled: 'Item tanpa nama',
+    deletedAt: 'Dihapus {{date}}',
+  },
 } as const;

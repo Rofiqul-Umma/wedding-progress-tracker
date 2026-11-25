@@ -1,39 +1,53 @@
 import { useTranslation } from 'react-i18next';
 import { usePlan } from '@presentation/state/PlanStore';
 import { useToast } from '@presentation/hooks/useToast';
-import { toggleTaskDone, deleteTask, insertTask } from '@application/use-cases/tasks';
+import { toggleTaskDone, deleteTask } from '@application/use-cases/tasks';
 import {
   toggleBudgetPaid,
   deleteBudgetItem,
-  insertBudgetItem,
 } from '@application/use-cases/budget';
 import {
   cycleSeserahanStatus,
   deleteSeserahan,
-  insertSeserahan,
   toggleSeserahanContent,
 } from '@application/use-cases/seserahan';
 import {
   cycleShoppingStatus,
   deleteShopping,
-  insertShopping,
 } from '@application/use-cases/shopping';
-import { deleteVendor, insertVendor } from '@application/use-cases/vendors';
-import { deleteContact, insertContact } from '@application/use-cases/contacts';
+import { deleteVendor } from '@application/use-cases/vendors';
+import { deleteContact } from '@application/use-cases/contacts';
 import {
   deleteGuest,
-  insertGuest,
   cycleGuestRsvp,
 } from '@application/use-cases/guests';
+import {
+  emptyTrash,
+  insertAndUntrash,
+  moveToTrash,
+  permanentlyDeleteFromTrash,
+  restoreFromTrash,
+} from '@application/use-cases/trash';
 import {
   nextRsvpStatus,
   nextSeserahanStatus,
   nextShoppingStatus,
 } from '@domain/value-objects/status';
+import type { PlanCollectionKey, PlanState } from '@domain/entities/types';
 import { seed, sampleGuests } from '@infrastructure/persistence/seed';
 import { migrate } from '@infrastructure/persistence/migrate';
 import { clearData, serializePlan } from '@application/use-cases/data';
 import { isValidImport } from '@application/dto/importValidation';
+
+const ENTITY_LABEL_KEY: Record<PlanCollectionKey, string> = {
+  vendors: 'entity.vendor',
+  budget: 'entity.expense',
+  tasks: 'entity.task',
+  seserahan: 'entity.seserahan',
+  shopping: 'entity.shopping',
+  contacts: 'entity.contact',
+  guests: 'entity.guest',
+};
 
 /**
  * Imperative plan mutations that pair a pure use case with a toast (and, for
@@ -81,94 +95,48 @@ export function usePlanActions() {
     }
   }
 
-  function deleteShoppingAction(id: string) {
-    const r = deleteShopping(state, id);
+  function softDelete<T extends { id: string }>(
+    collection: PlanCollectionKey,
+    remove: (s: PlanState, id: string) => { state: PlanState; removed: T | null; index: number },
+    id: string,
+  ) {
+    const r = remove(state, id);
     if (!r.removed) return;
     const removed = r.removed;
-    setState(r.state);
-    toast(t('toast.removed', { label: t('entity.shopping') }), {
+    const label = t(ENTITY_LABEL_KEY[collection]);
+    setState(moveToTrash(r.state, collection, removed));
+    toast(t('toast.removed', { label }), {
       icon: 'delete',
       action: t('toast.undo'),
       onAction: () => {
-        setState((s) => insertShopping(s, removed, r.index));
-        toast(t('toast.restoredItem', { label: t('entity.shopping') }));
+        setState((s) => insertAndUntrash(s, collection, removed, r.index));
+        toast(t('toast.restoredItem', { label }));
       },
     });
+  }
+
+  function deleteShoppingAction(id: string) {
+    softDelete('shopping', deleteShopping, id);
   }
 
   function deleteVendorAction(id: string) {
-    const r = deleteVendor(state, id);
-    if (!r.removed) return;
-    const removed = r.removed;
-    setState(r.state);
-    toast(t('toast.removed', { label: t('entity.vendor') }), {
-      icon: 'delete',
-      action: t('toast.undo'),
-      onAction: () => {
-        setState((s) => insertVendor(s, removed, r.index));
-        toast(t('toast.restoredItem', { label: t('entity.vendor') }));
-      },
-    });
+    softDelete('vendors', deleteVendor, id);
   }
 
   function deleteBudgetAction(id: string) {
-    const r = deleteBudgetItem(state, id);
-    if (!r.removed) return;
-    const removed = r.removed;
-    setState(r.state);
-    toast(t('toast.removed', { label: t('entity.expense') }), {
-      icon: 'delete',
-      action: t('toast.undo'),
-      onAction: () => {
-        setState((s) => insertBudgetItem(s, removed, r.index));
-        toast(t('toast.restoredItem', { label: t('entity.expense') }));
-      },
-    });
+    softDelete('budget', deleteBudgetItem, id);
   }
 
   function deleteTaskAction(id: string) {
-    const r = deleteTask(state, id);
-    if (!r.removed) return;
-    const removed = r.removed;
-    setState(r.state);
-    toast(t('toast.removed', { label: t('entity.task') }), {
-      icon: 'delete',
-      action: t('toast.undo'),
-      onAction: () => {
-        setState((s) => insertTask(s, removed, r.index));
-        toast(t('toast.restoredItem', { label: t('entity.task') }));
-      },
-    });
+    softDelete('tasks', deleteTask, id);
   }
 
   function deleteSeserahanAction(id: string) {
-    const r = deleteSeserahan(state, id);
-    if (!r.removed) return;
-    const removed = r.removed;
-    setState(r.state);
-    toast(t('toast.removed', { label: t('entity.seserahan') }), {
-      icon: 'delete',
-      action: t('toast.undo'),
-      onAction: () => {
-        setState((s) => insertSeserahan(s, removed, r.index));
-        toast(t('toast.restoredItem', { label: t('entity.seserahan') }));
-      },
-    });
+    softDelete('seserahan', deleteSeserahan, id);
   }
 
   function deleteContactAction(id: string) {
-    const r = deleteContact(state, id);
-    if (!r.removed) return;
-    const removed = r.removed;
-    setState(r.state);
-    toast(t('toast.removed', { label: t('entity.contact') }), {
-      icon: 'delete',
-      action: t('toast.undo'),
-      onAction: () => {
-        setState((s) => insertContact(s, removed, r.index));
-        toast(t('toast.restoredItem', { label: t('entity.contact') }));
-      },
-    });
+    softDelete('contacts', deleteContact, id);
   }
 
   function cycleGuestRsvpAction(id: string) {
@@ -181,18 +149,28 @@ export function usePlanActions() {
   }
 
   function deleteGuestAction(id: string) {
-    const r = deleteGuest(state, id);
-    if (!r.removed) return;
-    const removed = r.removed;
-    setState(r.state);
-    toast(t('toast.removed', { label: t('entity.guest') }), {
-      icon: 'delete',
-      action: t('toast.undo'),
-      onAction: () => {
-        setState((s) => insertGuest(s, removed, r.index));
-        toast(t('toast.restoredItem', { label: t('entity.guest') }));
-      },
+    softDelete('guests', deleteGuest, id);
+  }
+
+  function restoreTrashItem(trashId: string) {
+    let restoredCollection: PlanCollectionKey | null = null;
+    setState((s) => {
+      const res = restoreFromTrash(s, trashId);
+      restoredCollection = res.restored?.collection ?? null;
+      return res.state;
     });
+    if (restoredCollection) {
+      toast(t('toast.restoredItem', { label: t(ENTITY_LABEL_KEY[restoredCollection]) }));
+    }
+  }
+
+  function purgeTrashItem(trashId: string) {
+    setState((s) => permanentlyDeleteFromTrash(s, trashId));
+  }
+
+  function clearTrash() {
+    setState((s) => emptyTrash(s));
+    toast(t('trash.emptied'));
   }
 
   function loadSample() {
@@ -267,5 +245,8 @@ export function usePlanActions() {
     clearAll,
     exportData,
     importData,
+    restoreTrashItem,
+    purgeTrashItem,
+    clearTrash,
   };
 }

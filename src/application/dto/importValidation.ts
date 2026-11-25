@@ -8,6 +8,7 @@ const ARRAY_KEYS = [
   'shopping',
   'contacts',
   'guests',
+  'trash',
 ] as const;
 
 /**

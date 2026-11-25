@@ -2,15 +2,28 @@ import type {
   BudgetItem,
   Contact,
   Lang,
+  PlanCollectionKey,
   PlanState,
   SeserahanContent,
   SeserahanItem,
   ShoppingItem,
   Task,
+  TrashItem,
   Vendor,
   VendorItem,
 } from '@domain/entities/types';
 import { uid } from '@application/use-cases/id';
+import { pruneExpiredTrash } from '@application/use-cases/trash';
+
+const VALID_COLLECTIONS = new Set<PlanCollectionKey>([
+  'vendors',
+  'budget',
+  'tasks',
+  'seserahan',
+  'shopping',
+  'contacts',
+  'guests',
+]);
 
 type Obj = Record<string, unknown>;
 const asObj = (v: unknown): Obj => (v && typeof v === 'object' ? (v as Obj) : {});
@@ -140,6 +153,24 @@ export function migrate(input: unknown): PlanState {
             notes: str(g.notes),
           };
         })
+      : [],
+    trash: Array.isArray(s.trash)
+      ? pruneExpiredTrash(
+          (s.trash as Obj[])
+            .map((entry): TrashItem | null => {
+              const coll = str(entry.collection) as PlanCollectionKey;
+              if (!VALID_COLLECTIONS.has(coll)) return null;
+              if (!entry.data || typeof entry.data !== 'object') return null;
+              return {
+                id: str(entry.id) || uid(),
+                collection: coll,
+                label: str(entry.label),
+                deletedAt: num(entry.deletedAt),
+                data: entry.data as Record<string, unknown>,
+              };
+            })
+            .filter((entry): entry is TrashItem => entry !== null),
+        )
       : [],
   };
 }

@@ -101,5 +101,6 @@ export function seed(): PlanState {
       { id: uid(), name: 'Mom (Diane)', role: 'Family / Helper', phone: '(707) 555-0043', social: 'tiktok.com/@dianehelps', notes: 'Coordinating the rehearsal dinner.' },
     ],
     guests: sampleGuests(),
+    trash: [],
   };
 }

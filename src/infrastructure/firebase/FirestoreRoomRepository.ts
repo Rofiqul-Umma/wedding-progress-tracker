@@ -15,7 +15,7 @@ import {
 } from './FirestorePlanSpace';
 import { summarizePlanDiff } from '@application/use-cases/roomDiff';
 import { sendRoomPushNotification } from './messaging';
-import type { PlanState, PlanCollectionKey } from '@domain/entities/types';
+import type { PlanState, SyncCollectionKey } from '@domain/entities/types';
 import type {
   RoomRepository,
   RoomConnection,
@@ -32,8 +32,8 @@ function roomPaths(roomId: string): PlanSpacePaths {
   const root = doc(db, 'rooms', roomId);
   return {
     root,
-    collection: (key: PlanCollectionKey) => collection(root, key),
-    item: (key: PlanCollectionKey, id: string) => doc(root, key, id),
+    collection: (key: SyncCollectionKey) => collection(root, key),
+    item: (key: SyncCollectionKey, id: string) => doc(root, key, id),
   };
 }
 

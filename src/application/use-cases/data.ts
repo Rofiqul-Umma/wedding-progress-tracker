@@ -25,6 +25,7 @@ export function blankState(prev: Settings): PlanState {
     shopping: [],
     contacts: [],
     guests: [],
+    trash: [],
   };
 }
 

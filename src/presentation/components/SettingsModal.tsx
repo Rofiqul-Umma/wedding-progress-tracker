@@ -19,10 +19,20 @@ import { saveSettings } from '@application/use-cases/settings';
 import { CURRENCIES } from '@infrastructure/format/money';
 import { downloadBlob, planFileSlug } from '@presentation/lib/download';
 import { serializePlan } from '@application/use-cases/data';
-import type { Lang } from '@domain/entities/types';
+import type { Lang, PlanCollectionKey } from '@domain/entities/types';
 import { THEME_MODES, type ThemeMode } from '@domain/value-objects/theme';
 import type { PlanBackupMeta } from '@infrastructure/persistence/PlanBackupRepository';
 import { cn } from '@presentation/lib/cn';
+
+const TRASH_ENTITY_KEY: Record<PlanCollectionKey, string> = {
+  vendors: 'entity.vendor',
+  budget: 'entity.expense',
+  tasks: 'entity.task',
+  seserahan: 'entity.seserahan',
+  shopping: 'entity.shopping',
+  contacts: 'entity.contact',
+  guests: 'entity.guest',
+};
 
 export function SettingsModal({ onClose: close }: { onClose: () => void }) {
   const { t } = useTranslation();
@@ -33,11 +43,21 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
   const push = usePush();
   const { go } = useNav();
   const toast = useToast();
-  const { exportData, importData, loadSample, clearAll } = usePlanActions();
+  const {
+    exportData,
+    importData,
+    loadSample,
+    clearAll,
+    restoreTrashItem,
+    purgeTrashItem,
+    clearTrash,
+  } = usePlanActions();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [joinInput, setJoinInput] = useState('');
   const [backupsOpen, setBackupsOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const trashItems = state.trash ?? [];
   const inRoom = room.enabled && room.status === 'connected';
 
   const [currency, setCurrency] = useState(state.settings.currency);
@@ -455,6 +475,87 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
             hidden
             onChange={onImportFile}
           />
+          <div className="mt-1 grid gap-2 border-t border-line-2 pt-3">
+            <button
+              type="button"
+              aria-expanded={trashOpen}
+              aria-controls="settings-trash"
+              onClick={() => setTrashOpen((open) => !open)}
+              className="flex items-center gap-2 text-left text-xs font-bold text-muted transition-colors hover:text-ink"
+            >
+              <Icon
+                name="expand_more"
+                size={18}
+                className={cn('transition-transform', trashOpen && 'rotate-180')}
+              />
+              <span className="flex-1">{t('trash.title')}</span>
+              {trashItems.length > 0 && <Chip variant="gray">{trashItems.length}</Chip>}
+            </button>
+            {trashOpen && (
+              <div id="settings-trash" className="grid gap-2">
+                <p className="text-xs text-faint">{t('trash.note')}</p>
+                {trashItems.length ? (
+                  <>
+                    <div className="grid gap-2">
+                      {trashItems.map((entry) => (
+                        <div
+                          key={entry.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-line bg-panel/35 px-3 py-2"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <Chip variant="gray">{t(TRASH_ENTITY_KEY[entry.collection])}</Chip>
+                              <span className="truncate text-xs font-semibold text-ink">
+                                {entry.label || t('trash.untitled')}
+                              </span>
+                            </div>
+                            <div className="mt-0.5 text-[11px] text-faint">
+                              {t('trash.deletedAt', {
+                                date: new Intl.DateTimeFormat(undefined, {
+                                  dateStyle: 'medium',
+                                  timeStyle: 'short',
+                                }).format(entry.deletedAt),
+                              })}
+                            </div>
+                          </div>
+                          <div className="flex gap-1.5">
+                            <Button
+                              size="sm"
+                              icon="restore"
+                              onClick={() => restoreTrashItem(entry.id)}
+                            >
+                              {t('trash.restore')}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="dangerGhost"
+                              icon="delete_forever"
+                              aria-label={t('trash.deleteForever')}
+                              onClick={() => purgeTrashItem(entry.id)}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex justify-end">
+                      <Button
+                        size="sm"
+                        variant="dangerGhost"
+                        icon="delete_sweep"
+                        onClick={() => {
+                          if (window.confirm(t('trash.confirmEmpty'))) clearTrash();
+                        }}
+                      >
+                        {t('trash.emptyTrash')}
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-faint">{t('trash.empty')}</p>
+                )}
+              </div>
+            )}
+          </div>
           {account.enabled && (
             <div className="mt-1 grid gap-2 border-t border-line-2 pt-3">
               {/* Collapsed by default: safety backups are a break-glass tool, so

@@ -752,6 +752,18 @@ export const en = {
     contact: 'Contact',
     guest: 'Guest',
   },
+  trash: {
+    title: 'Recently deleted',
+    note: 'Deleted items stay here for 30 days before they are permanently removed.',
+    empty: 'Trash is empty.',
+    restore: 'Restore',
+    deleteForever: 'Delete forever',
+    emptyTrash: 'Empty trash',
+    confirmEmpty: 'Permanently delete all items in trash? This cannot be undone.',
+    emptied: 'Trash emptied',
+    untitled: 'Untitled item',
+    deletedAt: 'Deleted {{date}}',
+  },
 } as const;
 
 export type Resources = typeof en;
