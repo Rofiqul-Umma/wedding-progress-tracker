@@ -1,10 +1,54 @@
 rules_version = '2';
 
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid} (Firebase Auth UID of the plan owner)
+// Fields:
+//   - settings: map (optional) - user preferences (currency, lang)
+//   - wedding: map (optional) - wedding metadata (p1, p2, date, venue, budget, avatars)
+//   - schemaVersion: int (optional, 1..100) - cloud plan schema version
+//   - createdAt: timestamp (optional, immutable once set) - creation timestamp
+//   - updatedAt: timestamp (optional) - last update timestamp
+//   - initializedAt: timestamp (optional) - initial seed completion timestamp
+//   - activeRoomId: string (optional, <= 128 chars, owner-only write) - active room link
+//   - invitedEmails: list (optional, <= 20 entries, owner-only write) - lowercased partner emails
+//
+// Subcollections under users/{uid}:
+//   - vendors, budget, tasks, seserahan, shopping, contacts, guests, trash:
+//     Readable and writable by owner and verified invited collaborators.
+//   - pushTokens/{tokenId}:
+//     Owner-only read, create, update, delete (validated via isValidPushToken).
+//
+// Collection: invites
+// Document ID: {inviteId} (e.g. `${ownerUid}__${normalizedEmail}`)
+// Fields:
+//   - ownerUid: string (required, 1..128 chars, immutable) - inviting owner's UID
+//   - ownerName: string (required, <= 100 chars) - display name of owner
+//   - ownerEmail: string (required, <= 254 chars) - lowercased email of owner
+//   - invitedEmail: string (required, 3..254 chars) - lowercased email of invitee
+//   - createdAt: timestamp (required) - invite creation/refresh timestamp
+//
+// Collection: rooms
+// Document ID: {roomId} (unguessable shared room ID)
+// Subcollections: vendors, budget, tasks, seserahan, shopping, contacts, guests,
+//   trash, presence/{clientId}, pushTokens/{clientId}
+//
+// ===============================================================
+
 // Security model
 // --------------
-// Two kinds of plan space, both holding the same seven collections:
+// Three access patterns:
 //
-//   users/{uid}   private, readable only by the matching Google account
+//   users/{uid}   private by default, readable and editable by the matching
+//                 Google account or any verified Google account whose lowercased
+//                 email appears in the owner's `invitedEmails` list (collaborators
+//                 cannot alter `invitedEmails`, `activeRoomId`, or `pushTokens`).
+//   invites/{id}  email-scoped invitations allowing invitees to discover shared
+//                 plans; readable/deletable only by owner or verified invitee,
+//                 writable only by the owner matching `ownerUid`.
 //   rooms/{id}    shared by an unguessable id — anyone signed in who knows the
 //                 id may read and edit, matching the product's "open the link,
 //                 anyone edits" collaboration model. There is no per-room ACL.
@@ -16,6 +60,10 @@ rules_version = '2';
 // they keep `read` (the client subscribes with a collection query).
 service cloud.firestore {
   match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
     function signedIn() {
       return request.auth != null;
     }
@@ -23,6 +71,20 @@ service cloud.firestore {
     function isOwner(uid) {
       return request.auth != null && request.auth.uid == uid;
     }
+
+    function isInvitedCollaborator(ownerUid) {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/users/$(ownerUid))
+        && 'invitedEmails' in get(/databases/$(database)/documents/users/$(ownerUid)).data
+        && get(/databases/$(database)/documents/users/$(ownerUid)).data.invitedEmails is list
+        && request.auth.token.email.lower() in get(/databases/$(database)/documents/users/$(ownerUid)).data.invitedEmails;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
 
     function isValidPushToken(data) {
       return data.keys().hasOnly(['token', 'lang', 'currency', 'tzOffsetMin', 'updatedAt'])
@@ -33,15 +95,57 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // ---- Private personal plans -------------------------------------------
+    function isValidUserPlanDoc(data) {
+      return data.keys().hasOnly([
+          'settings',
+          'wedding',
+          'schemaVersion',
+          'createdAt',
+          'updatedAt',
+          'initializedAt',
+          'activeRoomId',
+          'invitedEmails'
+        ])
+        && (!('settings' in data) || (data.settings is map && data.settings.size() <= 20))
+        && (!('wedding' in data) || (data.wedding is map && data.wedding.size() <= 20))
+        && (!('schemaVersion' in data) || (data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 100))
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp)
+        && (!('initializedAt' in data) || data.initializedAt is timestamp)
+        && (!('activeRoomId' in data) || (data.activeRoomId is string && data.activeRoomId.size() <= 128))
+        && (!('invitedEmails' in data) || (data.invitedEmails is list && data.invitedEmails.size() <= 20));
+    }
+
+    function isValidInvite(data) {
+      return data.keys().hasAll(['ownerUid', 'ownerName', 'ownerEmail', 'invitedEmail', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'ownerName', 'ownerEmail', 'invitedEmail', 'createdAt'])
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.ownerName is string && data.ownerName.size() <= 100
+        && data.ownerEmail is string && data.ownerEmail.size() <= 254
+        && data.invitedEmail is string && data.invitedEmail.size() >= 3 && data.invitedEmail.size() <= 254
+        && data.createdAt is timestamp;
+    }
+
+    // ---- Private & email-collaborative personal plans ---------------------
     match /users/{uid} {
       // `get`, never `list`: a query over /users can't bind {uid}, so it is
       // denied either way — spelling it out keeps the intent from drifting.
-      allow get: if isOwner(uid);
-      allow create, update, delete: if isOwner(uid);
+      allow get: if isOwner(uid) || isInvitedCollaborator(uid);
+      allow create: if isOwner(uid)
+        && isValidUserPlanDoc(request.resource.data);
+      allow update: if isValidUserPlanDoc(request.resource.data)
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt)
+        && (
+          isOwner(uid)
+          || (
+            isInvitedCollaborator(uid)
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['invitedEmails', 'activeRoomId'])
+          )
+        );
+      allow delete: if isOwner(uid);
 
       match /{collectionName}/{docId} {
-        allow read, write: if isOwner(uid)
+        allow read, write: if (isOwner(uid) || isInvitedCollaborator(uid))
           && collectionName in [
             'vendors',
             'budget',
@@ -58,6 +162,35 @@ service cloud.firestore {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && isValidPushToken(request.resource.data);
       }
+    }
+
+    // ---- Email-based plan collaboration invites ---------------------------
+    match /invites/{inviteId} {
+      allow read: if signedIn()
+        && (
+          request.auth.uid == resource.data.ownerUid
+          || (
+            request.auth.token.email_verified == true
+            && request.auth.token.email is string
+            && request.auth.token.email.lower() == resource.data.invitedEmail
+          )
+        );
+      allow create: if signedIn()
+        && request.auth.uid == request.resource.data.ownerUid
+        && isValidInvite(request.resource.data);
+      allow update: if signedIn()
+        && request.auth.uid == resource.data.ownerUid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && isValidInvite(request.resource.data);
+      allow delete: if signedIn()
+        && (
+          request.auth.uid == resource.data.ownerUid
+          || (
+            request.auth.token.email_verified == true
+            && request.auth.token.email is string
+            && request.auth.token.email.lower() == resource.data.invitedEmail
+          )
+        );
     }
 
     // ---- Link-shared collaborative rooms ----------------------------------

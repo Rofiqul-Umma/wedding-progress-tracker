@@ -4,6 +4,7 @@ import { ModalShell } from '@presentation/components/ui/ModalShell';
 import { Button } from '@presentation/components/ui/Button';
 import { Icon } from '@presentation/components/ui/Icon';
 import { Avatar } from '@presentation/components/ui/Avatar';
+import { SegmentedFilter, type Segment } from '@presentation/components/ui/SegmentedFilter';
 import { useRoom } from '@presentation/state/RoomStore';
 import { useAccount } from '@presentation/state/AccountStore';
 import { usePlan } from '@presentation/state/PlanStore';
@@ -18,15 +19,30 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
   const { state } = usePlan();
   const toast = useToast();
 
+  const inRoom = room.enabled && room.status === 'connected' && !!room.roomId;
+  const [tab, setTab] = useState<'email' | 'link'>(() =>
+    !inRoom && account.user ? 'email' : 'link',
+  );
   const [joinInput, setJoinInput] = useState('');
+  const [inviteInput, setInviteInput] = useState('');
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteError, setInviteError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [leavingPrompt, setLeavingPrompt] = useState(false);
   const [savingCloud, setSavingCloud] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const inRoom = room.enabled && room.status === 'connected' && !!room.roomId;
   const shareUrl = room.roomId ? buildRoomUrl(room.roomId) : '';
   const canWebShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const viewingSharedPlan = Boolean(
+    account.user &&
+      account.activePlanOwnerUid &&
+      account.activePlanOwnerUid !== account.user.uid,
+  );
+  const tabOptions: Segment<'email' | 'link'>[] = [
+    { value: 'email', label: t('room.tabEmail') },
+    { value: 'link', label: t('room.tabLink') },
+  ];
 
   async function handleCopy() {
     if (!room.roomId) return;
@@ -131,6 +147,37 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
     }
   }
 
+  async function handleInviteEmail() {
+    setInviteError(null);
+    setInviteBusy(true);
+    try {
+      const res = await account.inviteEmail(inviteInput);
+      if (res.ok) {
+        setInviteInput('');
+        toast(t('room.inviteSent'));
+      } else if (res.reason === 'invalid') {
+        setInviteError(t('room.inviteInvalid'));
+      } else if (res.reason === 'self') {
+        setInviteError(t('room.inviteSelf'));
+      } else {
+        setInviteError(t('room.inviteFailed'));
+      }
+    } finally {
+      setInviteBusy(false);
+    }
+  }
+
+  async function handleRevokeEmail(email: string) {
+    setInviteBusy(true);
+    try {
+      const ok = await account.revokeEmail(email);
+      if (ok) toast(t('room.revoked'));
+      else toast(t('room.inviteFailed'));
+    } finally {
+      setInviteBusy(false);
+    }
+  }
+
   return (
     <ModalShell onClose={onClose} size="md" labelledBy="share-modal-title">
       <div className="px-6 pb-1 pt-[22px] max-[560px]:px-4 max-[560px]:pt-3.5">
@@ -143,6 +190,11 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
         >
           {inRoom ? t('room.shareTitle') : t('room.collaborateTitle')}
         </h3>
+        {!leavingPrompt && (
+          <div className="mt-3 flex min-w-0">
+            <SegmentedFilter options={tabOptions} value={tab} onChange={setTab} />
+          </div>
+        )}
       </div>
 
       <div className="grid gap-4 px-6 pb-4 pt-3 max-[560px]:px-4">
@@ -188,6 +240,155 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
               </Button>
             </div>
           </div>
+        ) : tab === 'email' ? (
+          /* Direct Google Account Email-Invite Collaboration (keeps auto-sync active) */
+          !account.user ? (
+            <>
+              <div className="grid gap-3 rounded-2xl border border-line bg-panel/35 p-4">
+                <p className="text-xs leading-relaxed text-muted">
+                  {t('room.emailSignInHint')}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="lime"
+                    icon="login"
+                    onClick={() => void account.signIn(state)}
+                    disabled={!account.enabled || account.status === 'signingIn'}
+                  >
+                    {t(account.status === 'signingIn' ? 'account.signingIn' : 'account.signIn')}
+                  </Button>
+                  <Button variant="ghost" icon="link" onClick={() => setTab('link')}>
+                    {t('room.tabLink')}
+                  </Button>
+                </div>
+              </div>
+              <div className="flex justify-end border-t border-line pt-3">
+                <Button variant="ghost" onClick={onClose}>
+                  {t('common.close')}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-xs leading-relaxed text-muted">{t('room.emailDesc')}</p>
+
+              {viewingSharedPlan && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-lime bg-lime-soft/50 px-3.5 py-2.5 text-xs">
+                  <span className="font-semibold text-ink">
+                    {t('room.sharedBy', { name: account.activePlanOwnerName || '' })}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => void account.switchPlanSpace(null)}
+                  >
+                    {t('room.backToMyPlan')}
+                  </Button>
+                </div>
+              )}
+
+              <div className="grid min-w-0 gap-2">
+                <label htmlFor="invite-email-input" className={LABEL}>
+                  {t('room.emailLabel')}
+                </label>
+                <div className="flex min-w-0 gap-2 max-[380px]:flex-col">
+                  <input
+                    id="invite-email-input"
+                    type="email"
+                    value={inviteInput}
+                    onChange={(e) => {
+                      setInviteInput(e.target.value);
+                      if (inviteError) setInviteError(null);
+                    }}
+                    placeholder={t('room.emailPlaceholder')}
+                    className={`${CONTROL} min-w-0 flex-1`}
+                  />
+                  <Button
+                    variant="lime"
+                    icon="mail"
+                    onClick={() => void handleInviteEmail()}
+                    disabled={inviteBusy || !inviteInput.trim()}
+                    className="flex-none max-[380px]:w-full"
+                  >
+                    {t('room.inviteAction')}
+                  </Button>
+                </div>
+                {inviteError && <p className="text-xs text-bad">{inviteError}</p>}
+              </div>
+
+              <div className="rounded-xl border border-line bg-panel/30 p-3.5">
+                <div className="text-xs font-semibold text-muted">{t('room.invitedList')}</div>
+                {account.invitedEmails.length ? (
+                  <div className="mt-2.5 grid gap-2">
+                    {account.invitedEmails.map((email) => (
+                      <div
+                        key={email}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-line bg-app px-3 py-2 text-xs"
+                      >
+                        <span className="min-w-0 truncate font-semibold text-ink">{email}</span>
+                        <Button
+                          size="sm"
+                          variant="dangerGhost"
+                          disabled={inviteBusy}
+                          onClick={() => void handleRevokeEmail(email)}
+                          className="flex-none"
+                        >
+                          {t('room.revokeAction')}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs text-faint">{t('room.invitedEmpty')}</p>
+                )}
+              </div>
+
+              {account.receivedInvites.length > 0 && (
+                <div className="rounded-xl border border-line bg-panel/30 p-3.5">
+                  <div className="text-xs font-semibold text-muted">{t('room.sharedWithYou')}</div>
+                  <div className="mt-2.5 grid gap-2">
+                    {account.receivedInvites.map((inv) => {
+                      const isCurrent = account.activePlanOwnerUid === inv.ownerUid;
+                      return (
+                        <div
+                          key={inv.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-app px-3 py-2 text-xs"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate font-semibold text-ink">
+                              {inv.ownerName || inv.ownerEmail}
+                            </div>
+                            {inv.ownerEmail && (
+                              <div className="truncate text-[11px] text-muted">{inv.ownerEmail}</div>
+                            )}
+                          </div>
+                          {isCurrent ? (
+                            <span className="rounded-full bg-lime-soft px-2.5 py-1 text-[11px] font-bold text-lime-ink">
+                              {t('room.viewingShared')}
+                            </span>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="default"
+                              onClick={() => void account.switchPlanSpace(inv.ownerUid)}
+                            >
+                              {t('room.openSharedPlan')}
+                            </Button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end border-t border-line pt-3">
+                <Button variant="ghost" onClick={onClose}>
+                  {t('common.close')}
+                </Button>
+              </div>
+            </>
+          )
         ) : inRoom ? (
           /* Active Collaborative Room View */
           <>

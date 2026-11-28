@@ -12,6 +12,7 @@ import type {
   AccountConnection,
   AccountHandlers,
   AccountUser,
+  SharedPlanInvite,
 } from '@domain/repositories/AccountRepository';
 import { decideAccountMigration } from '@application/use-cases/accountMigration';
 import { firebaseEnabled } from '@infrastructure/firebase/env';
@@ -48,6 +49,10 @@ interface AccountContextValue {
   connection: AccountConnection | null;
   backups: PlanBackupMeta[];
   activeRoomId: string | null;
+  activePlanOwnerUid: string | null;
+  activePlanOwnerName: string | null;
+  invitedEmails: string[];
+  receivedInvites: SharedPlanInvite[];
   signIn(local: PlanState): Promise<void>;
   signOut(): Promise<void>;
   retry(local: PlanState): Promise<void>;
@@ -57,6 +62,9 @@ interface AccountContextValue {
   restoreBackup(key: string): PlanState | null;
   saveToCloud(state: PlanState): Promise<boolean>;
   setActiveRoom(roomId: string | null): Promise<void>;
+  inviteEmail(email: string): Promise<{ ok: boolean; reason?: 'invalid' | 'self' | 'failed' }>;
+  revokeEmail(email: string): Promise<boolean>;
+  switchPlanSpace(ownerUid: string | null): Promise<void>;
 }
 
 const AccountContext = createContext<AccountContextValue | null>(null);
@@ -103,11 +111,17 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [connection, setConnection] = useState<AccountConnection | null>(null);
   const [backupList, setBackupList] = useState(() => backups.list());
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+  const [activePlanOwnerUid, setActivePlanOwnerUid] = useState<string | null>(null);
+  const [activePlanOwnerName, setActivePlanOwnerName] = useState<string | null>(null);
+  const [invitedEmails, setInvitedEmails] = useState<string[]>([]);
+  const [receivedInvites, setReceivedInvites] = useState<SharedPlanInvite[]>([]);
 
   const remoteHandlerRef = useRef<((state: PlanState) => void) | null>(null);
   const lastRemoteRef = useRef<PlanState | null>(null);
   const connectionRef = useRef<AccountConnection | null>(null);
   const userRef = useRef<AccountUser | null>(null);
+  const receivedInvitesRef = useRef(receivedInvites);
+  receivedInvitesRef.current = receivedInvites;
   const generationRef = useRef(0);
   const pausedRef = useRef(false);
   const initializingRef = useRef<string | null>(null);
@@ -124,6 +138,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       account: AccountUser,
       shouldHydrate: boolean,
       generation: number,
+      targetOwnerUid: string = account.uid,
     ): Promise<void> => {
       const { repo } = await loadAccount();
       if (generation !== generationRef.current || pausedRef.current) return;
@@ -136,7 +151,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         const isFirst = firstSnapshot;
         if (isFirst) {
           firstSnapshot = false;
-          if (!backups.setProvenance(account.uid, state)) {
+          if (targetOwnerUid === account.uid && !backups.setProvenance(account.uid, state)) {
             connected?.disconnect();
             setError('backupFailed');
             setStatus('error');
@@ -147,6 +162,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
           lastRemoteRef.current = state;
           remoteHandlerRef.current?.(state);
         }
+        setActivePlanOwnerUid(targetOwnerUid);
         setStatus('connected');
       };
       const handlers: AccountHandlers = {
@@ -163,7 +179,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
           setStatus('error');
         },
       };
-      connected = await repo.connect(account.uid, handlers);
+      connected = await repo.connect(targetOwnerUid, handlers);
       if (generation !== generationRef.current || pausedRef.current) {
         connected.disconnect();
         return;
@@ -199,6 +215,26 @@ export function AccountProvider({ children }: { children: ReactNode }) {
           if (generation === generationRef.current) {
             setActiveRoomId(storedRoom);
           }
+        }
+
+        if (generation === generationRef.current) {
+          setActivePlanOwnerUid(account.uid);
+          setActivePlanOwnerName(null);
+        }
+
+        try {
+          const [invited, received] = await Promise.all([
+            repo.getInvitedEmails(account.uid),
+            account.email
+              ? repo.listReceivedInvites(account.email)
+              : Promise.resolve([]),
+          ]);
+          if (generation === generationRef.current) {
+            setInvitedEmails(invited);
+            setReceivedInvites(received);
+          }
+        } catch (e) {
+          console.warn('[account] invite metadata load skipped', e);
         }
 
         const knownLocalMirror = backups.matchesProvenance(account.uid, local);
@@ -277,6 +313,11 @@ export function AccountProvider({ children }: { children: ReactNode }) {
             disconnect();
             userRef.current = null;
             setUser(null);
+            setActiveRoomId(null);
+            setActivePlanOwnerUid(null);
+            setActivePlanOwnerName(null);
+            setInvitedEmails([]);
+            setReceivedInvites([]);
             setError(null);
             setStatus('signedOut');
             return;
@@ -336,6 +377,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       userRef.current = null;
       setUser(null);
       setActiveRoomId(null);
+      setActivePlanOwnerUid(null);
+      setActivePlanOwnerName(null);
+      setInvitedEmails([]);
+      setReceivedInvites([]);
       setError(null);
       setStatus('signedOut');
     }
@@ -408,6 +453,63 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const inviteEmail = useCallback(
+    async (email: string): Promise<{ ok: boolean; reason?: 'invalid' | 'self' | 'failed' }> => {
+      if (!userRef.current) return { ok: false, reason: 'failed' };
+      try {
+        const { repo } = await loadAccount();
+        if (!repo.addInvitedEmail) return { ok: false, reason: 'failed' };
+        const updated = await repo.addInvitedEmail(userRef.current, email);
+        setInvitedEmails(updated);
+        return { ok: true };
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : '';
+        if (msg === 'invalid-email') return { ok: false, reason: 'invalid' };
+        if (msg === 'self-invite') return { ok: false, reason: 'self' };
+        console.error('[account] inviteEmail failed', e);
+        return { ok: false, reason: 'failed' };
+      }
+    },
+    [],
+  );
+
+  const revokeEmail = useCallback(async (email: string): Promise<boolean> => {
+    if (!userRef.current) return false;
+    try {
+      const { repo } = await loadAccount();
+      if (!repo.removeInvitedEmail) return false;
+      const updated = await repo.removeInvitedEmail(userRef.current.uid, email);
+      setInvitedEmails(updated);
+      return true;
+    } catch (e) {
+      console.error('[account] revokeEmail failed', e);
+      return false;
+    }
+  }, []);
+
+  const switchPlanSpace = useCallback(
+    async (ownerUid: string | null): Promise<void> => {
+      if (!userRef.current || pausedRef.current) return;
+      const targetUid = ownerUid || userRef.current.uid;
+      const gen = ++generationRef.current;
+      disconnect();
+      setStatus('migrating');
+      setError(null);
+      const invite = receivedInvitesRef.current.find((i) => i.ownerUid === targetUid);
+      setActivePlanOwnerName(
+        targetUid === userRef.current.uid ? null : invite?.ownerName || invite?.ownerEmail || null,
+      );
+      try {
+        await connect(userRef.current, true, gen, targetUid);
+      } catch (reason) {
+        if (gen !== generationRef.current) return;
+        setError(errorType(reason));
+        setStatus('error');
+      }
+    },
+    [connect, disconnect],
+  );
+
   return (
     <AccountContext.Provider
       value={{
@@ -418,6 +520,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         connection,
         backups: backupList,
         activeRoomId,
+        activePlanOwnerUid,
+        activePlanOwnerName,
+        invitedEmails,
+        receivedInvites,
         signIn,
         signOut: signOutAccount,
         retry,
@@ -427,6 +533,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         restoreBackup,
         saveToCloud,
         setActiveRoom: updateActiveRoom,
+        inviteEmail,
+        revokeEmail,
+        switchPlanSpace,
       }}
     >
       {children}
