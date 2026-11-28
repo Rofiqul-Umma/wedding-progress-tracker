@@ -28,24 +28,6 @@ describe('ShareModal', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('renders both Invite by email and Anyone with link collaboration tabs and switches cleanly', async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<ShareModal onClose={vi.fn()} />);
-
-    const emailTab = screen.getByRole('button', { name: /invite by email/i });
-    const linkTab = screen.getByRole('button', { name: /anyone with link/i });
-    expect(emailTab).toBeInTheDocument();
-    expect(linkTab).toBeInTheDocument();
-
-    await user.click(emailTab);
-    expect(
-      screen.getByText(/sign in with google to invite specific people by email/i),
-    ).toBeInTheDocument();
-
-    await user.click(linkTab);
-    expect(screen.getByRole('button', { name: /create share link/i })).toBeInTheDocument();
-  });
-
   it('applies horizontal and bottom safe-area insets to bottom-sheet modals on curved-edge phones', () => {
     renderWithProviders(
       <ModalShell onClose={vi.fn()} ariaLabel="Mobile Safe Sheet">

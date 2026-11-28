@@ -21,15 +21,6 @@ export interface AccountConnection {
 
 export type AccountPlanStatus = 'missing' | 'pending' | 'ready';
 
-/** An email invitation allowing another Google user to edit an owner's plan. */
-export interface SharedPlanInvite {
-  id: string;
-  ownerUid: string;
-  ownerName: string;
-  ownerEmail: string;
-  invitedEmail: string;
-}
-
 /** Private per-user cloud-plan port. */
 export interface AccountRepository {
   status(uid: string): Promise<AccountPlanStatus>;
@@ -38,8 +29,4 @@ export interface AccountRepository {
   getActiveRoom?(uid: string): Promise<string | null>;
   setActiveRoom?(uid: string, roomId: string | null): Promise<void>;
   saveCloudPlan?(uid: string, state: PlanState): Promise<void>;
-  getInvitedEmails?(uid: string): Promise<string[]>;
-  addInvitedEmail?(owner: AccountUser, email: string): Promise<string[]>;
-  removeInvitedEmail?(ownerUid: string, email: string): Promise<string[]>;
-  listReceivedInvites?(email: string): Promise<SharedPlanInvite[]>;
 }

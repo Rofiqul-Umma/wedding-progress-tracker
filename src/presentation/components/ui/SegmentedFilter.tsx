@@ -3,7 +3,7 @@ import { cn } from '@presentation/lib/cn';
 export interface Segment<T extends string> {
   value: T;
   label: string;
-  count?: number;
+  count: number;
 }
 
 interface SegmentedFilterProps<T extends string> {
@@ -36,16 +36,14 @@ export function SegmentedFilter<T extends string>({
             )}
           >
             {o.label}
-            {o.count !== undefined && (
-              <span
-                className={cn(
-                  'inline-grid h-[18px] min-w-[18px] place-items-center rounded-full px-[5px] text-[11px] font-bold max-[560px]:h-4 max-[560px]:min-w-4 max-[560px]:px-1 max-[560px]:text-[10px]',
-                  on ? 'bg-lime-soft text-lime-ink' : 'bg-panel-2 text-muted',
-                )}
-              >
-                {o.count}
-              </span>
-            )}
+            <span
+              className={cn(
+                'inline-grid h-[18px] min-w-[18px] place-items-center rounded-full px-[5px] text-[11px] font-bold max-[560px]:h-4 max-[560px]:min-w-4 max-[560px]:px-1 max-[560px]:text-[10px]',
+                on ? 'bg-lime-soft text-lime-ink' : 'bg-panel-2 text-muted',
+              )}
+            >
+              {o.count}
+            </span>
           </button>
         );
       })}
