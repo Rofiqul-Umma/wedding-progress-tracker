@@ -218,14 +218,13 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
                   </Button>
                   {canWebShare && (
                     <Button
-                      variant="ghost"
+                      variant="default"
                       icon="share"
                       onClick={() => void handleWebShare()}
                       aria-label={t('room.shareVia')}
-                      className="flex-1 sm:flex-none"
-                    >
-                      {t('room.shareVia')}
-                    </Button>
+                      title={t('room.shareVia')}
+                      className="flex-none px-3"
+                    />
                   )}
                 </div>
               </div>
