@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@presentation/components/ui/Icon';
 import { Button } from '@presentation/components/ui/Button';
+import { BrandLockup } from '@presentation/components/ui/BrandLockup';
 import { Tabs } from '@presentation/components/ui/Tabs';
 import { CONTROL } from '@presentation/components/forms/FormField';
 import { useAccount } from '@presentation/state/AccountStore';
@@ -455,8 +456,7 @@ export function AuthPage() {
     <main className="auth-page" aria-labelledby="auth-title">
       <header className="auth-header">
         <div className="auth-brand">
-          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={36} height={36} />
-          Evermore
+          <BrandLockup variant="prominent" />
         </div>
         <div className="auth-preferences">
           <Button

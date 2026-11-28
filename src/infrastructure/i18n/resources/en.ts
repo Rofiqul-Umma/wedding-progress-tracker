@@ -1,5 +1,6 @@
 export const en = {
   common: {
+    appName: 'Evermore',
     add: 'Add',
     save: 'Save',
     edit: 'Edit',

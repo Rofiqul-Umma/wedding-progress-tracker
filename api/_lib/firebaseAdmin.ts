@@ -842,7 +842,7 @@ export async function sendFcmNotification(
         webpush: {
           notification: {
             icon: '/icon.svg',
-            badge: '/icon.svg',
+            badge: '/notification-badge.png',
           },
           fcm_options: {
             link: msg.link,

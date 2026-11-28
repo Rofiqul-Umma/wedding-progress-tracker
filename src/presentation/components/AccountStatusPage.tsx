@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@presentation/components/ui/Icon';
 import { Button } from '@presentation/components/ui/Button';
+import { BrandLockup } from '@presentation/components/ui/BrandLockup';
 import { useAccount, type AccountStatus } from '@presentation/state/AccountStore';
 import { usePlan } from '@presentation/state/PlanStore';
 
@@ -17,9 +18,7 @@ export function AccountStatusPage({
     return (
       <div className="grid min-h-[100dvh] place-items-center bg-bg px-4">
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-app px-8 py-7 shadow-md">
-          <div className="text-[20px] font-extrabold tracking-tight text-ink">
-            EVER<b className="text-lime-ink">MORE</b>
-          </div>
+          <BrandLockup />
           <p className="text-xs font-semibold text-muted">{t('auth.loadingAccount')}</p>
         </div>
       </div>

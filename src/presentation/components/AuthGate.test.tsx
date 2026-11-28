@@ -40,6 +40,7 @@ describe('AuthGate & AuthPage', () => {
     );
 
     expect(screen.queryByText('Planner Content')).not.toBeInTheDocument();
+    expect(screen.getByRole('banner')).toHaveTextContent('Evermore');
     expect(screen.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
     expect(
       screen.getByText(/sign in with an approved account to open this shared wedding plan/i),
@@ -112,6 +113,16 @@ describe('AuthGate & AuthPage', () => {
     expect(await screen.findByText(/a password reset link has been sent/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Back to sign in' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
+  });
+
+  it('shows Evermore branding while checking the session', () => {
+    renderWithProviders(<AuthGate>Planner Content</AuthGate>, {
+      accountOverride: { enabled: true, status: 'loading' },
+    });
+
+    expect(screen.getByText('Evermore')).toBeVisible();
+    expect(screen.getByText(/checking your evermore session/i)).toBeVisible();
+    expect(screen.queryByText('Planner Content')).not.toBeInTheDocument();
   });
 
   it('blocks planner content and shows pending approval screen', () => {

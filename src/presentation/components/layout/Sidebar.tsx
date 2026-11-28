@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { PAGES } from './pages';
 import { Icon } from '@presentation/components/ui/Icon';
+import { BrandLockup } from '@presentation/components/ui/BrandLockup';
 import { CartoonAvatar } from '@presentation/components/ui/CartoonAvatar';
 import { usePlan } from '@presentation/state/PlanStore';
 import { useNav, type PageId } from '@presentation/state/NavStore';
@@ -60,8 +61,8 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex h-full flex-col px-[18px] pb-5 pt-[26px]">
-      <div className="px-2 pb-[26px] text-[20px] font-extrabold tracking-tight">
-        EVER<b className="text-ink">MORE</b>
+      <div className="flex px-2 pb-[26px]">
+        <BrandLockup />
       </div>
       <nav className="flex flex-col gap-[3px]">
         {visiblePages.map((p) => {

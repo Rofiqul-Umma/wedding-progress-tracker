@@ -4,6 +4,7 @@
  */
 export const id = {
   common: {
+    appName: 'Evermore',
     add: 'Tambah',
     save: 'Simpan',
     edit: 'Ubah',

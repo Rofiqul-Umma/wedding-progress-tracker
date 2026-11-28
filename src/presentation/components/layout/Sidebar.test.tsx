@@ -7,7 +7,9 @@ import { Sidebar, SidebarContent } from './Sidebar';
 describe('Sidebar', () => {
   it('renders navigation pages and branding', () => {
     renderWithProviders(<Sidebar />);
-    expect(screen.getByText(/EVER/i)).toBeInTheDocument();
+    const brand = screen.getByText('Evermore');
+    expect(brand).toBeVisible();
+    expect(brand.parentElement?.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByRole('button', { name: /goal timeline/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /vendors/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /budget/i })).toBeInTheDocument();
@@ -18,6 +20,7 @@ describe('Sidebar', () => {
     const onNavigate = vi.fn();
     renderWithProviders(<SidebarContent onNavigate={onNavigate} />);
 
+    expect(screen.getByText('Evermore')).toBeVisible();
     const shareBtn = screen.getByRole('button', { name: /^share$/i });
     expect(shareBtn).toBeInTheDocument();
     await user.click(shareBtn);

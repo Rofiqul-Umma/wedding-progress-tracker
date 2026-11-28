@@ -58,7 +58,7 @@ self.addEventListener('push', (event) => {
       const options = {
         body: notification.body || data.body || '',
         icon: notification.icon || '/icon.svg',
-        badge: notification.badge || '/icon.svg',
+        badge: notification.badge || '/notification-badge.png',
         tag: notification.tag || data.tag || 'evermore-push',
         data: {
           ...data,
