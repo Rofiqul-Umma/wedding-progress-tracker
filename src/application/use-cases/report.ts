@@ -128,21 +128,26 @@ export function buildReportModel(
       { key: 'contact', labelKey: 'report.col.contact', type: 'text' },
       { key: 'phone', labelKey: 'report.col.phone', type: 'text' },
     ],
-    rows: state.vendors.map((v) => ({
-      name: v.name,
-      category: categoryCell(v.category),
-      // A count only — the full breakdown lives in the vendor preview. Emitted
-      // as the JSON descriptor `resolveText` decodes, so it localizes in both
-      // the on-screen table and the CSV.
-      items: v.items?.length
-        ? JSON.stringify({ key: 'vendors.itemCount', count: v.items.length })
-        : '',
-      cost: effectiveVendorCost(v),
-      deposit: v.status === 'deposit' ? v.deposit ?? 0 : null,
-      status: `status.vendor.${v.status}`,
-      contact: v.contact,
-      phone: v.phone,
-    })),
+    rows: state.vendors.map((v) => {
+      const linked = v.contactId
+        ? state.contacts.find((c) => c.id === v.contactId)
+        : undefined;
+      return {
+        name: v.name,
+        category: categoryCell(v.category),
+        // A count only — the full breakdown lives in the vendor preview. Emitted
+        // as the JSON descriptor `resolveText` decodes, so it localizes in both
+        // the on-screen table and the CSV.
+        items: v.items?.length
+          ? JSON.stringify({ key: 'vendors.itemCount', count: v.items.length })
+          : '',
+        cost: effectiveVendorCost(v),
+        deposit: v.status === 'deposit' ? v.deposit ?? 0 : null,
+        status: `status.vendor.${v.status}`,
+        contact: linked ? linked.name : v.contact,
+        phone: linked ? linked.phone : v.phone,
+      };
+    }),
   });
 
   // Tasks
@@ -289,22 +294,21 @@ export function buildReportStats(
   state: PlanState,
   fmt: Pick<ReportFmt, 'money'>,
 ): ReportStat[] {
+  const rem = remaining(
+    state.wedding,
+    state.budget,
+    state.vendors,
+    state.shopping,
+    state.seserahan,
+  );
   return [
     {
       labelKey: 'report.stat.budgetUsed',
       value: `${fmt.money(totalSpent(state.budget, state.vendors, state.shopping, state.seserahan))} / ${fmt.money(totalBudget(state.wedding))}`,
     },
     {
-      labelKey: 'report.stat.remaining',
-      value: fmt.money(
-        remaining(
-          state.wedding,
-          state.budget,
-          state.vendors,
-          state.shopping,
-          state.seserahan,
-        ),
-      ),
+      labelKey: rem < 0 ? 'budget.stripOver' : 'report.stat.remaining',
+      value: fmt.money(Math.abs(rem)),
     },
     {
       labelKey: 'report.stat.paid',
@@ -400,7 +404,10 @@ export function reportModelToCsv(model: ReportModel, fmt: ReportFmt): string {
           .map((col) => {
             const value = row[col.key];
             if (value === null || value === undefined || value === '') return '';
-            if (col.type === 'money' || col.type === 'number') return String(Number(value));
+            if (col.type === 'money' || col.type === 'number') {
+              const n = Number(value);
+              return Number.isFinite(n) ? String(n) : '';
+            }
             if (col.type === 'date') return csvField(fmt.date(String(value)));
             return csvField(resolveText(String(value), fmt));
           })

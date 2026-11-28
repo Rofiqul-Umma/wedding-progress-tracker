@@ -86,6 +86,45 @@ describe('buildReportModel', () => {
     expect(stats['report.stat.remaining']).toBe('$1350');
     expect(stats['report.stat.paid']).toBe('$650');
   });
+
+  it('resolves linked vendor contacts from state.contacts', () => {
+    const state = migrate({
+      contacts: [
+        { id: 'c1', name: 'Reneé Adler', role: 'Coordinator', phone: '555-0182', social: '', notes: '' },
+      ],
+      vendors: [
+        {
+          id: 'v1',
+          name: 'Ivy Barn',
+          category: 'Venue',
+          contact: 'Old Name',
+          contactId: 'c1',
+          phone: '000-0000',
+          social: '',
+          cost: 500,
+          items: [],
+          status: 'booked',
+          notes: '',
+        },
+        {
+          id: 'v2',
+          name: 'Cake Co',
+          category: 'Cake',
+          contact: 'Sam',
+          phone: '555-9999',
+          social: '',
+          cost: 200,
+          items: [],
+          status: 'booked',
+          notes: '',
+        },
+      ],
+    });
+    const model = buildReportModel(state);
+    const vendors = model.sections.find((s) => s.id === 'vendors')!;
+    expect(vendors.rows[0]).toMatchObject({ contact: 'Reneé Adler', phone: '555-0182' });
+    expect(vendors.rows[1]).toMatchObject({ contact: 'Sam', phone: '555-9999' });
+  });
 });
 
 describe('buildReportStats', () => {
@@ -97,6 +136,17 @@ describe('buildReportStats', () => {
     expect(byLabel['report.stat.tasks']).toBe(`${done} / ${state.tasks.length}`);
     // budget used shows spent / total
     expect(byLabel['report.stat.budgetUsed']).toContain('/');
+  });
+
+  it('switches remaining label to budget.stripOver when over budget', () => {
+    const state = migrate({
+      wedding: { p1: '', p2: '', date: '', venue: '', budget: 500, avatar1: '', avatar2: '' },
+      budget: [{ id: 'b1', category: 'Venue', item: 'Hall', estimated: 500, actual: 800, paid: true }],
+    });
+    const stats = buildReportStats(state, fmt);
+    const byLabel = Object.fromEntries(stats.map((s) => [s.labelKey, s.value]));
+    expect(byLabel['budget.stripOver']).toBe('$300');
+    expect(byLabel['report.stat.remaining']).toBeUndefined();
   });
 });
 
@@ -135,5 +185,27 @@ describe('reportModelToCsv', () => {
     const csv = reportModelToCsv(buildReportModel(migrate({})), fmt);
     expect(csv).toContain('report.sec.contacts');
     expect(csv).toContain('report.col.social');
+  });
+
+  it('emits empty string instead of NaN for non-finite numeric cells', () => {
+    const csv = reportModelToCsv(
+      {
+        sections: [
+          {
+            id: 'test',
+            titleKey: 'report.sec.budgetItems',
+            columns: [
+              { key: 'item', labelKey: 'report.col.item', type: 'text' },
+              { key: 'actual', labelKey: 'report.col.actual', type: 'money' },
+              { key: 'qty', labelKey: 'report.col.qty', type: 'number' },
+            ],
+            rows: [{ item: 'Broken', actual: 'not-a-number', qty: Number.NaN }],
+          },
+        ],
+      },
+      fmt,
+    );
+    expect(csv).not.toContain('NaN');
+    expect(csv).toContain('Broken,,');
   });
 });

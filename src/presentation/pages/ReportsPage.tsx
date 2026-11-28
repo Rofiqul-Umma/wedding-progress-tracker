@@ -32,12 +32,13 @@ export function ReportsPage() {
   const { p1, p2, date: weddingDate, venue } = state.wedding;
   const couple = `${p1 || t('user.partnerFallback')} & ${p2 || ''}`.replace(/ & $/, '');
   const days = daysUntil(weddingDate);
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
   function exportExcel() {
     try {
       // Prepend a BOM so Excel reads UTF-8 accents correctly.
-      const csv = '﻿' + reportModelToCsv(model, fmt);
+      const csv = '\uFEFF' + reportModelToCsv(model, fmt);
       downloadBlob(csv, `evermore-report-${planFileSlug(state)}.csv`, 'text/csv;charset=utf-8;');
       toast(t('report.exportedCsv'), { icon: 'table_view' });
     } catch {
@@ -47,12 +48,17 @@ export function ReportsPage() {
 
   function exportPdf() {
     const prev = document.title;
-    document.title = t('report.docTitle', { p1: p1 || t('user.partnerFallback'), p2: p2 || '' });
+    const rawTitle = t('report.docTitle', {
+      p1: p1 || t('user.partnerFallback'),
+      p2: p2 || '',
+    });
+    document.title = p2
+      ? rawTitle
+      : rawTitle.replace(/\s*&\s*(?=\s|$)/, '').replace(/\s{2,}/g, ' ').trim();
     const restore = () => {
       document.title = prev;
-      window.removeEventListener('afterprint', restore);
     };
-    window.addEventListener('afterprint', restore);
+    window.addEventListener('afterprint', restore, { once: true });
     toast(t('report.printHint'), { icon: 'picture_as_pdf' });
     window.print();
   }
@@ -105,8 +111,8 @@ function SectionTable({
   const headingId = `report-section-${section.id}`;
 
   return (
-    <section className="break-inside-avoid">
-      <h3 id={headingId} className="mb-2.5 text-[15px] font-bold tracking-tight">
+    <section>
+      <h3 id={headingId} className="mb-2.5 text-[15px] font-bold tracking-tight break-after-avoid">
         {fmt.t(section.titleKey)}
       </h3>
       <Card>
@@ -117,7 +123,7 @@ function SectionTable({
             tabIndex={0}
             role="region"
             aria-labelledby={headingId}
-            className="overflow-x-auto overscroll-contain print:overflow-visible"
+            className="overflow-x-auto overscroll-x-contain print:overflow-visible"
           >
             <table className="w-full border-collapse text-[13px]">
               <thead>
@@ -139,7 +145,7 @@ function SectionTable({
               </thead>
               <tbody>
                 {section.rows.map((row, i) => (
-                  <tr key={i} className="border-b border-line last:border-b-0">
+                  <tr key={i} className="border-b border-line last:border-b-0 break-inside-avoid">
                     {section.columns.map((col, idx) => (
                       <td
                         key={col.key}
