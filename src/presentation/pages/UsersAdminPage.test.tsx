@@ -123,9 +123,21 @@ describe('Role-gated Admin User Management', () => {
       expect(screen.getByText('New Partner')).toBeInTheDocument();
     });
 
-    // Self-delete button on own row is disabled
+    // Self-delete button on own row is disabled and secondary actions keep accessible labels
     const selfDeleteBtn = screen.getByRole('button', { name: /delete admin@evermore\.app/i });
     expect(selfDeleteBtn).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: /reset password admin@evermore\.app/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /suspend admin@evermore\.app/i })).toBeDisabled();
+
+    // Verify merged identity column and responsive data-col markers exist (no duplicate email column)
+    expect(screen.queryByRole('columnheader', { name: /^email$/i })).not.toBeInTheDocument();
+    expect(document.querySelector('td[data-col="role"]')).toBeInTheDocument();
+    expect(document.querySelector('td[data-col="status"]')).toBeInTheDocument();
+    expect(document.querySelector('td[data-col="created"]')).toBeInTheDocument();
+    expect(document.querySelector('td[data-col="lastLogin"]')).toBeInTheDocument();
+    expect(document.querySelector('td[data-col="actions"]')).toBeInTheDocument();
 
     // Approve pending user
     await user.click(screen.getByRole('button', { name: /^approve$/i }));

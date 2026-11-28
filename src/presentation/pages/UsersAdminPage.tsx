@@ -313,7 +313,7 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
 
   const usersPanel = (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="admin-toolbar flex flex-wrap items-center justify-between gap-3">
         <SegmentedFilter
           value={statusFilter}
           onChange={setStatusFilter}
@@ -325,14 +325,14 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
             { value: 'rejected', label: t('admin.filterRejected'), count: effectiveSummary.rejected },
           ]}
         />
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="admin-toolbar-controls">
           <input
             type="search"
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
             placeholder={t('admin.searchPlaceholder')}
             aria-label={t('admin.searchAria')}
-            className={`${CONTROL} w-[210px] max-[560px]:w-full`}
+            className={`${CONTROL} admin-toolbar-search`}
           />
           <select
             aria-label={t('admin.form.roleLabel')}
@@ -388,18 +388,22 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
             <thead>
               <tr>
                 <th scope="col">{t('admin.colUser')}</th>
-                <th scope="col">{t('admin.colEmail')}</th>
                 <th scope="col">{t('admin.colRole')}</th>
                 <th scope="col">{t('admin.colStatus')}</th>
                 <th scope="col">{t('admin.colCreated')}</th>
                 <th scope="col">{t('admin.colLastLogin')}</th>
-                <th scope="col">{t('admin.colActions')}</th>
+                <th scope="col" className="admin-actions-col">
+                  {t('admin.colActions')}
+                </th>
               </tr>
             </thead>
             <tbody>
               {filteredUsers.map((u) => {
                 const isSelf = u.uid === actorUid;
                 const rowBusy = busyUid === u.uid;
+                const primaryName = u.displayName || u.email;
+                const showSubEmail = Boolean(u.displayName && u.displayName !== u.email);
+                const initial = (primaryName || '?').trim().charAt(0).toUpperCase();
                 const roleCheck = canChangeRole(
                   actorUid,
                   u,
@@ -412,34 +416,61 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
                 return (
                   <tr key={u.uid}>
                     <th scope="row">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate font-bold text-ink">
-                          {u.displayName || u.email}
+                      <div className="admin-user-identity">
+                        <span
+                          aria-hidden="true"
+                          className="grid h-8 w-8 flex-none place-items-center rounded-full bg-lime-soft text-xs font-extrabold text-lime-ink"
+                        >
+                          {initial}
                         </span>
-                        {isSelf && <Chip variant="dark">{t('admin.youBadge')}</Chip>}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="admin-ellipsis font-bold text-ink" title={primaryName}>
+                              {primaryName}
+                            </span>
+                            {isSelf && <Chip variant="dark">{t('admin.youBadge')}</Chip>}
+                          </div>
+                          {showSubEmail && (
+                            <span
+                              className="admin-ellipsis text-[11.5px] font-medium text-muted"
+                              title={u.email}
+                            >
+                              {u.email}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </th>
-                    <td data-label={t('admin.colEmail')} className="text-muted">
-                      <span className="break-all">{u.email}</span>
-                    </td>
-                    <td data-label={t('admin.colRole')}>
+                    <td data-col="role" data-label={t('admin.colRole')} className="admin-nowrap">
                       <Chip variant={u.role === 'admin' ? 'lime' : 'gray'}>
                         {t(`admin.roles.${u.role}`)}
                       </Chip>
                     </td>
-                    <td data-label={t('admin.colStatus')}>
+                    <td data-col="status" data-label={t('admin.colStatus')} className="admin-nowrap">
                       <Chip variant={STATUS_CHIP[u.status]} dot>
                         {t(`admin.statuses.${u.status}`)}
                       </Chip>
                     </td>
-                    <td data-label={t('admin.colCreated')} className="text-muted tnum">
+                    <td
+                      data-col="created"
+                      data-label={t('admin.colCreated')}
+                      className="admin-nowrap text-muted tnum"
+                    >
                       {formatShortDate(u.createdAt)}
                     </td>
-                    <td data-label={t('admin.colLastLogin')} className="text-muted tnum">
+                    <td
+                      data-col="lastLogin"
+                      data-label={t('admin.colLastLogin')}
+                      className="admin-nowrap text-muted tnum"
+                    >
                       {u.lastLoginAt ? formatShortDate(u.lastLoginAt) : t('admin.neverSignedIn')}
                     </td>
-                    <td data-label={t('admin.colActions')}>
-                      <div className="flex flex-wrap justify-end gap-1.5 sm:justify-start">
+                    <td
+                      data-col="actions"
+                      data-label={t('admin.colActions')}
+                      className="admin-actions-cell"
+                    >
+                      <div className="admin-actions-group">
                         {u.status === 'pending' && (
                           <>
                             <Button
@@ -449,7 +480,7 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
                               disabled={rowBusy}
                               onClick={() => void handleApprove(u)}
                             >
-                              {t('admin.actions.approve')}
+                              <span>{t('admin.actions.approve')}</span>
                             </Button>
                             <Button
                               size="sm"
@@ -458,7 +489,7 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
                               disabled={rowBusy}
                               onClick={() => requestReject(u)}
                             >
-                              {t('admin.actions.reject')}
+                              <span>{t('admin.actions.reject')}</span>
                             </Button>
                           </>
                         )}
@@ -471,7 +502,7 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
                             disabled={rowBusy}
                             onClick={() => void handleApprove(u)}
                           >
-                            {t('admin.actions.approve')}
+                            <span>{t('admin.actions.approve')}</span>
                           </Button>
                         )}
 
@@ -483,7 +514,7 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
                             disabled={rowBusy}
                             onClick={() => void handleEnable(u)}
                           >
-                            {t('admin.actions.enable')}
+                            <span>{t('admin.actions.enable')}</span>
                           </Button>
                         )}
 
@@ -504,26 +535,33 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
                               }
                               onClick={() => void handleToggleRole(u)}
                             >
-                              {t(
-                                u.role === 'admin'
-                                  ? 'admin.actions.makeUser'
-                                  : 'admin.actions.makeAdmin',
-                              )}
+                              <span>
+                                {t(
+                                  u.role === 'admin'
+                                    ? 'admin.actions.makeUser'
+                                    : 'admin.actions.makeAdmin',
+                                )}
+                              </span>
                             </Button>
                             <Button
                               size="sm"
                               variant="ghost"
                               icon="key"
                               disabled={rowBusy}
+                              aria-label={`${t('admin.actions.resetPassword')} ${u.email}`}
+                              title={t('admin.actions.resetPassword')}
                               onClick={() => void handleSendReset(u)}
                             >
-                              {t('admin.actions.resetPassword')}
+                              <span className="admin-action-label-mobile">
+                                {t('admin.actions.resetPassword')}
+                              </span>
                             </Button>
                             <Button
                               size="sm"
                               variant="dangerGhost"
                               icon="block"
                               disabled={rowBusy || !disableCheck.ok}
+                              aria-label={`${t('admin.actions.suspend')} ${u.email}`}
                               title={
                                 !disableCheck.ok
                                   ? t(
@@ -531,11 +569,13 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
                                         ? 'admin.guards.cannotSelfDisable'
                                         : 'admin.guards.lastAdmin',
                                     )
-                                  : undefined
+                                  : t('admin.actions.suspend')
                               }
                               onClick={() => requestSuspend(u)}
                             >
-                              {t('admin.actions.suspend')}
+                              <span className="admin-action-label-mobile">
+                                {t('admin.actions.suspend')}
+                              </span>
                             </Button>
                           </>
                         )}
@@ -553,10 +593,14 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
                                     ? 'admin.guards.cannotSelfDelete'
                                     : 'admin.guards.lastAdmin',
                                 )
-                              : undefined
+                              : t('admin.actions.delete')
                           }
                           onClick={() => requestDelete(u)}
-                        />
+                        >
+                          <span className="admin-action-label-mobile">
+                            {t('admin.actions.delete')}
+                          </span>
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -596,7 +640,7 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
           aria-labelledby="audit-table-caption"
           className="admin-table-wrapper"
         >
-          <table className="admin-table">
+          <table className="admin-table admin-audit-table">
             <caption id="audit-table-caption" className="visually-hidden">
               {t('admin.audit.tableCaption')}
             </caption>
@@ -612,17 +656,27 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
             <tbody>
               {auditLogs.map((entry) => (
                 <tr key={entry.id}>
-                  <th scope="row" className="text-muted tnum">
+                  <th scope="row" className="admin-nowrap text-muted tnum">
                     {formatDateTime(entry.createdAt)}
                   </th>
-                  <td data-label={t('admin.audit.colAction')}>
+                  <td data-col="action" data-label={t('admin.audit.colAction')} className="admin-nowrap">
                     <Chip variant="info">{t(`admin.audit.actions.${entry.action}`)}</Chip>
                   </td>
-                  <td data-label={t('admin.audit.colTarget')}>{entry.targetEmail || entry.targetUid}</td>
-                  <td data-label={t('admin.audit.colActor')} className="text-muted">
-                    {entry.actorEmail || entry.actorUid}
+                  <td data-col="target" data-label={t('admin.audit.colTarget')}>
+                    <span className="admin-ellipsis" title={entry.targetEmail || entry.targetUid}>
+                      {entry.targetEmail || entry.targetUid}
+                    </span>
                   </td>
-                  <td data-label={t('admin.audit.colDetails')} className="text-xs text-muted">
+                  <td data-col="actor" data-label={t('admin.audit.colActor')} className="text-muted">
+                    <span className="admin-ellipsis" title={entry.actorEmail || entry.actorUid}>
+                      {entry.actorEmail || entry.actorUid}
+                    </span>
+                  </td>
+                  <td
+                    data-col="details"
+                    data-label={t('admin.audit.colDetails')}
+                    className="text-xs text-muted"
+                  >
                     {[
                       entry.before?.status && entry.after?.status
                         ? `${entry.before.status} → ${entry.after.status}`

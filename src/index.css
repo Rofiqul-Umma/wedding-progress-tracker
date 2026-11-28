@@ -398,12 +398,38 @@ dialog::backdrop {
   border-block-end: 3px solid var(--color-lime-ink);
 }
 
-/* Responsive Admin Data Table with sticky headers & container-query stacked cards */
+/* Responsive Admin Toolbar & Data Table (desktop proportional + curved-edge mobile cards) */
+.admin-toolbar {
+  container: admin-toolbar / inline-size;
+}
+.admin-toolbar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.admin-toolbar-search {
+  width: 220px;
+}
+@container admin-toolbar (inline-size < 640px) {
+  .admin-toolbar-controls {
+    width: 100%;
+  }
+  .admin-toolbar-search {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .admin-toolbar-controls > select {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+}
+
 .admin-table-wrapper {
   overflow: auto;
   max-inline-size: 100%;
-  max-block-size: min(560px, 72dvh);
-  container-type: inline-size;
+  max-block-size: min(580px, 72dvh);
+  container: admin-table / inline-size;
   border: 1px solid var(--color-line);
   border-radius: 16px;
   background: var(--color-app);
@@ -431,6 +457,9 @@ dialog::backdrop {
   border-bottom: 1px solid var(--color-line);
   white-space: nowrap;
 }
+.admin-table thead th.admin-actions-col {
+  text-align: right;
+}
 .admin-table tbody th,
 .admin-table tbody td {
   padding: 12px 14px;
@@ -448,58 +477,161 @@ dialog::backdrop {
   background: var(--color-app);
   font-weight: 700;
 }
+.admin-user-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+  max-inline-size: 270px;
+}
+.admin-ellipsis {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.admin-nowrap {
+  white-space: nowrap;
+}
+.admin-actions-cell {
+  text-align: right;
+  white-space: nowrap;
+}
+.admin-actions-group {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.admin-action-label-mobile {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
 
-@container (width < 680px) {
+@container admin-table (inline-size < 740px) {
   .admin-table-wrapper {
     max-block-size: none;
+    overflow: visible;
     border: 0;
     background: transparent;
   }
   .admin-table,
-  .admin-table thead,
-  .admin-table tbody,
-  .admin-table tr,
-  .admin-table th,
-  .admin-table td {
+  .admin-table tbody {
     display: block;
   }
   .admin-table thead {
     display: none;
   }
   .admin-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     margin-block-end: 12px;
     border: 1px solid var(--color-line);
-    border-radius: 14px;
+    border-radius: 16px;
     background: var(--color-app);
     overflow: hidden;
   }
   .admin-table tbody th {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 2;
+    grid-column: 1 / -1;
+    position: static;
     background: var(--color-panel);
     border-bottom: 1px solid var(--color-line);
-    padding: 10px 14px;
+    padding: 12px 14px;
+    min-inline-size: 0;
+  }
+  .admin-user-identity {
+    max-inline-size: none;
   }
   .admin-table tbody td {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 9px 14px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 10px 14px;
     border-bottom: 1px solid var(--color-line);
-  }
-  .admin-table tbody td:last-child {
-    border-bottom: 0;
+    white-space: normal;
   }
   .admin-table tbody td::before {
-    content: attr(data-label) ': ';
-    font-size: 11px;
+    content: attr(data-label);
+    font-size: 10.5px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
     color: var(--color-muted);
-    flex: none;
+  }
+  .admin-table tbody td[data-col='role'],
+  .admin-table tbody td[data-col='created'],
+  .admin-table tbody td[data-col='target'] {
+    border-inline-end: 1px solid var(--color-line);
+  }
+  .admin-table tbody td[data-col='details'] {
+    grid-column: 1 / -1;
+    border-bottom: 0;
+  }
+  .admin-table tbody td[data-col='actions'] {
+    grid-column: 1 / -1;
+    align-items: stretch;
+    padding: 10px 14px 12px;
+    border-bottom: 0;
+    text-align: left;
+  }
+  .admin-table tbody td[data-col='actions']::before {
+    display: none;
+  }
+  .admin-actions-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .admin-actions-group > button {
+    width: 100%;
+    min-inline-size: 0;
+    justify-content: center;
+    padding-inline: 10px;
+  }
+  .admin-actions-group > button > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .admin-action-label-mobile {
+    position: static !important;
+    clip-path: none !important;
+    overflow: hidden !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    text-overflow: ellipsis;
+  }
+  /* Audit table mobile header action chip spans cleanly inside top bar */
+  .admin-audit-table tbody td[data-col='action'] {
+    grid-column: 1 / -1;
+  }
+}
+
+@container admin-table (inline-size < 330px) {
+  .admin-actions-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (pointer: coarse) {
+  .admin-actions-group > button,
+  .admin-toolbar-controls > button,
+  .admin-toolbar-controls > select {
+    min-block-size: 44px;
+    min-inline-size: 44px;
   }
 }
 
