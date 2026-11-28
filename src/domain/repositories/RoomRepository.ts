@@ -33,6 +33,8 @@ export interface RoomHandlers {
 export interface RoomConnection {
   /** Diff `next` against the last synced baseline and push minimal writes. */
   save(next: PlanState): void;
+  /** Update collaborator presence identity while connected. */
+  updateIdentity?(me: Me): void;
   /** Unsubscribe everything, stop the heartbeat, and remove presence. */
   disconnect(): void;
 }

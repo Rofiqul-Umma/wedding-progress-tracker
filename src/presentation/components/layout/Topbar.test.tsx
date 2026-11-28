@@ -38,4 +38,22 @@ describe('Topbar', () => {
       expect(screen.queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument();
     });
   });
+
+  it('renders share buttons for quick collaboration access', () => {
+    renderWithProviders(<Topbar />);
+
+    const shareButtons = screen.getAllByRole('button', { name: /share/i });
+    expect(shareButtons.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('focuses search input on pressing Command+K or Ctrl+K', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Topbar />);
+
+    const searchInput = screen.getByRole('searchbox', { name: /search/i });
+    expect(searchInput).not.toHaveFocus();
+
+    await user.keyboard('{Meta>}k{/Meta}');
+    expect(searchInput).toHaveFocus();
+  });
 });

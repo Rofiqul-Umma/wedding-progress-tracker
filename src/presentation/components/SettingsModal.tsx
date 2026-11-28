@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ModalShell } from '@presentation/components/ui/ModalShell';
+import { ConfirmModal } from '@presentation/components/ui/ConfirmModal';
 import { Button } from '@presentation/components/ui/Button';
 import { Chip } from '@presentation/components/ui/Chip';
 import { Icon } from '@presentation/components/ui/Icon';
@@ -57,6 +58,14 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
   const [joinInput, setJoinInput] = useState('');
   const [backupsOpen, setBackupsOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  const [confirmConfig, setConfirmConfig] = useState<{
+    open: boolean;
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    variant?: 'danger' | 'lime';
+    onConfirm: () => void;
+  } | null>(null);
   const trashItems = state.trash ?? [];
   const inRoom = room.enabled && room.status === 'connected';
 
@@ -117,23 +126,40 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
   }
 
   function onSample() {
-    if (window.confirm(t(inRoom ? 'settings.confirmSampleRoom' : 'settings.confirmSample'))) {
-      loadSample();
-      onClose();
-      go('dashboard');
-    }
+    setConfirmConfig({
+      open: true,
+      title: t('settings.sample'),
+      message: t(inRoom ? 'settings.confirmSampleRoom' : 'settings.confirmSample'),
+      variant: 'lime',
+      onConfirm: () => {
+        loadSample();
+        onClose();
+        go('dashboard');
+      },
+    });
   }
 
   function onClear() {
-    if (window.confirm(t(inRoom ? 'settings.confirmClearRoom' : 'settings.confirmClear'))) {
-      clearAll();
-      onClose();
-      go('dashboard');
-    }
+    setConfirmConfig({
+      open: true,
+      title: t('settings.clear'),
+      message: t(inRoom ? 'settings.confirmClearRoom' : 'settings.confirmClear'),
+      variant: 'danger',
+      onConfirm: () => {
+        clearAll();
+        onClose();
+        go('dashboard');
+      },
+    });
   }
 
   function onCreateRoom() {
-    void room.createRoom(state, account.pause);
+    const preferredName = account.user?.displayName || state.wedding.p1 || undefined;
+    void room.createRoom(state, account.pause, preferredName).then((id) => {
+      if (id && account.user) {
+        void account.setActiveRoom(id);
+      }
+    });
   }
 
   function onJoinRoom() {
@@ -147,8 +173,40 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
     } catch {
       /* not a URL — treat as a bare id */
     }
-    void room.join(id, account.pause);
+    const preferredName = account.user?.displayName || state.wedding.p1 || undefined;
+    void room.join(id, account.pause, preferredName).then((ok) => {
+      if (ok && account.user) {
+        void account.setActiveRoom(id);
+      }
+    });
     setJoinInput('');
+  }
+
+  async function onSaveToGoogle() {
+    const ok = await account.saveToCloud(state);
+    if (ok) toast(t('room.savedToGoogle'));
+    else toast(t('room.saveFailed'));
+  }
+
+  function onLeaveRoom() {
+    if (account.user) {
+      setConfirmConfig({
+        open: true,
+        title: t('room.confirmLeaveSaveTitle'),
+        message: t('room.confirmLeaveSaveDesc'),
+        confirmLabel: t('room.saveAndLeave'),
+        variant: 'lime',
+        onConfirm: () => {
+          void account.saveToCloud(state).then(() => {
+            void account.setActiveRoom(null);
+            room.leave();
+            toast(t('room.savedToGoogle'));
+          });
+        },
+      });
+    } else {
+      room.leave();
+    }
   }
 
   async function onCopyLink() {
@@ -156,13 +214,20 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
   }
 
   function onRestoreBackup(backup: PlanBackupMeta) {
-    if (!window.confirm(t('account.confirmRestore'))) return;
-    const restored = account.restoreBackup(backup.key);
-    if (!restored) return;
-    setState(restored);
-    toast(t('account.restored'));
-    onClose();
-    go('dashboard');
+    setConfirmConfig({
+      open: true,
+      title: t('account.restore'),
+      message: t('account.confirmRestore'),
+      variant: 'lime',
+      onConfirm: () => {
+        const restored = account.restoreBackup(backup.key);
+        if (!restored) return;
+        setState(restored);
+        toast(t('account.restored'));
+        onClose();
+        go('dashboard');
+      },
+    });
   }
 
   function onDownloadBackup(backup: PlanBackupMeta) {
@@ -543,7 +608,13 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
                         variant="dangerGhost"
                         icon="delete_sweep"
                         onClick={() => {
-                          if (window.confirm(t('trash.confirmEmpty'))) clearTrash();
+                          setConfirmConfig({
+                            open: true,
+                            title: t('trash.emptyTrash'),
+                            message: t('trash.confirmEmpty'),
+                            variant: 'danger',
+                            onConfirm: () => clearTrash(),
+                          });
                         }}
                       >
                         {t('trash.emptyTrash')}
@@ -645,11 +716,21 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
                   <Button size="sm" icon="link" onClick={onCopyLink}>
                     {t('room.copyLink')}
                   </Button>
+                  {account.user && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon="cloud_upload"
+                      onClick={() => void onSaveToGoogle()}
+                    >
+                      {t('room.saveToGoogle')}
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant="dangerGhost"
                     icon="logout"
-                    onClick={room.leave}
+                    onClick={() => void onLeaveRoom()}
                   >
                     {t('room.leave')}
                   </Button>
@@ -714,6 +795,22 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
           {t('settings.saveChanges')}
         </Button>
       </div>
+
+      {confirmConfig && (
+        <ConfirmModal
+          open={confirmConfig.open}
+          title={confirmConfig.title}
+          message={confirmConfig.message}
+          confirmLabel={confirmConfig.confirmLabel}
+          variant={confirmConfig.variant}
+          onConfirm={() => {
+            const act = confirmConfig.onConfirm;
+            setConfirmConfig(null);
+            act();
+          }}
+          onCancel={() => setConfirmConfig(null)}
+        />
+      )}
     </ModalShell>
   );
 }

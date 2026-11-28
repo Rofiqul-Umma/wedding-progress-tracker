@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@presentation/components/ui/Icon';
 import { Button } from '@presentation/components/ui/Button';
@@ -9,7 +9,6 @@ import { usePlan } from '@presentation/state/PlanStore';
 import { useRoom } from '@presentation/state/RoomStore';
 import { useNav } from '@presentation/state/NavStore';
 import { useUi } from '@presentation/state/UiStore';
-import { useToast } from '@presentation/components/ui/Toast';
 import { useFormat } from '@presentation/hooks/useFormat';
 import { useOpenAdd } from '@presentation/hooks/useOpenAdd';
 import {
@@ -30,19 +29,31 @@ function greetingKey(): 'morning' | 'afternoon' | 'evening' {
 export function Topbar() {
   const { t } = useTranslation();
   const { state } = usePlan();
-  const { enabled, status, copyLink } = useRoom();
+  const { enabled, status } = useRoom();
   const { page, search, setSearch } = useNav();
-  const { openNav } = useUi();
+  const { openNav, openShare } = useUi();
   const { money } = useFormat();
   const openAdd = useOpenAdd();
-  const toast = useToast();
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (window.innerWidth <= 460) {
+          setMobileSearchOpen(true);
+        } else {
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const inRoom = enabled && status === 'connected';
-  const share = async () => {
-    const ok = await copyLink();
-    if (ok) toast(t('room.linkCopied'), { icon: 'link' });
-  };
 
   let title: string;
   let sub: string;
@@ -179,6 +190,7 @@ export function Topbar() {
         <label className="flex w-[220px] items-center gap-2 rounded-xl border border-transparent bg-panel px-[13px] py-[9px] transition-colors focus-within:border-ink focus-within:bg-app max-[860px]:w-[150px] max-[460px]:hidden">
           <Icon name="search" size={19} className="text-faint" />
           <input
+            ref={searchInputRef}
             type="search"
             autoCorrect="off"
             autoCapitalize="off"
@@ -190,6 +202,9 @@ export function Topbar() {
             aria-label={t('common.searchAria')}
             className="w-full border-0 bg-transparent text-[16px] sm:text-[13.5px] outline-none"
           />
+          <kbd className="hidden select-none rounded bg-app px-1.5 py-0.5 text-[10px] font-semibold text-faint border border-line lg:inline-block">
+            ⌘K
+          </kbd>
         </label>
         <IconButton
           icon="search"
@@ -198,15 +213,23 @@ export function Topbar() {
           className="hidden max-[460px]:grid"
         />
         {inRoom && <RoomPresence />}
-        {inRoom && (
-          <Button
-            variant="ghost"
-            icon="link"
-            onClick={share}
-            className="max-[860px]:hidden"
-          >
-            {t('room.share')}
-          </Button>
+        {enabled && (
+          <>
+            <Button
+              variant={inRoom ? 'ghost' : 'default'}
+              icon="share"
+              onClick={openShare}
+              className="max-[860px]:hidden"
+            >
+              {t('room.share')}
+            </Button>
+            <IconButton
+              icon="share"
+              label={t('room.share')}
+              onClick={openShare}
+              className="hidden max-[860px]:grid"
+            />
+          </>
         )}
         <NotificationsPanel />
         {page !== 'reports' && (

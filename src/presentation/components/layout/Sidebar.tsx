@@ -31,7 +31,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation();
   const { state } = usePlan();
   const { page, go } = useNav();
-  const { openSettings } = useUi();
+  const { openSettings, openShare } = useUi();
   const counts = useNavCounts();
   const { p1, p2, avatar1, avatar2 } = state.wedding;
   const userName = `${p1 || t('user.partnerFallback')} & ${p2 || ''}`.replace(
@@ -41,6 +41,10 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   const navTo = (id: PageId) => {
     go(id);
+    onNavigate?.();
+  };
+  const toShare = () => {
+    openShare();
     onNavigate?.();
   };
   const toSettings = () => {
@@ -112,6 +116,14 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             <div className="text-[11.5px] text-faint">{t('user.role')}</div>
           </div>
         </div>
+        <button
+          type="button"
+          onClick={toShare}
+          className="flex w-full items-center gap-3 rounded-xl px-3.5 py-[11px] text-left text-sm font-semibold text-muted transition-colors hover:bg-panel hover:text-ink"
+        >
+          <Icon name="share" />
+          <span className="flex-1">{t('room.share')}</span>
+        </button>
         <button
           type="button"
           onClick={toSettings}

@@ -59,6 +59,15 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
   });
 }
 
+if (typeof HTMLDialogElement !== 'undefined') {
+  HTMLDialogElement.prototype.showModal ??= function () {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close ??= function () {
+    this.removeAttribute('open');
+  };
+}
+
 afterEach(() => {
   cleanup();
   localStorage.clear();

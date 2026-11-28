@@ -1,9 +1,11 @@
 import {
   connectPlanSpace,
   createPlanSpace,
+  overwritePlanSpace,
   planSpaceStatus,
   userPlanPaths,
 } from './FirestorePlanSpace';
+import { getDoc, setDoc, deleteField } from 'firebase/firestore';
 import type {
   AccountConnection,
   AccountHandlers,
@@ -24,5 +26,25 @@ export class FirestoreAccountRepository implements AccountRepository {
 
   connect(uid: string, handlers: AccountHandlers): Promise<AccountConnection> {
     return connectPlanSpace(userPlanPaths(uid), handlers);
+  }
+
+  async getActiveRoom(uid: string): Promise<string | null> {
+    const snap = await getDoc(userPlanPaths(uid).root);
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    return typeof data?.activeRoomId === 'string' && data.activeRoomId ? data.activeRoomId : null;
+  }
+
+  async setActiveRoom(uid: string, roomId: string | null): Promise<void> {
+    const paths = userPlanPaths(uid);
+    if (roomId) {
+      await setDoc(paths.root, { activeRoomId: roomId }, { merge: true });
+    } else {
+      await setDoc(paths.root, { activeRoomId: deleteField() }, { merge: true });
+    }
+  }
+
+  async saveCloudPlan(uid: string, state: PlanState): Promise<void> {
+    await overwritePlanSpace(userPlanPaths(uid), state);
   }
 }

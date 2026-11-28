@@ -47,6 +47,7 @@ interface AccountContextValue {
   error: AccountError | null;
   connection: AccountConnection | null;
   backups: PlanBackupMeta[];
+  activeRoomId: string | null;
   signIn(local: PlanState): Promise<void>;
   signOut(): Promise<void>;
   retry(local: PlanState): Promise<void>;
@@ -54,6 +55,8 @@ interface AccountContextValue {
   resume(local: PlanState): Promise<void>;
   registerRemoteState(fn: ((state: PlanState) => void) | null): void;
   restoreBackup(key: string): PlanState | null;
+  saveToCloud(state: PlanState): Promise<boolean>;
+  setActiveRoom(roomId: string | null): Promise<void>;
 }
 
 const AccountContext = createContext<AccountContextValue | null>(null);
@@ -99,6 +102,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<AccountError | null>(null);
   const [connection, setConnection] = useState<AccountConnection | null>(null);
   const [backupList, setBackupList] = useState(() => backups.list());
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
 
   const remoteHandlerRef = useRef<((state: PlanState) => void) | null>(null);
   const lastRemoteRef = useRef<PlanState | null>(null);
@@ -189,6 +193,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       try {
         const { repo } = await loadAccount();
         if (generation !== generationRef.current) return;
+
+        if (repo.getActiveRoom) {
+          const storedRoom = await repo.getActiveRoom(account.uid);
+          if (generation === generationRef.current) {
+            setActiveRoomId(storedRoom);
+          }
+        }
 
         const knownLocalMirror = backups.matchesProvenance(account.uid, local);
         let cloudStatus = await repo.status(account.uid);
@@ -324,6 +335,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     } finally {
       userRef.current = null;
       setUser(null);
+      setActiveRoomId(null);
       setError(null);
       setStatus('signedOut');
     }
@@ -367,6 +379,35 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   const restoreBackup = useCallback((key: string) => backups.load(key), []);
 
+  const saveToCloud = useCallback(async (state: PlanState): Promise<boolean> => {
+    if (!userRef.current) return false;
+    try {
+      const { repo } = await loadAccount();
+      if (repo.saveCloudPlan) {
+        await repo.saveCloudPlan(userRef.current.uid, state);
+        backups.setProvenance(userRef.current.uid, state);
+        return true;
+      }
+      return false;
+    } catch (e) {
+      console.error('[account] saveToCloud failed', e);
+      return false;
+    }
+  }, []);
+
+  const updateActiveRoom = useCallback(async (roomId: string | null): Promise<void> => {
+    setActiveRoomId(roomId);
+    if (!userRef.current) return;
+    try {
+      const { repo } = await loadAccount();
+      if (repo.setActiveRoom) {
+        await repo.setActiveRoom(userRef.current.uid, roomId);
+      }
+    } catch (e) {
+      console.warn('[account] setActiveRoom failed', e);
+    }
+  }, []);
+
   return (
     <AccountContext.Provider
       value={{
@@ -376,6 +417,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         error,
         connection,
         backups: backupList,
+        activeRoomId,
         signIn,
         signOut: signOutAccount,
         retry,
@@ -383,6 +425,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         resume,
         registerRemoteState,
         restoreBackup,
+        saveToCloud,
+        setActiveRoom: updateActiveRoom,
       }}
     >
       {children}

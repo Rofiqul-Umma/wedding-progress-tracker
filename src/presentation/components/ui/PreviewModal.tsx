@@ -19,6 +19,7 @@ import { categoryLabel } from '@domain/value-objects/categories';
 import { itemIcon } from '@domain/value-objects/icons';
 import { contentsProgress, effectiveSeserahanStatus } from '@domain/services/progress';
 import { effectiveVendorCost } from '@domain/services/budget';
+import { safeExternalUrl } from '@presentation/lib/safeUrl';
 import { cn } from '@presentation/lib/cn';
 import type {
   VendorStatus,
@@ -212,10 +213,10 @@ function VendorBody({
           <span className="text-[13.5px] font-semibold">{v.phone}</span>
         </Field>
       )}
-      {v.social && (
+      {v.social && safeExternalUrl(v.social) && (
         <Field label={t('forms.vendor.social')}>
           <a
-            href={/^https?:\/\//i.test(v.social) ? v.social : `https://${v.social}`}
+            href={safeExternalUrl(v.social)!}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-1.5 truncate text-[13.5px] font-semibold text-info hover:underline"
@@ -292,10 +293,10 @@ function ShoppingBody({
           <span className="text-[15px] font-extrabold tnum">{money(lineTotal)}</span>
         </Field>
       )}
-      {item.url && (
+      {item.url && safeExternalUrl(item.url) && (
         <Field label={t('forms.shopping.url')}>
           <a
-            href={item.url}
+            href={safeExternalUrl(item.url)!}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-1.5 truncate text-[13.5px] font-semibold text-info hover:underline"
@@ -400,10 +401,10 @@ function SeserahanBody({
           <span className="text-[13.5px] font-semibold tnum">{money(item.cost)}</span>
         </Field>
       )}
-      {item.url && (
+      {item.url && safeExternalUrl(item.url) && (
         <Field label={t('forms.seserahan.url')}>
           <a
-            href={item.url}
+            href={safeExternalUrl(item.url)!}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-1.5 truncate text-[13.5px] font-semibold text-info hover:underline"

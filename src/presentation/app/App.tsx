@@ -7,6 +7,7 @@ import { Modal } from '@presentation/components/ui/Modal';
 import { PreviewModal } from '@presentation/components/ui/PreviewModal';
 import { ImageViewer } from '@presentation/components/ui/ImageViewer';
 import { SettingsModal } from '@presentation/components/SettingsModal';
+import { ShareModal } from '@presentation/components/ShareModal';
 import { DashboardPage } from '@presentation/pages/DashboardPage';
 import { VendorsPage } from '@presentation/pages/VendorsPage';
 import { BudgetPage } from '@presentation/pages/BudgetPage';
@@ -36,7 +37,15 @@ const PAGE_COMPONENTS = {
 function Shell() {
   const { state } = usePlan();
   const { page, selectedTaskId } = useNav();
-  const { form, closeForm, settingsOpen, closeSettings, openForm } = useUi();
+  const {
+    form,
+    closeForm,
+    settingsOpen,
+    closeSettings,
+    shareOpen,
+    closeShare,
+    openForm,
+  } = useUi();
   const { taskForm } = useForms();
 
   const Page = PAGE_COMPONENTS[page];
@@ -70,6 +79,7 @@ function Shell() {
       {form && <Modal form={form} onClose={closeForm} />}
       <PreviewModal />
       {settingsOpen && <SettingsModal onClose={closeSettings} />}
+      {shareOpen && <ShareModal onClose={closeShare} />}
       <ImageViewer />
     </>
   );

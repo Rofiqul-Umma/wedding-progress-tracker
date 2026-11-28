@@ -53,6 +53,7 @@ export class FirestoreRoomRepository implements RoomRepository {
   async connect(roomId: string, handlers: RoomHandlers, me: Me): Promise<RoomConnection> {
     await signInAnon();
 
+    let currentMe = me;
     let pushTimer: number | undefined;
     const plan = await connectPlanSpace(roomPaths(roomId), {
       ...handlers,
@@ -64,7 +65,7 @@ export class FirestoreRoomRepository implements RoomRepository {
           pushTimer = undefined;
           void sendRoomPushNotification({
             roomId,
-            actorName: me.name,
+            actorName: currentMe.name,
             page: summary.page,
             itemTitle: summary.itemTitle,
             collection: summary.collection,
@@ -72,11 +73,11 @@ export class FirestoreRoomRepository implements RoomRepository {
         }, PUSH_DEBOUNCE_MS);
       },
     });
-    const presenceRef = doc(db, 'rooms', roomId, 'presence', me.clientId);
+    const presenceRef = doc(db, 'rooms', roomId, 'presence', currentMe.clientId);
     const beat = () =>
       void setDoc(
         presenceRef,
-        { name: me.name, color: me.color, lastSeen: serverTimestamp() },
+        { name: currentMe.name, color: currentMe.color, lastSeen: serverTimestamp() },
         { merge: true },
       ).catch(handlers.onError);
     beat();
@@ -104,17 +105,32 @@ export class FirestoreRoomRepository implements RoomRepository {
       handlers.onError,
     );
 
-    const onUnload = () => void deleteDoc(presenceRef);
+    const onUnload = () => void deleteDoc(presenceRef).catch(() => {});
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        void deleteDoc(presenceRef).catch(() => {});
+      } else if (document.visibilityState === 'visible') {
+        beat();
+      }
+    };
     window.addEventListener('beforeunload', onUnload);
+    window.addEventListener('pagehide', onUnload);
+    document.addEventListener('visibilitychange', onVisibility);
 
     return {
       save: plan.save,
+      updateIdentity(newMe: Me) {
+        currentMe = newMe;
+        beat();
+      },
       disconnect() {
         plan.disconnect();
         unsubscribePresence();
         window.clearInterval(heartbeat);
         if (pushTimer !== undefined) window.clearTimeout(pushTimer);
         window.removeEventListener('beforeunload', onUnload);
+        window.removeEventListener('pagehide', onUnload);
+        document.removeEventListener('visibilitychange', onVisibility);
         void deleteDoc(presenceRef).catch(() => {});
       },
     };

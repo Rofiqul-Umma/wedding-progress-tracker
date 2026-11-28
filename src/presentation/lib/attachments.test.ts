@@ -4,6 +4,9 @@ import {
   parseAttachment,
   isImageAttachment,
   MAX_ATTACHMENT_BYTES,
+  MAX_NON_IMAGE_BYTES,
+  readFileAttachment,
+  FileTooLargeError,
 } from './attachments';
 import type { Attachment } from '@domain/entities/types';
 
@@ -56,8 +59,23 @@ describe('isImageAttachment', () => {
   });
 });
 
-describe('MAX_ATTACHMENT_BYTES', () => {
-  it('is roughly 1.5 MB', () => {
+describe('MAX_ATTACHMENT_BYTES and MAX_NON_IMAGE_BYTES', () => {
+  it('is roughly 1.5 MB for images and 680 KB for non-images', () => {
     expect(MAX_ATTACHMENT_BYTES).toBe(Math.round(1.5 * 1024 * 1024));
+    expect(MAX_NON_IMAGE_BYTES).toBe(680 * 1024);
+  });
+
+  it('rejects non-image files exceeding MAX_NON_IMAGE_BYTES', async () => {
+    const bigDoc = new File(['a'.repeat(700 * 1024)], 'contract.pdf', {
+      type: 'application/pdf',
+    });
+    await expect(readFileAttachment(bigDoc)).rejects.toBeInstanceOf(FileTooLargeError);
+
+    const smallDoc = new File(['small'], 'contract.pdf', {
+      type: 'application/pdf',
+    });
+    const parsed = await readFileAttachment(smallDoc);
+    expect(parsed.name).toBe('contract.pdf');
+    expect(parsed.type).toBe('application/pdf');
   });
 });

@@ -3,6 +3,13 @@ import type { Attachment } from '@domain/entities/types';
 /** Maximum accepted size for a single attached file (~1.5 MB). */
 export const MAX_ATTACHMENT_BYTES = Math.round(1.5 * 1024 * 1024);
 
+/**
+ * Maximum accepted size for non-image attachments (~680 KB).
+ * Non-image files are stored without canvas compression as base64 data URLs (~900 KB),
+ * which ensures they fit comfortably within Firestore's 1 MiB hard document limit.
+ */
+export const MAX_NON_IMAGE_BYTES = 680 * 1024;
+
 /** Longest edge (px) an attached/reference image is downscaled to. */
 const MAX_IMAGE_EDGE = 1280;
 const JPEG_QUALITY = 0.82;
@@ -65,8 +72,9 @@ export async function readImageCompressed(file: File): Promise<string> {
  * larger than {@link MAX_ATTACHMENT_BYTES}.
  */
 export async function readFileAttachment(file: File): Promise<Attachment> {
-  if (file.size > MAX_ATTACHMENT_BYTES) throw new FileTooLargeError();
   const isImage = file.type.startsWith('image/');
+  const maxBytes = isImage ? MAX_ATTACHMENT_BYTES : MAX_NON_IMAGE_BYTES;
+  if (file.size > maxBytes) throw new FileTooLargeError();
   const data = isImage ? await readImageCompressed(file) : await readAsDataUrl(file);
   return {
     name: file.name,

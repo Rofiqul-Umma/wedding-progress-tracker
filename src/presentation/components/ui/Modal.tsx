@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ModalShell } from './ModalShell';
+import { ConfirmModal } from './ConfirmModal';
 import { Button } from './Button';
 import { FormField } from '@presentation/components/forms/FormField';
 import { useToast } from '@presentation/hooks/useToast';
@@ -29,16 +30,37 @@ function initialState(form: FormDescriptor): [FormValues, FormChecks] {
 export function Modal({ form, onClose }: ModalProps) {
   const { t } = useTranslation();
   const toast = useToast();
-  const [[initValues, initChecks]] = useState(() => initialState(form));
+  const [[initValues, initChecks], setInitial] = useState(() => initialState(form));
   const [values, setValues] = useState<FormValues>(initValues);
   const [checks, setChecks] = useState<FormChecks>(initChecks);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
 
   // Reset when a different descriptor is opened without unmounting.
   useEffect(() => {
     const [v, c] = initialState(form);
+    setInitial([v, c]);
     setValues(v);
     setChecks(c);
+    setShowDiscardConfirm(false);
   }, [form]);
+
+  const isDirty = useMemo(() => {
+    for (const key of Object.keys(initValues)) {
+      if ((values[key] ?? '') !== (initValues[key] ?? '')) return true;
+    }
+    for (const key of Object.keys(initChecks)) {
+      if (Boolean(checks[key]) !== Boolean(initChecks[key])) return true;
+    }
+    return false;
+  }, [initValues, initChecks, values, checks]);
+
+  function handleRequestClose() {
+    if (isDirty) {
+      setShowDiscardConfirm(true);
+    } else {
+      onClose();
+    }
+  }
 
   function submit() {
     const res = form.submit(values, checks);
@@ -51,64 +73,80 @@ export function Modal({ form, onClose }: ModalProps) {
   }
 
   return (
-    <ModalShell onClose={onClose} labelledBy="modal-title">
-      <div className="px-6 pb-1 pt-[22px] max-[560px]:px-4 max-[560px]:pt-3.5">
-        <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-lime-ink">
-          {form.eyebrow}
+    <>
+      <ModalShell onClose={handleRequestClose} labelledBy="modal-title">
+        <div className="px-6 pb-1 pt-[22px] max-[560px]:px-4 max-[560px]:pt-3.5">
+          <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-lime-ink">
+            {form.eyebrow}
+          </div>
+          <h3 id="modal-title" className="mt-[5px] text-[22px] font-bold tracking-tight max-[560px]:text-xl">
+            {form.title}
+          </h3>
         </div>
-        <h3 id="modal-title" className="mt-[5px] text-[22px] font-bold tracking-tight max-[560px]:text-xl">
-          {form.title}
-        </h3>
-      </div>
-      <div
-        className="grid grid-cols-1 gap-3.5 px-6 pb-2 pt-4 sm:grid-cols-2 max-[560px]:px-4"
-        onKeyDown={(e) => {
-          if (
-            e.key === 'Enter' &&
-            !e.nativeEvent.isComposing &&
-            (e.target as HTMLElement).tagName !== 'TEXTAREA'
-          ) {
-            e.preventDefault();
-            submit();
-          }
-        }}
-      >
-        {form.fields
-          .filter((f) => !f.showWhen || f.showWhen(values))
-          .map((f) => (
-            <FormField
-              key={f.name}
-              field={f}
-              value={values[f.name] ?? ''}
-              values={values}
-              checked={checks[f.name] ?? false}
-              onValue={(name, val) => setValues((s) => ({ ...s, [name]: val }))}
-              onCheck={(name, val) => setChecks((s) => ({ ...s, [name]: val }))}
-            />
-          ))}
-      </div>
-      <div className="sticky bottom-0 z-10 flex items-center justify-end gap-2.5 border-t border-transparent bg-app/95 px-6 pb-[22px] pt-3.5 backdrop-blur-xs max-[560px]:border-line max-[560px]:px-4 max-[560px]:pb-4">
-        {form.onDelete && (
-          <Button
-            variant="dangerGhost"
-            icon="delete"
-            onClick={() => {
-              form.onDelete?.();
-              onClose();
-            }}
-            aria-label={t('common.delete')}
-            className="mr-auto max-[560px]:px-3"
-          >
-            <span className="max-[420px]:hidden">{t('common.delete')}</span>
+        <div
+          className="grid grid-cols-1 gap-3.5 px-6 pb-2 pt-4 sm:grid-cols-2 max-[560px]:px-4"
+          onKeyDown={(e) => {
+            if (
+              e.key === 'Enter' &&
+              !e.nativeEvent.isComposing &&
+              (e.target as HTMLElement).tagName !== 'TEXTAREA'
+            ) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+        >
+          {form.fields
+            .filter((f) => !f.showWhen || f.showWhen(values))
+            .map((f) => (
+              <FormField
+                key={f.name}
+                field={f}
+                value={values[f.name] ?? ''}
+                values={values}
+                checked={checks[f.name] ?? false}
+                onValue={(name, val) => setValues((s) => ({ ...s, [name]: val }))}
+                onCheck={(name, val) => setChecks((s) => ({ ...s, [name]: val }))}
+              />
+            ))}
+        </div>
+        <div className="sticky bottom-0 z-10 flex items-center justify-end gap-2.5 border-t border-transparent bg-app/95 px-6 pb-[22px] pt-3.5 backdrop-blur-xs max-[560px]:border-line max-[560px]:px-4 max-[560px]:pb-4">
+          {form.onDelete && (
+            <Button
+              variant="dangerGhost"
+              icon="delete"
+              onClick={() => {
+                form.onDelete?.();
+                onClose();
+              }}
+              aria-label={t('common.delete')}
+              className="mr-auto max-[560px]:px-3"
+            >
+              <span className="max-[420px]:hidden">{t('common.delete')}</span>
+            </Button>
+          )}
+          <Button variant="ghost" onClick={handleRequestClose} className="max-[560px]:flex-1">
+            {t('common.cancel')}
           </Button>
-        )}
-        <Button variant="ghost" onClick={onClose} className="max-[560px]:flex-1">
-          {t('common.cancel')}
-        </Button>
-        <Button variant="primary" onClick={submit} className="max-[560px]:flex-1">
-          {t('common.save')}
-        </Button>
-      </div>
-    </ModalShell>
+          <Button variant="primary" onClick={submit} className="max-[560px]:flex-1">
+            {t('common.save')}
+          </Button>
+        </div>
+      </ModalShell>
+
+      <ConfirmModal
+        open={showDiscardConfirm}
+        title={t('common.confirmDiscardTitle')}
+        message={t('common.confirmDiscardDesc')}
+        confirmLabel={t('common.discard')}
+        cancelLabel={t('common.cancel')}
+        variant="danger"
+        onConfirm={() => {
+          setShowDiscardConfirm(false);
+          onClose();
+        }}
+        onCancel={() => setShowDiscardConfirm(false)}
+      />
+    </>
   );
 }

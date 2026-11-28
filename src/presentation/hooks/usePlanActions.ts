@@ -100,19 +100,29 @@ export function usePlanActions() {
     remove: (s: PlanState, id: string) => { state: PlanState; removed: T | null; index: number },
     id: string,
   ) {
-    const r = remove(state, id);
-    if (!r.removed) return;
-    const removed = r.removed;
-    const label = t(ENTITY_LABEL_KEY[collection]);
-    setState(moveToTrash(r.state, collection, removed));
-    toast(t('toast.removed', { label }), {
-      icon: 'delete',
-      action: t('toast.undo'),
-      onAction: () => {
-        setState((s) => insertAndUntrash(s, collection, removed, r.index));
-        toast(t('toast.restoredItem', { label }));
-      },
+    let removedItem: T | null = null;
+    let removedIndex = -1;
+    setState((s) => {
+      const r = remove(s, id);
+      if (!r.removed) return s;
+      removedItem = r.removed;
+      removedIndex = r.index;
+      return moveToTrash(r.state, collection, r.removed);
     });
+
+    if (removedItem) {
+      const itemToRestore = removedItem;
+      const indexToRestore = removedIndex;
+      const label = t(ENTITY_LABEL_KEY[collection]);
+      toast(t('toast.removed', { label }), {
+        icon: 'delete',
+        action: t('toast.undo'),
+        onAction: () => {
+          setState((s) => insertAndUntrash(s, collection, itemToRestore, indexToRestore));
+          toast(t('toast.restoredItem', { label }));
+        },
+      });
+    }
   }
 
   function deleteShoppingAction(id: string) {
@@ -153,14 +163,10 @@ export function usePlanActions() {
   }
 
   function restoreTrashItem(trashId: string) {
-    let restoredCollection: PlanCollectionKey | null = null;
-    setState((s) => {
-      const res = restoreFromTrash(s, trashId);
-      restoredCollection = res.restored?.collection ?? null;
-      return res.state;
-    });
-    if (restoredCollection) {
-      toast(t('toast.restoredItem', { label: t(ENTITY_LABEL_KEY[restoredCollection]) }));
+    const entry = (state.trash ?? []).find((t) => t.id === trashId);
+    setState((s) => restoreFromTrash(s, trashId).state);
+    if (entry) {
+      toast(t('toast.restoredItem', { label: t(ENTITY_LABEL_KEY[entry.collection]) }));
     }
   }
 

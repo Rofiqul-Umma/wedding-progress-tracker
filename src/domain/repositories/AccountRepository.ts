@@ -26,4 +26,7 @@ export interface AccountRepository {
   status(uid: string): Promise<AccountPlanStatus>;
   create(uid: string, seed: PlanState): Promise<'created' | 'exists'>;
   connect(uid: string, handlers: AccountHandlers): Promise<AccountConnection>;
+  getActiveRoom?(uid: string): Promise<string | null>;
+  setActiveRoom?(uid: string, roomId: string | null): Promise<void>;
+  saveCloudPlan?(uid: string, state: PlanState): Promise<void>;
 }

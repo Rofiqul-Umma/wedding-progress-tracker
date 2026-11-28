@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Icon } from './Icon';
 import { cn } from '@presentation/lib/cn';
 
-type Variant = 'default' | 'primary' | 'lime' | 'ghost' | 'dangerGhost';
+type Variant = 'default' | 'primary' | 'lime' | 'ghost' | 'dangerGhost' | 'danger';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
@@ -23,6 +23,8 @@ const VARIANTS: Record<Variant, string> = {
   ghost: 'border-transparent bg-transparent text-ink hover:bg-panel',
   dangerGhost:
     'border-bad/25 bg-transparent text-bad hover:bg-bad-soft',
+  danger:
+    'border-bad bg-bad text-white hover:opacity-90 hover:-translate-y-px hover:shadow-md',
 };
 
 export function Button({

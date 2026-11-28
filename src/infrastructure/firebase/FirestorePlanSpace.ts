@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   orderBy,
   query,
@@ -173,6 +174,63 @@ export async function createPlanSpace(
     { merge: true },
   );
   return 'created';
+}
+
+/**
+ * Overwrite an existing plan space with a complete new PlanState.
+ * Upserts all items in the new state and deletes any documents currently
+ * in Firestore that are absent in the new state.
+ */
+export async function overwritePlanSpace(
+  paths: PlanSpacePaths,
+  next: PlanState,
+  onTooLarge?: () => void,
+): Promise<void> {
+  const batchOps: Array<(batch: Batch) => void> = [];
+  const bigWrites: Array<() => Promise<void>> = [];
+
+  for (const coll of PLAN_COLLECTIONS) {
+    const q = query(paths.collection(coll), orderBy(documentId()));
+    const snap = await getDocs(q);
+    const existingIds = new Set(snap.docs.map((d) => d.id));
+    const nextList = (next[coll] ?? []) as unknown as Array<{ id: string } & Record<string, unknown>>;
+    const nextIds = new Set(nextList.map((i) => i.id));
+
+    for (const item of nextList) {
+      const ref = paths.item(coll, item.id);
+      if (byteLength(item) <= SAFE_DOC_BYTES) {
+        batchOps.push((batch) => batch.set(ref, item));
+      } else {
+        bigWrites.push(() => writeBigItem(ref, item, coll, onTooLarge));
+      }
+    }
+    for (const id of existingIds) {
+      if (!nextIds.has(id)) {
+        batchOps.push((batch) => batch.delete(paths.item(coll, id)));
+      }
+    }
+  }
+
+  batchOps.push((batch) =>
+    batch.set(
+      paths.root,
+      {
+        settings: next.settings,
+        wedding: next.wedding,
+        schemaVersion: 1,
+        initializedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true },
+    ),
+  );
+
+  for (const group of chunk(batchOps, MAX_BATCH_OPS)) {
+    const batch = writeBatch(db);
+    for (const operation of group) operation(batch);
+    await batch.commit();
+  }
+  for (const write of bigWrites) await write();
 }
 
 /** Subscribe to and diff-save one complete remote plan space. */

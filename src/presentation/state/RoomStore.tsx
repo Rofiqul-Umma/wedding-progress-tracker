@@ -16,6 +16,7 @@ import type {
 } from '@domain/repositories/RoomRepository';
 import { firebaseEnabled } from '@infrastructure/firebase/env';
 import { setCanonicalUrl } from '@presentation/lib/backDismiss';
+import { shareOrCopyRoomLink } from '@presentation/lib/share';
 
 export type RoomStatus = 'idle' | 'connecting' | 'connected' | 'error';
 export type RoomError = 'notFound' | 'generic';
@@ -27,9 +28,10 @@ interface RoomContextValue {
   roomId: string | null;
   peers: Peer[];
   error: RoomError | null;
-  createRoom: (seed: PlanState, beforeConnect?: () => void) => Promise<void>;
-  join: (roomId: string, beforeConnect?: () => void) => Promise<void>;
+  createRoom: (seed: PlanState, beforeConnect?: () => void, preferredName?: string) => Promise<string | null>;
+  join: (roomId: string, beforeConnect?: () => void, preferredName?: string) => Promise<boolean>;
   leave: () => void;
+  updateCollaboratorName: (name: string) => void;
   /** Copy the shareable room URL to the clipboard. */
   copyLink: () => Promise<boolean>;
   /** The live connection, or null when not in a room (used by the sync bridge). */
@@ -54,9 +56,10 @@ function hash(s: string): number {
   return Math.abs(h);
 }
 
-function identity(uid: string): Me {
+function identity(uid: string, preferredName?: string): Me {
   const h = hash(uid);
-  return { clientId: uid, name: NAMES[h % NAMES.length], color: COLORS[h % COLORS.length] };
+  const name = preferredName?.trim() || NAMES[h % NAMES.length];
+  return { clientId: uid, name: name.slice(0, 64), color: COLORS[h % COLORS.length] };
 }
 
 function setRoomParam(roomId: string | null): void {
@@ -95,7 +98,16 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   const remoteHandlerRef = useRef<((s: PlanState) => void) | null>(null);
   const lastRemoteRef = useRef<PlanState | null>(null);
   const connectionRef = useRef<RoomConnection | null>(null);
+  const currentUidRef = useRef<string | null>(null);
+  const preferredNameRef = useRef<string | undefined>(undefined);
   const busyRef = useRef(false);
+
+  const updateCollaboratorName = useCallback((name: string) => {
+    preferredNameRef.current = name;
+    if (connectionRef.current?.updateIdentity && currentUidRef.current) {
+      connectionRef.current.updateIdentity(identity(currentUidRef.current, name));
+    }
+  }, []);
 
   const registerRemoteState = useCallback((fn: ((s: PlanState) => void) | null) => {
     remoteHandlerRef.current = fn;
@@ -128,22 +140,30 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   );
 
   const createRoom = useCallback(
-    async (seed: PlanState, beforeConnect?: () => void) => {
-      if (!firebaseEnabled || busyRef.current) return;
+    async (
+      seed: PlanState,
+      beforeConnect?: () => void,
+      preferredName?: string,
+    ): Promise<string | null> => {
+      if (!firebaseEnabled || busyRef.current) return null;
       busyRef.current = true;
+      if (preferredName) preferredNameRef.current = preferredName;
       beforeConnect?.();
       setStatus('connecting');
       setError(null);
       try {
         const { signInAnon, repo } = await loadRoom();
         const uid = await signInAnon();
+        currentUidRef.current = uid;
         const id = await repo.create(seed);
-        const conn = await repo.connect(id, handlers(), identity(uid));
+        const conn = await repo.connect(id, handlers(), identity(uid, preferredNameRef.current));
         beginConnection(conn, id);
+        return id;
       } catch (e) {
         console.error('[room] create failed', e);
         setStatus('error');
         setError('generic');
+        return null;
       } finally {
         busyRef.current = false;
       }
@@ -152,27 +172,35 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   );
 
   const join = useCallback(
-    async (id: string, beforeConnect?: () => void) => {
-      if (!firebaseEnabled || busyRef.current) return;
+    async (
+      id: string,
+      beforeConnect?: () => void,
+      preferredName?: string,
+    ): Promise<boolean> => {
+      if (!firebaseEnabled || busyRef.current) return false;
       busyRef.current = true;
+      if (preferredName) preferredNameRef.current = preferredName;
       beforeConnect?.();
       setStatus('connecting');
       setError(null);
       try {
         const { signInAnon, repo } = await loadRoom();
         const uid = await signInAnon();
+        currentUidRef.current = uid;
         if (!(await repo.exists(id))) {
           setStatus('error');
           setError('notFound');
           setRoomParam(null);
-          return;
+          return false;
         }
-        const conn = await repo.connect(id, handlers(), identity(uid));
+        const conn = await repo.connect(id, handlers(), identity(uid, preferredNameRef.current));
         beginConnection(conn, id);
+        return true;
       } catch (e) {
         console.error('[room] join failed', e);
         setStatus('error');
         setError('generic');
+        return false;
       } finally {
         busyRef.current = false;
       }
@@ -183,6 +211,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   const leave = useCallback(() => {
     connectionRef.current?.disconnect();
     connectionRef.current = null;
+    currentUidRef.current = null;
     setConnection(null);
     setRoomId(null);
     setPeers([]);
@@ -191,14 +220,11 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     setRoomParam(null);
   }, []);
 
-  const copyLink = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      return true;
-    } catch {
-      return false;
-    }
-  }, []);
+  const copyLink = useCallback(async (): Promise<boolean> => {
+    if (!roomId) return false;
+    const res = await shareOrCopyRoomLink({ roomId });
+    return res.ok;
+  }, [roomId]);
 
   // Auto-join a shared link on first load (StrictMode-guarded).
   const didInit = useRef(false);
@@ -224,6 +250,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         createRoom,
         join,
         leave,
+        updateCollaboratorName,
         copyLink,
         connection,
         registerRemoteState,

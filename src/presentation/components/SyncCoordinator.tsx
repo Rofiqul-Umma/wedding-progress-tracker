@@ -18,11 +18,17 @@ export function SyncCoordinator() {
   const account = useAccount();
   const {
     status: roomStatus,
+    roomId: activeRoomId,
     connection: roomConnection,
     registerRemoteState: registerRoomState,
+    updateCollaboratorName,
+    join: joinRoom,
   } = room;
   const {
     status: accountStatus,
+    user: accountUser,
+    activeRoomId: accountActiveRoomId,
+    setActiveRoom: setAccountActiveRoom,
     connection: accountConnection,
     registerRemoteState: registerAccountState,
     pause,
@@ -58,6 +64,51 @@ export function SyncCoordinator() {
     if (owner === 'room') roomConnection?.save(state);
     if (owner === 'account') accountConnection?.save(state);
   }, [accountConnection, owner, roomConnection, state]);
+
+  // Keep collaborator presence name in sync with Google user display name or partner name
+  useEffect(() => {
+    if (roomStatus === 'connected') {
+      const preferred = accountUser?.displayName || state.wedding.p1 || undefined;
+      if (preferred) updateCollaboratorName(preferred);
+    }
+  }, [accountUser?.displayName, roomStatus, state.wedding.p1, updateCollaboratorName]);
+
+  // Keep Google account's active room link synchronized when connected to a room
+  useEffect(() => {
+    if (roomStatus === 'connected' && activeRoomId && accountUser) {
+      if (accountActiveRoomId !== activeRoomId) {
+        void setAccountActiveRoom(activeRoomId);
+      }
+    }
+  }, [accountActiveRoomId, accountUser, activeRoomId, roomStatus, setAccountActiveRoom]);
+
+  // Auto-reconnect to the account's active room on cold load if no ?room= is in the URL
+  const didAutoJoin = useRef(false);
+  useEffect(() => {
+    if (didAutoJoin.current) return;
+    if (accountStatus === 'connected' && roomStatus === 'idle' && accountActiveRoomId) {
+      const hasUrlRoom =
+        typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).has('room');
+      if (!hasUrlRoom) {
+        didAutoJoin.current = true;
+        const name = accountUser?.displayName || stateRef.current.wedding.p1 || undefined;
+        void joinRoom(accountActiveRoomId, pause, name).then((ok) => {
+          if (!ok) {
+            void setAccountActiveRoom(null);
+          }
+        });
+      }
+    }
+  }, [
+    accountActiveRoomId,
+    accountStatus,
+    accountUser?.displayName,
+    joinRoom,
+    pause,
+    roomStatus,
+    setAccountActiveRoom,
+  ]);
 
   return null;
 }

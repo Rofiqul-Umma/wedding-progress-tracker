@@ -24,12 +24,14 @@ export class LocalStoragePlanRepository implements PlanRepository {
       localStorage.setItem(STORE_KEY, JSON.stringify(state));
     } catch (e) {
       // Most likely the ~5MB quota was exceeded by large inline attachments.
-      // Non-fatal: warn so it's diagnosable, but don't crash the app.
       if (e instanceof DOMException && e.name === 'QuotaExceededError') {
         console.warn(
           'Evermore: localStorage quota exceeded — recent changes were not saved. ' +
             'Try removing large image/file attachments.',
         );
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('evermore:quota-exceeded'));
+        }
       }
       /* storage unavailable — ignore */
     }

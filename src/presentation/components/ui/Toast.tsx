@@ -56,6 +56,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     data.onAction?.();
   };
 
+  const pauseTimer = () => {
+    if (timer.current) clearTimeout(timer.current);
+  };
+
+  const resumeTimer = () => {
+    if (!data.show) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(
+      () => setData((d) => ({ ...d, show: false })),
+      data.action ? 3000 : 1500,
+    );
+  };
+
   return (
     <ToastContext.Provider value={toast}>
       {children}
@@ -63,6 +76,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         role="status"
         aria-live="polite"
         aria-atomic="true"
+        onMouseEnter={pauseTimer}
+        onMouseLeave={resumeTimer}
+        onFocus={pauseTimer}
+        onBlur={resumeTimer}
         className={cn(
           // Lifted above the home indicator, and width-capped so a long
           // message wraps instead of running under the curved edges.

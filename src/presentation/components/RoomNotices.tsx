@@ -21,5 +21,13 @@ export function RoomNotices() {
     }
   }, [attachmentNotice, t, toast]);
 
+  useEffect(() => {
+    function onQuota() {
+      toast(t('toast.quotaExceeded'), { icon: 'warning' });
+    }
+    window.addEventListener('evermore:quota-exceeded', onQuota);
+    return () => window.removeEventListener('evermore:quota-exceeded', onQuota);
+  }, [t, toast]);
+
   return null;
 }

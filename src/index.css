@@ -318,6 +318,15 @@
   animation: contactFlash 1.8s var(--ease-planner);
 }
 
+/* Modern dialog scroll containment: stops backdrop & modal scroll chaining */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
