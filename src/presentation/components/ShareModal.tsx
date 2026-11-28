@@ -194,25 +194,25 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
             <p className="text-xs text-muted leading-relaxed">{t('room.shareDesc')}</p>
 
             {/* Room Link Input & Actions */}
-            <div className="grid gap-2">
+            <div className="grid min-w-0 gap-2">
               <label htmlFor="room-share-url" className={LABEL}>
                 {t('room.shareLinkAria')}
               </label>
-              <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
                 <input
                   ref={inputRef}
                   id="room-share-url"
                   readOnly
                   value={shareUrl}
                   onClick={(e) => (e.target as HTMLInputElement).select()}
-                  className={`${CONTROL} min-w-0`}
+                  className={`${CONTROL} min-w-0 flex-1`}
                 />
-                <div className="flex gap-2">
+                <div className="flex flex-none gap-2">
                   <Button
                     variant="primary"
                     icon={copied ? 'check' : 'content_copy'}
                     onClick={() => void handleCopy()}
-                    className="flex-1 sm:flex-none"
+                    className="flex-1 whitespace-nowrap sm:flex-none"
                   >
                     {t(copied ? 'toast.saved' : 'room.copyLink')}
                   </Button>
