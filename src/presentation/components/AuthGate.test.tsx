@@ -25,14 +25,30 @@ describe('AuthGate & AuthPage', () => {
       accountOverride: { enabled: true, status: 'signedOut' },
     });
 
-    const headline = screen.getByText('Plan your wedding together.');
-    const illustration = headline.nextElementSibling;
+    const headline = screen.getByText('Plan your wedding together.').closest('p');
+    const illustration = headline?.nextElementSibling;
     expect(headline).toBeVisible();
-    expect(headline.parentElement?.previousElementSibling).toContainElement(
+    expect(headline?.parentElement?.previousElementSibling).toContainElement(
       screen.getByRole('heading', { name: 'Welcome back' }),
     );
     expect(illustration).toHaveAttribute('aria-hidden', 'true');
     expect(illustration?.querySelector('img')).toHaveAttribute('alt', '');
+  });
+
+  it('switches the sign-in copy to Indonesian without resetting the form', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AuthGate>Planner Content</AuthGate>, {
+      accountOverride: { enabled: true, status: 'signedOut' },
+    });
+
+    await user.type(screen.getByLabelText('Email address'), 'amara@example.com');
+    await user.click(screen.getByRole('button', { name: 'Language' }));
+
+    const heading = await screen.findByRole('heading', { name: 'Selamat datang' });
+    expect(heading).toBeVisible();
+    expect(heading).toHaveAttribute('data-alternate-copy', 'Welcome back');
+    expect(screen.getByText('Rencanakan nikah bersama.')).toBeVisible();
+    expect(screen.getByLabelText('Alamat email')).toHaveValue('amara@example.com');
   });
 
   it('renders Sign In & Create Account forms with autofill attributes and room invite banner when signed out', async () => {

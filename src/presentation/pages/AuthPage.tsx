@@ -123,18 +123,21 @@ export function AuthPage() {
 
   const isSigningIn = account.status === 'signingIn';
   const currentLang = state.settings.lang;
+  const alternateLang = currentLang === 'en' ? 'id' : 'en';
   const confirmedRegistration = mode === 'register' ? registeredResult : null;
   const view = forgotMode
     ? 'forgot'
     : confirmedRegistration
       ? confirmedRegistration.status === 'active' ? 'registeredActive' : 'registeredPending'
       : mode;
+  const titleKey = `auth.${view}Title` as const;
+  const subtitleKey = `auth.${view}Subtitle` as const;
+  const subtitleOptions = { email: confirmedRegistration?.email };
 
   function toggleLang() {
-    const next = currentLang === 'en' ? 'id' : 'en';
     setState((prev) => ({
       ...prev,
-      settings: { ...prev.settings, lang: next },
+      settings: { ...prev.settings, lang: alternateLang },
     }));
   }
 
@@ -483,8 +486,19 @@ export function AuthPage() {
       <section className="auth-panel" aria-labelledby="auth-title">
         <div className="auth-content">
           <div className="auth-intro">
-            <h1 id="auth-title">{t(`auth.${view}Title`)}</h1>
-            <p>{t(`auth.${view}Subtitle`, { email: confirmedRegistration?.email })}</p>
+            <h1
+              id="auth-title"
+              className="auth-copy"
+              data-alternate-copy={t(titleKey, { lng: alternateLang })}
+            >
+              <span>{t(titleKey, { lng: currentLang })}</span>
+            </h1>
+            <p
+              className="auth-copy"
+              data-alternate-copy={t(subtitleKey, { ...subtitleOptions, lng: alternateLang })}
+            >
+              <span>{t(subtitleKey, { ...subtitleOptions, lng: currentLang })}</span>
+            </p>
           </div>
 
           {hasRoomInvite && (
@@ -562,7 +576,12 @@ export function AuthPage() {
       </section>
 
       <div className="auth-story">
-        <p>{t('auth.storyHeadline')}</p>
+        <p
+          className="auth-copy"
+          data-alternate-copy={t('auth.storyHeadline', { lng: alternateLang })}
+        >
+          <span>{t('auth.storyHeadline', { lng: currentLang })}</span>
+        </p>
         <div className="auth-illustration" aria-hidden="true">
           <div className="auth-illustration-frame">
             <img src={couplePlanning} alt="" width={777} height={690} />

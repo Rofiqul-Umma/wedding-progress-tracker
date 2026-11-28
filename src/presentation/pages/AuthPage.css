@@ -108,6 +108,22 @@
   min-width: 0;
 }
 
+.auth-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.auth-copy > span,
+.auth-copy::after {
+  grid-area: 1 / 1;
+}
+
+.auth-copy::after {
+  content: attr(data-alternate-copy);
+  visibility: hidden;
+}
+
 .auth-intro h1 {
   font-size: clamp(2rem, 3vw, 2.7rem);
   font-weight: 800;
