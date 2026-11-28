@@ -25,6 +25,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { firebaseConfig } from './env';
+import { recordUserLogin } from '@infrastructure/api/AuthApiRepository';
 import type { AccountUser } from '@domain/repositories/AccountRepository';
 import type { UserRole, UserStatus } from '@domain/entities/user';
 
@@ -70,7 +71,13 @@ export async function resolveAccountUser(
   forceRefresh = false,
 ): Promise<AccountUser | null> {
   if (!user || user.isAnonymous) return null;
-  const tokenResult = await user.getIdTokenResult(forceRefresh);
+  let tokenResult = await user.getIdTokenResult(forceRefresh);
+  if (tokenResult.claims.status === undefined) {
+    const synced = await recordUserLogin(tokenResult.token);
+    if (synced.claimsUpdated) {
+      tokenResult = await user.getIdTokenResult(true);
+    }
+  }
   return {
     uid: user.uid,
     displayName: user.displayName ?? '',

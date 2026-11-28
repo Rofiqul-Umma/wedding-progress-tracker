@@ -611,7 +611,7 @@ export const id = {
     passwordUpdated: 'Kata sandi diperbarui ♥',
     error: {
       invalidCredentials: 'Email atau kata sandi salah. Periksa kembali lalu coba lagi.',
-      emailExists: 'Akun dengan email ini sudah terdaftar.',
+      emailExists: 'Akun dengan email ini sudah terdaftar. Jika sebelumnya kamu masuk dengan Google, gunakan “Lupa kata sandi?” di tab Masuk untuk mengatur kata sandi.',
       tooManyRequests: 'Terlalu banyak percobaan masuk. Tunggu sebentar lalu coba lagi.',
       wrongCurrentPassword: 'Kata sandi saat ini tidak cocok.',
       weakPassword: 'Kata sandi minimal 8 karakter.',

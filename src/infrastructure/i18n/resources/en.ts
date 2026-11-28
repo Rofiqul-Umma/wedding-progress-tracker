@@ -611,7 +611,7 @@ export const en = {
     passwordUpdated: 'Password updated ♥',
     error: {
       invalidCredentials: 'Incorrect email or password. Please check your details and try again.',
-      emailExists: 'An account with this email already exists.',
+      emailExists: 'An account with this email already exists. If you previously used Google sign-in, use “Forgot password?” on the Sign in tab to set a password.',
       tooManyRequests: 'Too many sign-in attempts. Please wait a moment and try again.',
       wrongCurrentPassword: 'Your current password is incorrect.',
       weakPassword: 'Password must be at least 8 characters long.',

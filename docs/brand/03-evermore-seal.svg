@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128" role="img" aria-label="Evermore Seal">
+  <rect width="128" height="128" rx="29" fill="#EAF9C0"/>
+  <path fill="#26300D" d="M30 30h53v17h-4c-2-9-6-12-15-12H49v26h13c7 0 9-3 10-9h4v23h-4c-1-6-3-9-10-9H49v23h16c11 0 16-4 19-13h4l-3 19H30v-4c6 0 8-2 8-8V42c0-6-2-8-8-8v-4Z"/>
+  <path fill="#546520" d="M95 52c1.4 5.4 3.6 7.6 9 9-5.4 1.4-7.6 3.6-9 9-1.4-5.4-3.6-7.6-9-9 5.4-1.4 7.6-3.6 9-9Z"/>
+</svg>

@@ -15,6 +15,11 @@ export interface RegisterResponse {
   status: UserStatus;
 }
 
+export interface RecordLoginResponse {
+  ok: boolean;
+  claimsUpdated?: boolean;
+}
+
 /** Register a new Email/Password user via the server-side registration endpoint. */
 export async function registerUser(input: {
   displayName: string;
@@ -43,12 +48,28 @@ export async function registerUser(input: {
   };
 }
 
-/** Best-effort call to update `lastLoginAt` on the user's profile directory doc. */
-export async function recordUserLogin(idToken: string): Promise<void> {
-  await fetch('/api/auth/record-login', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${idToken}`,
-    },
-  }).catch(() => {});
+/**
+ * Sync login timestamp and, for legacy Firebase Auth users missing custom claims,
+ * bootstrap their `role`/`status` claims & `userProfiles` document on first sign-in.
+ */
+export async function recordUserLogin(idToken: string): Promise<RecordLoginResponse> {
+  try {
+    const res = await fetch('/api/auth/record-login', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+      },
+    });
+    if (!res.ok) return { ok: false };
+    const body = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      claimsUpdated?: boolean;
+    };
+    return {
+      ok: Boolean(body.ok),
+      claimsUpdated: Boolean(body.claimsUpdated),
+    };
+  } catch {
+    return { ok: false };
+  }
 }

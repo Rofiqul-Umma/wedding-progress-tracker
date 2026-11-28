@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import { handleRegisterRequest } from '../../../api/auth/register';
+import { handleRecordLoginRequest } from '../../../api/auth/record-login';
 import { handleAdminUsersRequest } from '../../../api/admin/users';
 import { handleAdminUserByUidRequest } from '../../../api/admin/users/[uid]';
 import { handleRoomNotifyRequest } from '../../../api/room-notify';
@@ -466,5 +467,70 @@ describe('Auth & Admin API handlers', () => {
     expect(store.authUsers.get('user-1')?.disabled).toBe(true);
     expect(store.authUsers.get('user-1')?.validSince).toBeTruthy();
     expect(store.auditLogs).toHaveLength(2);
+  });
+
+  it('bootstraps legacy password users missing claims on /api/auth/record-login', async () => {
+    const store: FakeStore = {
+      authUsers: new Map([
+        ['legacy-admin', { uid: 'legacy-admin', email: 'founder@evermore.app', displayName: 'Founder', disabled: false }],
+        ['legacy-user', { uid: 'legacy-user', email: 'regular@evermore.app', displayName: 'Regular', disabled: false }],
+      ]),
+      profiles: new Map(),
+      auditLogs: [],
+    };
+    const fakeFetch = createFakeFetch(store);
+
+    const legacyAdminToken = await signIdToken({
+      sub: 'legacy-admin',
+      email: 'founder@evermore.app',
+      provider: 'password',
+    });
+    const adminRes = await handleRecordLoginRequest(
+      new Request('https://localhost/api/auth/record-login', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${legacyAdminToken}` },
+      }),
+      fakeFetch,
+    );
+    expect(adminRes.status).toBe(200);
+    const adminBody = (await adminRes.json()) as { role: string; status: string; claimsUpdated: boolean };
+    expect(adminBody).toEqual({ ok: true, role: 'admin', status: 'active', claimsUpdated: true });
+    expect(JSON.parse(store.authUsers.get('legacy-admin')?.claims ?? '{}')).toEqual({
+      role: 'admin',
+      status: 'active',
+    });
+    expect(store.profiles.get('legacy-admin')?.role).toBe('admin');
+
+    const legacyUserToken = await signIdToken({
+      sub: 'legacy-user',
+      email: 'regular@evermore.app',
+      provider: 'password',
+    });
+    const userRes = await handleRecordLoginRequest(
+      new Request('https://localhost/api/auth/record-login', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${legacyUserToken}` },
+      }),
+      fakeFetch,
+    );
+    expect(userRes.status).toBe(200);
+    const userBody = (await userRes.json()) as { role: string; status: string; claimsUpdated: boolean };
+    expect(userBody).toEqual({ ok: true, role: 'user', status: 'pending', claimsUpdated: true });
+
+    const pendingToken = await signIdToken({
+      sub: 'legacy-user',
+      email: 'regular@evermore.app',
+      provider: 'password',
+      role: 'user',
+      status: 'pending',
+    });
+    const blockedRes = await handleRecordLoginRequest(
+      new Request('https://localhost/api/auth/record-login', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${pendingToken}` },
+      }),
+      fakeFetch,
+    );
+    expect(blockedRes.status).toBe(403);
   });
 });
