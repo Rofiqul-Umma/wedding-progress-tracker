@@ -1,7 +1,8 @@
 .auth-page {
   --auth-columns: minmax(0, 1.04fr) minmax(0, 1fr);
   --auth-edge: clamp(28px, 5.2vw, 84px);
-  --auth-story-surface: color-mix(in srgb, var(--color-lime-soft) 58%, var(--color-app));
+  --auth-story-surface: #f2facd;
+  --auth-story-ink: #17181a;
   --color-muted: color-mix(in srgb, var(--color-ink) 65%, var(--color-app));
   --color-line-2: color-mix(in srgb, var(--color-ink) 50%, var(--color-app));
   display: grid;
@@ -26,6 +27,7 @@
 }
 
 .auth-brand {
+  --color-ink: var(--auth-story-ink);
   padding-inline-start: max(var(--auth-edge), var(--sa-left));
   background: var(--auth-story-surface);
 }
@@ -49,6 +51,7 @@
   min-width: 0;
   padding: clamp(30px, 7svh, 88px) 0 max(18px, var(--sa-bottom));
   background: var(--auth-story-surface);
+  color: var(--auth-story-ink);
 }
 
 .auth-story p {
@@ -74,22 +77,20 @@
   max-height: min(56svh, 540px);
 }
 
-.auth-illustration img {
-  --illustration-bleed: max(18px, var(--sa-bottom));
+.auth-illustration-frame {
   position: absolute;
-  inset-inline: 0;
-  inset-block-end: calc(-1 * var(--illustration-bleed));
-  margin-inline: auto;
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: calc(100% + var(--illustration-bleed));
-  mask-image: linear-gradient(to bottom, transparent, #000 9%);
+  inset: 0 0 calc(-1 * max(18px, var(--sa-bottom)));
+  display: grid;
+  place-items: end center;
+  container-type: size;
 }
 
-:root[data-theme='dark'] .auth-illustration img {
-  border-radius: 16px 16px 0 0;
-  mask-image: none;
+.auth-illustration img {
+  width: min(100cqw, 160cqh);
+  height: min(100cqh, 88.8cqw);
+  object-fit: cover;
+  object-position: center top;
+  mask-image: linear-gradient(to bottom, transparent, #000 5%);
 }
 
 .auth-panel {
@@ -177,6 +178,7 @@
   }
 
   .auth-brand {
+    --color-ink: inherit;
     background: transparent;
   }
 
@@ -205,17 +207,6 @@
   .auth-illustration::before {
     max-width: 480px;
     max-height: 285px;
-  }
-
-  .auth-illustration img {
-    --illustration-bleed: 0px;
-    inset-block: 0 auto;
-    mask-image: none;
-  }
-
-  .auth-illustration img,
-  :root[data-theme='dark'] .auth-illustration img {
-    border-radius: 12px;
   }
 }
 

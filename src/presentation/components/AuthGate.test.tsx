@@ -20,7 +20,7 @@ describe('AuthGate & AuthPage', () => {
     expect(screen.getByText('Planner Content')).toBeInTheDocument();
   });
 
-  it('renders the localized story headline separately from the decorative illustration', () => {
+  it('keeps the sign-in panel before the story and artwork in reading order', () => {
     renderWithProviders(<AuthGate>Planner Content</AuthGate>, {
       accountOverride: { enabled: true, status: 'signedOut' },
     });
@@ -28,6 +28,9 @@ describe('AuthGate & AuthPage', () => {
     const headline = screen.getByText('Plan your wedding together.');
     const illustration = headline.nextElementSibling;
     expect(headline).toBeVisible();
+    expect(headline.parentElement?.previousElementSibling).toContainElement(
+      screen.getByRole('heading', { name: 'Welcome back' }),
+    );
     expect(illustration).toHaveAttribute('aria-hidden', 'true');
     expect(illustration?.querySelector('img')).toHaveAttribute('alt', '');
   });

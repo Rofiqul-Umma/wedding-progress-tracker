@@ -564,7 +564,9 @@ export function AuthPage() {
       <div className="auth-story">
         <p>{t('auth.storyHeadline')}</p>
         <div className="auth-illustration" aria-hidden="true">
-          <img src={couplePlanning} alt="" width={777} height={690} />
+          <div className="auth-illustration-frame">
+            <img src={couplePlanning} alt="" width={777} height={690} />
+          </div>
         </div>
       </div>
     </main>
