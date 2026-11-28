@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useBackDismiss } from '@presentation/hooks/useBackDismiss';
 import { cn } from '@presentation/lib/cn';
 
@@ -73,7 +74,7 @@ export function ModalShell({
     }
   }
 
-  return (
+  const content = (
     <div
       className="backdrop-fade-in fixed inset-0 z-[100] grid place-items-center bg-scrim backdrop-blur-[3px] pt-[calc(1.25rem+var(--sa-top))] pb-[calc(1.25rem+var(--sa-bottom))] pl-[calc(1.25rem+var(--sa-left))] pr-[calc(1.25rem+var(--sa-right))] max-[560px]:items-end max-[560px]:px-0 max-[560px]:pb-0 max-[560px]:pt-[calc(0.75rem+var(--sa-top))]"
       onClick={(e) => {
@@ -103,4 +104,6 @@ export function ModalShell({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }

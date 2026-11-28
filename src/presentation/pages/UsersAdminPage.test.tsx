@@ -140,19 +140,27 @@ describe('Role-gated Admin User Management', () => {
     });
   });
 
-  it('creates an active user via UserFormModal', async () => {
+  it('creates an active user via UserFormModal outside inert #app-shell', async () => {
     const user = userEvent.setup();
     const repo = makeFakeRepo();
 
-    renderWithProviders(<UsersAdminPage repo={repo} />, {
-      accountOverride: { enabled: true, status: 'connected', user: adminUser },
-    });
+    renderWithProviders(
+      <div id="app-shell">
+        <UsersAdminPage repo={repo} />
+      </div>,
+      {
+        accountOverride: { enabled: true, status: 'connected', user: adminUser },
+      },
+    );
 
     await waitFor(() => {
       expect(screen.getByText('New Partner')).toBeInTheDocument();
     });
 
     await user.click(screen.getByRole('button', { name: /add user/i }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.closest('[inert]')).toBeNull();
+    expect(document.getElementById('app-shell')).toHaveAttribute('inert');
     await user.type(screen.getByLabelText(/full name/i), 'Wedding Planner');
     await user.type(screen.getByLabelText(/email address/i), 'planner@evermore.app');
     await user.type(screen.getByLabelText(/initial password/i), 'planner-pass-1');
