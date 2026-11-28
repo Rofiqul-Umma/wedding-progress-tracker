@@ -81,7 +81,12 @@ export function buildReportModel(
       { key: 'actual', labelKey: 'report.col.actual', type: 'money' },
       { key: 'over', labelKey: 'report.col.status', type: 'text' },
     ],
-    rows: categoryRollup(state.budget).map((c) => ({
+    rows: categoryRollup(
+      state.budget,
+      state.vendors,
+      state.shopping,
+      state.seserahan,
+    ).map((c) => ({
       name: categoryCell(c.name),
       estimated: c.estimated,
       actual: c.actual,
@@ -287,17 +292,25 @@ export function buildReportStats(
   return [
     {
       labelKey: 'report.stat.budgetUsed',
-      value: `${fmt.money(totalSpent(state.budget, state.vendors, state.shopping))} / ${fmt.money(totalBudget(state.wedding))}`,
+      value: `${fmt.money(totalSpent(state.budget, state.vendors, state.shopping, state.seserahan))} / ${fmt.money(totalBudget(state.wedding))}`,
     },
     {
       labelKey: 'report.stat.remaining',
       value: fmt.money(
-        remaining(state.wedding, state.budget, state.vendors, state.shopping),
+        remaining(
+          state.wedding,
+          state.budget,
+          state.vendors,
+          state.shopping,
+          state.seserahan,
+        ),
       ),
     },
     {
       labelKey: 'report.stat.paid',
-      value: fmt.money(paidTotal(state.budget, state.shopping)),
+      value: fmt.money(
+        paidTotal(state.budget, state.vendors, state.shopping, state.seserahan),
+      ),
     },
     {
       labelKey: 'report.stat.vendorsCommitted',

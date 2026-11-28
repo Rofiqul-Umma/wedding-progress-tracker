@@ -176,6 +176,7 @@ export const en = {
     lineItems: 'Line Items',
     fromShopping: 'From Shopping',
     fromVendors: 'From Vendors',
+    fromSeserahan: 'From Gift Trays',
     derivedNote: 'Already paid on its own page. Tap a row to view or edit it there.',
     est: 'est. {{amount}}',
     byCategory: 'By Category',

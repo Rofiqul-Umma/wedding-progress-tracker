@@ -30,6 +30,8 @@ import {
   paidVendorEntries,
   paidShoppingItems,
   shoppingLineTotal,
+  paidSeserahanItems,
+  seserahanCost,
 } from '@domain/services/budget';
 import { categoryColor } from '@domain/value-objects/status';
 import { itemIcon } from '@domain/value-objects/icons';
@@ -41,8 +43,9 @@ type BudgetSort = 'amount-desc' | 'amount-asc' | 'name' | 'cat';
 
 /**
  * A spend that lives on another page but counts toward this one's totals: a
- * paid vendor or a purchased shopping item. Flattened to the few fields the
- * row needs so both sources can share one comparator and one renderer.
+ * paid vendor, a purchased shopping item, or a finished gift tray. Flattened to
+ * the few fields the row needs so all sources can share one comparator and one
+ * renderer.
  */
 interface DerivedRow {
   id: string;
@@ -93,10 +96,15 @@ export function BudgetPage() {
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [sort, setSort] = useState<BudgetSort>('amount-desc');
 
-  const sp = totalSpent(state.budget, state.vendors, state.shopping);
+  const sp = totalSpent(state.budget, state.vendors, state.shopping, state.seserahan);
   const tb = totalBudget(state.wedding);
   const rem = tb - sp;
-  const rollup = categoryRollup(state.budget, state.vendors, state.shopping);
+  const rollup = categoryRollup(
+    state.budget,
+    state.vendors,
+    state.shopping,
+    state.seserahan,
+  );
   const maxCat = maxCategoryValue(rollup);
 
   // Spends the totals above already count but that live on other pages. Listing
@@ -128,13 +136,25 @@ export function BudgetPage() {
       preview: { kind: 'vendor', id: vendor.id },
     }),
   );
+  const fromSeserahan: DerivedRow[] = paidSeserahanItems(state.seserahan).map((i) => ({
+    id: i.id,
+    name: i.name,
+    category: i.category,
+    meta: [catLabel(i.category), t('status.ses.finished')]
+      .filter(Boolean)
+      .join(' · '),
+    amount: seserahanCost(i),
+    icon: itemIcon(i.icon, i.category),
+    preview: { kind: 'seserahan', id: i.id },
+  }));
   // Derived rows are money already out the door, so they belong to All and Paid.
   const derivedShown = filter !== 'unpaid';
-  const derivedCount = fromShopping.length + fromVendors.length;
+  const derivedCount = fromShopping.length + fromVendors.length + fromSeserahan.length;
   const categoryOptions = useCategoryFilterOptions('budget', [
     ...state.budget.map((b) => b.category),
     ...fromShopping.map((r) => r.category),
     ...fromVendors.map((r) => r.category),
+    ...fromSeserahan.map((r) => r.category),
   ]);
 
   const counts: Record<BudgetFilter, number> = {
@@ -170,6 +190,7 @@ export function BudgetPage() {
       : [];
   const shoppingRows = derivedVisible(fromShopping);
   const vendorRows = derivedVisible(fromVendors);
+  const seserahanRows = derivedVisible(fromSeserahan);
   const anyRows = state.budget.length + derivedCount > 0;
 
   return (
@@ -184,7 +205,9 @@ export function BudgetPage() {
           },
           {
             label: t('budget.stripPaid'),
-            value: money(paidTotal(state.budget, state.shopping)),
+            value: money(
+              paidTotal(state.budget, state.vendors, state.shopping, state.seserahan),
+            ),
           },
         ]}
       />
@@ -227,7 +250,7 @@ export function BudgetPage() {
           <div className="flex items-center gap-2.5 px-[18px] pb-2.5 pt-4">
             <h3 className="text-[15px] font-bold">{t('budget.lineItems')}</h3>
             <span className="text-[13px] font-bold text-faint">
-              {visible.length + shoppingRows.length + vendorRows.length}
+              {visible.length + shoppingRows.length + vendorRows.length + seserahanRows.length}
             </span>
           </div>
           {!anyRows ? (
@@ -261,7 +284,7 @@ export function BudgetPage() {
                 />
               </Row>
             ))
-          ) : shoppingRows.length || vendorRows.length ? null : (
+          ) : shoppingRows.length || vendorRows.length || seserahanRows.length ? null : (
             <EmptyRow>{t('budget.noFilter')}</EmptyRow>
           )}
           <DerivedGroup
@@ -272,6 +295,11 @@ export function BudgetPage() {
           <DerivedGroup
             title={t('budget.fromVendors')}
             rows={vendorRows}
+            onOpen={openPreview}
+          />
+          <DerivedGroup
+            title={t('budget.fromSeserahan')}
+            rows={seserahanRows}
             onOpen={openPreview}
           />
         </Card>

@@ -55,6 +55,37 @@ describe('buildReportModel', () => {
     expect(model.sections).toHaveLength(9);
     for (const s of model.sections) expect(s.rows).toHaveLength(0);
   });
+
+  it('includes vendor, shopping, and finished seserahan spend in budgetByCategory', () => {
+    const state = migrate({
+      wedding: { p1: '', p2: '', date: '', venue: '', budget: 2000, avatar1: '', avatar2: '' },
+      budget: [{ id: 'b1', category: 'Venue', item: 'Hall', estimated: 100, actual: 100, paid: true }],
+      vendors: [
+        { id: 'v1', name: 'Florist', category: 'Venue', contact: '', phone: '', social: '', cost: 250, items: [], status: 'paid', deposit: 0, notes: '' },
+      ],
+      shopping: [
+        { id: 's1', name: 'Lights', category: 'Decor', store: '', price: 40, qty: 3, status: 'purchased', url: '', image: '', notes: '' },
+      ],
+      seserahan: [
+        { id: 't1', name: 'Tray 1', category: 'Busana', qty: 2, cost: 180, status: 'finished', contents: [], url: '', image: '', notes: '' },
+        { id: 't2', name: 'Tray 2', category: 'Busana', qty: 1, cost: 300, status: 'pending', contents: [], url: '', image: '', notes: '' },
+      ],
+    });
+    const model = buildReportModel(state);
+    const byCat = model.sections.find((s) => s.id === 'budgetByCategory')!;
+    expect(byCat.rows).toEqual([
+      { name: 'categories.venue', estimated: 100, actual: 350, over: 'report.overTarget' },
+      { name: 'categories.busana', estimated: 0, actual: 180, over: 'report.onTarget' },
+      { name: 'Decor', estimated: 0, actual: 120, over: 'report.onTarget' },
+    ]);
+
+    const stats = Object.fromEntries(
+      buildReportStats(state, fmt).map((s) => [s.labelKey, s.value]),
+    );
+    expect(stats['report.stat.budgetUsed']).toBe('$650 / $2000');
+    expect(stats['report.stat.remaining']).toBe('$1350');
+    expect(stats['report.stat.paid']).toBe('$650');
+  });
 });
 
 describe('buildReportStats', () => {

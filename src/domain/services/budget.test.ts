@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import type { BudgetItem, ShoppingItem, Vendor, Wedding } from '@domain/entities/types';
+import type {
+  BudgetItem,
+  SeserahanItem,
+  ShoppingItem,
+  Vendor,
+  Wedding,
+} from '@domain/entities/types';
 import {
   spent,
   totalBudget,
@@ -11,11 +17,14 @@ import {
   vendorItemsTotal,
   effectiveVendorCost,
   shoppingPaid,
+  seserahanCost,
+  seserahanPaid,
   totalSpent,
   categoryRollup,
   maxCategoryValue,
   paidVendorEntries,
   paidShoppingItems,
+  paidSeserahanItems,
 } from './budget';
 
 const item = (over: Partial<BudgetItem> = {}): BudgetItem => ({
@@ -163,9 +172,25 @@ describe('budget service', () => {
       { price: 45, qty: 6, status: 'purchased' },
       { price: 4, qty: 80, status: 'ordered' },
     ] as unknown as ShoppingItem[];
-    expect(paidTotal(budget, shopping)).toBe(370);
-    // Omitting shopping keeps the old behaviour the untouched call sites rely on.
+    expect(paidTotal(budget, [], shopping)).toBe(370);
+    // Omitting extra sources keeps the old behaviour the untouched call sites rely on.
     expect(paidTotal(budget)).toBe(100);
+  });
+
+  it('includes paid/deposit vendors and finished gift trays in the paid-off total', () => {
+    const budget = [item({ actual: 100, paid: true }), item({ actual: 250, paid: false })];
+    const vendors = [
+      { cost: 500, status: 'paid', deposit: 0, items: [] },
+      { cost: 1000, status: 'deposit', deposit: 200, items: [] },
+      { cost: 400, status: 'booked', deposit: 0, items: [] },
+    ] as unknown as Vendor[];
+    const shopping = [{ price: 50, qty: 2, status: 'purchased' }] as unknown as ShoppingItem[];
+    const seserahan = [
+      { cost: 140, qty: 2, status: 'finished', contents: [] },
+      { cost: 90, qty: 1, status: 'pending', contents: [] },
+    ] as unknown as SeserahanItem[];
+    // budget paid 100 + vendors (500 + 200) + shopping 100 + seserahan 140 = 1040
+    expect(paidTotal(budget, vendors, shopping, seserahan)).toBe(1040);
   });
 
   it('folds purchased shopping into spent, remaining, and used %', () => {
@@ -255,7 +280,68 @@ describe('budget service', () => {
 
   it('reproduces the budget-only rollup when the extra sources are omitted', () => {
     const budget = [item({ category: 'Venue', estimated: 100, actual: 100 })];
-    expect(categoryRollup(budget)).toEqual(categoryRollup(budget, [], []));
+    expect(categoryRollup(budget)).toEqual(categoryRollup(budget, [], [], []));
+  });
+
+  it('counts only finished gift trays (by effective status) and does not multiply by qty', () => {
+    const seserahan = [
+      { id: 't1', cost: 140, qty: 3, status: 'finished', contents: [] },
+      { id: 't2', cost: 320, qty: 1, status: 'onProgress', contents: [] },
+      { id: 't3', cost: 90, qty: 1, status: 'pending', contents: [] },
+      // Bundle with all contents ticked counts even when stored status is 'pending'.
+      {
+        id: 't4',
+        cost: 200,
+        qty: 2,
+        status: 'pending',
+        contents: [
+          { id: 'c1', name: 'A', qty: 1, done: true },
+          { id: 'c2', name: 'B', qty: 1, done: true },
+        ],
+      },
+      // Partially done bundle does not count even when stored status is 'finished'.
+      {
+        id: 't5',
+        cost: 180,
+        qty: 1,
+        status: 'finished',
+        contents: [
+          { id: 'c3', name: 'C', qty: 1, done: true },
+          { id: 'c4', name: 'D', qty: 1, done: false },
+        ],
+      },
+    ] as unknown as SeserahanItem[];
+    expect(paidSeserahanItems(seserahan).map((i) => i.id)).toEqual(['t1', 't4']);
+    // 140 + 200 = 340 (qty is not multiplied)
+    expect(seserahanPaid(seserahan)).toBe(340);
+  });
+
+  it('falls back to 0 for NaN or missing gift tray cost', () => {
+    expect(seserahanCost({ cost: NaN } as unknown as SeserahanItem)).toBe(0);
+    expect(seserahanCost({} as unknown as SeserahanItem)).toBe(0);
+  });
+
+  it('folds finished gift trays into spent, remaining, used %, and category rollup', () => {
+    const budget = [item({ category: 'Venue', estimated: 100, actual: 100 })];
+    const vendors = [
+      { category: 'Venue', cost: 200, status: 'paid', deposit: 0, items: [] },
+    ] as unknown as Vendor[];
+    const shopping = [
+      { category: 'Decor', price: 50, qty: 2, status: 'purchased' },
+    ] as unknown as ShoppingItem[];
+    const seserahan = [
+      { id: 't1', category: 'Busana', cost: 200, qty: 2, status: 'finished', contents: [] },
+      { id: 't2', category: 'Busana', cost: 500, qty: 1, status: 'pending', contents: [] },
+    ] as unknown as SeserahanItem[];
+
+    // budget 100 + vendor 200 + shopping 100 + seserahan 200 = 600
+    expect(totalSpent(budget, vendors, shopping, seserahan)).toBe(600);
+    expect(remaining(wedding, budget, vendors, shopping, seserahan)).toBe(400);
+    expect(budgetUsedPct(wedding, budget, vendors, shopping, seserahan)).toBe(60);
+
+    const roll = categoryRollup(budget, vendors, shopping, seserahan);
+    expect(roll.map((c) => c.name)).toEqual(['Venue', 'Busana', 'Decor']);
+    expect(roll[1]).toMatchObject({ actual: 200, estimated: 0, over: false });
   });
 
   it('derives the max bar-scaling value with a floor of 1', () => {

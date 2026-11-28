@@ -1,4 +1,11 @@
-import type { BudgetItem, ShoppingItem, Vendor, Wedding } from '@domain/entities/types';
+import type {
+  BudgetItem,
+  SeserahanItem,
+  ShoppingItem,
+  Vendor,
+  Wedding,
+} from '@domain/entities/types';
+import { effectiveSeserahanStatus } from '@domain/services/progress';
 
 /** Total actually spent across all budget items. */
 export function spent(budget: BudgetItem[]): number {
@@ -70,13 +77,38 @@ export function shoppingPaid(shopping: ShoppingItem[]): number {
   return paidShoppingItems(shopping).reduce((a, i) => a + shoppingLineTotal(i), 0);
 }
 
-/** Total actually spent = budget line items + vendor payments + shopping bought. */
+/**
+ * The gift trays money has actually gone out the door for: effective status
+ * finished (for bundles, every content line must be ticked). Pending and
+ * in-progress trays stay committed only and do not count as spent.
+ */
+export function paidSeserahanItems(items: SeserahanItem[]): SeserahanItem[] {
+  return items.filter((i) => effectiveSeserahanStatus(i) === 'finished');
+}
+
+/** One gift tray's cost (the tray total; qty is not a multiplier). */
+export function seserahanCost(item: SeserahanItem): number {
+  return +item.cost || 0;
+}
+
+/** Money spent on gift trays: the cost of every finished tray. */
+export function seserahanPaid(items: SeserahanItem[]): number {
+  return paidSeserahanItems(items).reduce((a, i) => a + seserahanCost(i), 0);
+}
+
+/** Total actually spent = budget line items + vendor payments + shopping bought + finished gift trays. */
 export function totalSpent(
   budget: BudgetItem[],
   vendors: Vendor[] = [],
   shopping: ShoppingItem[] = [],
+  seserahan: SeserahanItem[] = [],
 ): number {
-  return spent(budget) + vendorsPaid(vendors) + shoppingPaid(shopping);
+  return (
+    spent(budget) +
+    vendorsPaid(vendors) +
+    shoppingPaid(shopping) +
+    seserahanPaid(seserahan)
+  );
 }
 
 /** The overall wedding budget target. */
@@ -90,18 +122,23 @@ export function remaining(
   budget: BudgetItem[],
   vendors: Vendor[] = [],
   shopping: ShoppingItem[] = [],
+  seserahan: SeserahanItem[] = [],
 ): number {
-  return totalBudget(wedding) - totalSpent(budget, vendors, shopping);
+  return totalBudget(wedding) - totalSpent(budget, vendors, shopping, seserahan);
 }
 
-/** Total already paid off: paid budget rows plus purchased shopping. */
+/** Total already paid off: paid budget rows plus vendor payments, purchased shopping, and finished gift trays. */
 export function paidTotal(
   budget: BudgetItem[],
+  vendors: Vendor[] = [],
   shopping: ShoppingItem[] = [],
+  seserahan: SeserahanItem[] = [],
 ): number {
   return (
     budget.filter((b) => b.paid).reduce((a, b) => a + (+b.actual || 0), 0) +
-    shoppingPaid(shopping)
+    vendorsPaid(vendors) +
+    shoppingPaid(shopping) +
+    seserahanPaid(seserahan)
   );
 }
 
@@ -111,10 +148,11 @@ export function budgetUsedPct(
   budget: BudgetItem[],
   vendors: Vendor[] = [],
   shopping: ShoppingItem[] = [],
+  seserahan: SeserahanItem[] = [],
 ): number {
   const tb = totalBudget(wedding);
   return tb > 0
-    ? Math.min(100, Math.round((totalSpent(budget, vendors, shopping) / tb) * 100))
+    ? Math.min(100, Math.round((totalSpent(budget, vendors, shopping, seserahan) / tb) * 100))
     : 0;
 }
 
@@ -133,14 +171,15 @@ export interface CategoryRollup {
 }
 
 /**
- * Roll spend up by category. Vendors and shopping fold into `actual` only:
- * neither carries an estimate, so a category made purely of them keeps
- * `estimated: 0` and is never flagged over target.
+ * Roll spend up by category. Vendors, shopping, and gift trays fold into
+ * `actual` only: none carry an estimate, so a category made purely of them
+ * keeps `estimated: 0` and is never flagged over target.
  */
 export function categoryRollup(
   budget: BudgetItem[],
   vendors: Vendor[] = [],
   shopping: ShoppingItem[] = [],
+  seserahan: SeserahanItem[] = [],
 ): CategoryRollup[] {
   const cats: Record<string, { act: number; est: number }> = {};
   const bump = (category: string, actual: number, estimated = 0) => {
@@ -157,6 +196,9 @@ export function categoryRollup(
   }
   for (const i of paidShoppingItems(shopping)) {
     bump(i.category, shoppingLineTotal(i));
+  }
+  for (const s of paidSeserahanItems(seserahan)) {
+    bump(s.category, seserahanCost(s));
   }
   return Object.entries(cats)
     .map(([name, c]) => ({

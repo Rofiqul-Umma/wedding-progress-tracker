@@ -176,6 +176,7 @@ export const id = {
     lineItems: 'Rincian',
     fromShopping: 'Dari Belanja',
     fromVendors: 'Dari Vendor',
+    fromSeserahan: 'Dari Seserahan',
     derivedNote: 'Sudah dibayar di halamannya sendiri. Ketuk baris untuk melihat atau mengubahnya di sana.',
     est: 'perk. {{amount}}',
     byCategory: 'Per Kategori',
