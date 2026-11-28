@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { buildRoomUrl, shareOrCopyRoomLink } from './share';
+import { buildRoomUrl, copyRoomLink, shareOrCopyRoomLink } from './share';
 
 describe('share utils', () => {
   const originalNavigator = globalThis.navigator;
@@ -94,5 +94,41 @@ describe('share utils', () => {
     expect(res.ok).toBe(false);
     expect(res.method).toBe('manual');
     expect(res.url).toContain('room=xyz');
+  });
+
+  it('copyRoomLink copies to clipboard directly without invoking navigator.share', async () => {
+    const shareMock = vi.fn().mockResolvedValue(undefined);
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {
+        share: shareMock,
+        clipboard: { writeText: writeTextMock },
+      },
+      configurable: true,
+      writable: true,
+    });
+
+    const res = await copyRoomLink('direct-room');
+    expect(res.ok).toBe(true);
+    expect(res.method).toBe('clipboard');
+    expect(writeTextMock).toHaveBeenCalledWith(expect.stringContaining('room=direct-room'));
+    expect(shareMock).not.toHaveBeenCalled();
+  });
+
+  it('copyRoomLink returns manual fallback when clipboard writeText fails', async () => {
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {
+        clipboard: {
+          writeText: vi.fn().mockRejectedValue(new Error('Clipboard blocked')),
+        },
+      },
+      configurable: true,
+      writable: true,
+    });
+
+    const res = await copyRoomLink('direct-room');
+    expect(res.ok).toBe(false);
+    expect(res.method).toBe('manual');
+    expect(res.url).toContain('room=direct-room');
   });
 });

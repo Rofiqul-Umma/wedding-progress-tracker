@@ -5,6 +5,7 @@ export const en = {
     edit: 'Edit',
     delete: 'Delete',
     cancel: 'Cancel',
+    confirm: 'Confirm',
     close: 'Close',
     search: 'Search',
     searchAria: 'Search this page',

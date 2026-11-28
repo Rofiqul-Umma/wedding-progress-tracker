@@ -8,7 +8,7 @@ import { useRoom } from '@presentation/state/RoomStore';
 import { useAccount } from '@presentation/state/AccountStore';
 import { usePlan } from '@presentation/state/PlanStore';
 import { useToast } from '@presentation/hooks/useToast';
-import { buildRoomUrl, shareOrCopyRoomLink } from '@presentation/lib/share';
+import { buildRoomUrl, copyRoomLink, shareOrCopyRoomLink } from '@presentation/lib/share';
 import { CONTROL, LABEL } from '@presentation/components/forms/FormField';
 
 export function ShareModal({ onClose }: { onClose: () => void }) {
@@ -30,14 +30,13 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
 
   async function handleCopy() {
     if (!room.roomId) return;
-    const res = await shareOrCopyRoomLink({ roomId: room.roomId });
+    const res = await copyRoomLink(room.roomId);
     if (res.ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
       toast(t('room.linkCopied'));
     } else if (res.method === 'manual') {
       inputRef.current?.select();
-      toast(t('room.linkCopied'));
     }
   }
 
@@ -55,13 +54,16 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
   }
 
   async function handleCreateRoom() {
-    const preferredName = account.user?.displayName || state.wedding.p1 || undefined;
+    const preferredName = account.user?.displayName || undefined;
     const newRoomId = await room.createRoom(state, account.pause, preferredName);
     if (newRoomId) {
       if (account.user) {
         void account.setActiveRoom(newRoomId);
       }
-      toast(t('room.linkCopied'));
+      const copyRes = await copyRoomLink(newRoomId);
+      if (copyRes.ok) {
+        toast(t('room.linkCopied'));
+      }
     }
   }
 
@@ -75,7 +77,7 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
     } catch {
       /* bare id */
     }
-    const preferredName = account.user?.displayName || state.wedding.p1 || undefined;
+    const preferredName = account.user?.displayName || undefined;
     const ok = await room.join(id, account.pause, preferredName);
     if (ok) {
       if (account.user) {

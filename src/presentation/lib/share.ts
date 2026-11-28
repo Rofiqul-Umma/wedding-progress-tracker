@@ -17,6 +17,23 @@ export function buildRoomUrl(roomId: string, baseUrl?: string): string {
   return url.toString();
 }
 
+export async function copyRoomLink(roomId: string): Promise<ShareResult> {
+  const url = buildRoomUrl(roomId);
+  if (
+    typeof navigator !== 'undefined' &&
+    navigator.clipboard &&
+    typeof navigator.clipboard.writeText === 'function'
+  ) {
+    try {
+      await navigator.clipboard.writeText(url);
+      return { ok: true, method: 'clipboard', url };
+    } catch {
+      // Fall through to manual copy when clipboard write fails
+    }
+  }
+  return { ok: false, method: 'manual', url };
+}
+
 export async function shareOrCopyRoomLink(options: ShareOptions): Promise<ShareResult> {
   const url = buildRoomUrl(options.roomId);
   const title = options.title || 'Evermore — Wedding Plan';
@@ -35,20 +52,6 @@ export async function shareOrCopyRoomLink(options: ShareOptions): Promise<ShareR
     }
   }
 
-  // 2. Try Clipboard API
-  if (
-    typeof navigator !== 'undefined' &&
-    navigator.clipboard &&
-    typeof navigator.clipboard.writeText === 'function'
-  ) {
-    try {
-      await navigator.clipboard.writeText(url);
-      return { ok: true, method: 'clipboard', url };
-    } catch {
-      // Fall through to manual if clipboard write fails
-    }
-  }
-
-  // 3. Fallback: manual copy
-  return { ok: false, method: 'manual', url };
+  // 2. Try Clipboard API or manual fallback
+  return copyRoomLink(options.roomId);
 }

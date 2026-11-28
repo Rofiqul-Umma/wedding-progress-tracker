@@ -77,7 +77,11 @@ export class FirestoreRoomRepository implements RoomRepository {
     const beat = () =>
       void setDoc(
         presenceRef,
-        { name: currentMe.name, color: currentMe.color, lastSeen: serverTimestamp() },
+        {
+          name: currentMe.name.slice(0, 64),
+          color: currentMe.color.slice(0, 32),
+          lastSeen: serverTimestamp(),
+        },
         { merge: true },
       ).catch(handlers.onError);
     beat();

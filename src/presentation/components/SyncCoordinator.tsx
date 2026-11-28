@@ -65,13 +65,13 @@ export function SyncCoordinator() {
     if (owner === 'account') accountConnection?.save(state);
   }, [accountConnection, owner, roomConnection, state]);
 
-  // Keep collaborator presence name in sync with Google user display name or partner name
+  // Keep collaborator presence name in sync with Google user display name
   useEffect(() => {
     if (roomStatus === 'connected') {
-      const preferred = accountUser?.displayName || state.wedding.p1 || undefined;
+      const preferred = accountUser?.displayName || undefined;
       if (preferred) updateCollaboratorName(preferred);
     }
-  }, [accountUser?.displayName, roomStatus, state.wedding.p1, updateCollaboratorName]);
+  }, [accountUser?.displayName, roomStatus, updateCollaboratorName]);
 
   // Keep Google account's active room link synchronized when connected to a room
   useEffect(() => {
@@ -92,7 +92,7 @@ export function SyncCoordinator() {
         new URLSearchParams(window.location.search).has('room');
       if (!hasUrlRoom) {
         didAutoJoin.current = true;
-        const name = accountUser?.displayName || stateRef.current.wedding.p1 || undefined;
+        const name = accountUser?.displayName || undefined;
         void joinRoom(accountActiveRoomId, pause, name).then((ok) => {
           if (!ok) {
             void setAccountActiveRoom(null);

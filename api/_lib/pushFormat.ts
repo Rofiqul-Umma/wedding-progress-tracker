@@ -1,5 +1,5 @@
-import { getNotifications, type Notification } from '../../src/domain/services/schedule';
-import { formatMoney } from '../../src/infrastructure/format/money';
+import { getNotifications, type Notification } from '../../src/domain/services/schedule.js';
+import { formatMoney } from '../../src/infrastructure/format/money.js';
 import type { BudgetItem, Lang, Task } from '../../src/domain/entities/types';
 
 /**

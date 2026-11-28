@@ -6,8 +6,8 @@ import {
   parseServiceAccount,
   sendFcmNotification,
   verifyFirebaseIdToken,
-} from './_lib/firebaseAdmin';
-import { buildRoomEventPush, createDualHandler } from './_lib/pushFormat';
+} from './_lib/firebaseAdmin.js';
+import { buildRoomEventPush, createDualHandler } from './_lib/pushFormat.js';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

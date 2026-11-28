@@ -30,4 +30,20 @@ describe('ICON_MAP', () => {
       expect(['function', 'object']).toContain(typeof Glyph);
     }
   });
+
+  it('covers UI chrome and collaboration icons added for modals and sharing', () => {
+    const required = [
+      'share',
+      'cloud_upload',
+      'cloud_done',
+      'sync',
+      'group',
+      'lock',
+      'content_copy',
+      'help_outline',
+      'delete_sweep',
+    ];
+    const missing = required.filter((name) => !(name in ICON_MAP));
+    expect(missing).toEqual([]);
+  });
 });

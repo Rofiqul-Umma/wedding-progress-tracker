@@ -1,5 +1,5 @@
 import type { Lang } from '@domain/entities/types';
-import { localeFor } from './locale';
+import { localeFor } from './locale.js';
 
 /**
  * Locale-aware currency formatting. Following the language means IDR renders

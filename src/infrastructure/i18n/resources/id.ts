@@ -9,6 +9,7 @@ export const id = {
     edit: 'Ubah',
     delete: 'Hapus',
     cancel: 'Batal',
+    confirm: 'Konfirmasi',
     close: 'Tutup',
     search: 'Cari',
     searchAria: 'Cari di halaman ini',

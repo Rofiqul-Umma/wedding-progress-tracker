@@ -154,7 +154,7 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
   }
 
   function onCreateRoom() {
-    const preferredName = account.user?.displayName || state.wedding.p1 || undefined;
+    const preferredName = account.user?.displayName || undefined;
     void room.createRoom(state, account.pause, preferredName).then((id) => {
       if (id && account.user) {
         void account.setActiveRoom(id);
@@ -173,7 +173,7 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
     } catch {
       /* not a URL — treat as a bare id */
     }
-    const preferredName = account.user?.displayName || state.wedding.p1 || undefined;
+    const preferredName = account.user?.displayName || undefined;
     void room.join(id, account.pause, preferredName).then((ok) => {
       if (ok && account.user) {
         void account.setActiveRoom(id);
