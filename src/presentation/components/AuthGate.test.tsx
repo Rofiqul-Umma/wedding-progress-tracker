@@ -20,6 +20,18 @@ describe('AuthGate & AuthPage', () => {
     expect(screen.getByText('Planner Content')).toBeInTheDocument();
   });
 
+  it('renders the localized story headline separately from the decorative illustration', () => {
+    renderWithProviders(<AuthGate>Planner Content</AuthGate>, {
+      accountOverride: { enabled: true, status: 'signedOut' },
+    });
+
+    const headline = screen.getByText('Plan your wedding together.');
+    const illustration = headline.nextElementSibling;
+    expect(headline).toBeVisible();
+    expect(illustration).toHaveAttribute('aria-hidden', 'true');
+    expect(illustration?.querySelector('img')).toHaveAttribute('alt', '');
+  });
+
   it('renders Sign In & Create Account forms with autofill attributes and room invite banner when signed out', async () => {
     const user = userEvent.setup();
     window.history.replaceState({}, '', '/?room=abc123');
