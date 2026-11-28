@@ -16,7 +16,8 @@ export type PageId =
   | 'seserahan'
   | 'contacts'
   | 'guests'
-  | 'reports';
+  | 'reports'
+  | 'users';
 
 interface NavContextValue {
   page: PageId;

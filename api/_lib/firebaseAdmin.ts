@@ -1,4 +1,5 @@
 import type { BudgetItem, Lang, Task } from '../../src/domain/entities/types';
+import type { UserRole, UserStatus } from '../../src/domain/entities/user';
 
 export interface ServiceAccountCredentials {
   project_id: string;
@@ -27,14 +28,36 @@ export interface FcmOutgoingMessage {
   data?: Record<string, string>;
 }
 
+export interface VerifiedIdTokenClaims {
+  uid: string;
+  email: string;
+  signInProvider: string;
+  role: UserRole | null;
+  status: UserStatus | null;
+  authTime: number;
+  iat: number;
+  exp: number;
+}
+
 interface EnvSource {
   FIREBASE_SERVICE_ACCOUNT_JSON?: string;
   CRON_SECRET?: string;
+  BOOTSTRAP_ADMIN_EMAILS?: string;
 }
 
 export function getServerEnv(): EnvSource {
   const g = globalThis as unknown as { process?: { env?: EnvSource } };
   return g.process?.env ?? {};
+}
+
+export function parseBootstrapAdminEmails(raw?: string): Set<string> {
+  const source = raw ?? getServerEnv().BOOTSTRAP_ADMIN_EMAILS ?? '';
+  const out = new Set<string>();
+  for (const part of source.split(',')) {
+    const email = part.trim().toLowerCase();
+    if (email) out.add(email);
+  }
+  return out;
 }
 
 export function parseServiceAccount(raw?: string): ServiceAccountCredentials | null {
@@ -94,7 +117,7 @@ function pemToArrayBuffer(pem: string): ArrayBuffer {
 
 let cachedAccessToken: { token: string; expiresAt: number; clientEmail: string } | null = null;
 
-/** Mint an OAuth2 access token for Firestore & FCM HTTP v1 using Web Crypto RS256. */
+/** Mint an OAuth2 access token for Firestore, FCM HTTP v1, and Identity Toolkit Admin REST. */
 export async function getAccessToken(
   creds: ServiceAccountCredentials,
   fetchImpl: typeof fetch = fetch,
@@ -114,7 +137,7 @@ export async function getAccessToken(
     sub: creds.client_email,
     aud: 'https://oauth2.googleapis.com/token',
     scope:
-      'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging',
+      'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging https://www.googleapis.com/auth/identitytoolkit',
     iat: nowSec,
     exp: nowSec + 3600,
   };
@@ -164,12 +187,22 @@ interface JwkKey extends JsonWebKey {
 
 let cachedJwks: { keys: JwkKey[]; expiresAt: number } | null = null;
 
-/** Verify a Firebase Auth ID token (anonymous or Google) using Google's SecureToken JWKs. */
-export async function verifyFirebaseIdToken(
+function asUserRole(val: unknown): UserRole | null {
+  return val === 'admin' || val === 'user' ? val : null;
+}
+
+function asUserStatus(val: unknown): UserStatus | null {
+  return val === 'pending' || val === 'active' || val === 'rejected' || val === 'disabled'
+    ? val
+    : null;
+}
+
+/** Verify a Firebase Auth ID token and return its verified identity & RBAC claims. */
+export async function verifyFirebaseIdTokenClaims(
   idToken: string,
   projectId: string,
   fetchImpl: typeof fetch = fetch,
-): Promise<string | null> {
+): Promise<VerifiedIdTokenClaims | null> {
   try {
     const parts = idToken.split('.');
     if (parts.length !== 3) return null;
@@ -181,7 +214,13 @@ export async function verifyFirebaseIdToken(
       iss?: string;
       aud?: string;
       sub?: string;
+      email?: string;
       exp?: number;
+      iat?: number;
+      auth_time?: number;
+      role?: unknown;
+      status?: unknown;
+      firebase?: { sign_in_provider?: string };
     };
 
     const nowSec = Math.floor(Date.now() / 1000);
@@ -226,13 +265,34 @@ export async function verifyFirebaseIdToken(
       sigBytes.buffer.slice(sigBytes.byteOffset, sigBytes.byteOffset + sigBytes.byteLength) as ArrayBuffer,
       signedBytes,
     );
-    return valid ? claims.sub : null;
+    if (!valid) return null;
+
+    return {
+      uid: claims.sub,
+      email: typeof claims.email === 'string' ? claims.email.toLowerCase() : '',
+      signInProvider: claims.firebase?.sign_in_provider ?? '',
+      role: asUserRole(claims.role),
+      status: asUserStatus(claims.status),
+      authTime: typeof claims.auth_time === 'number' ? claims.auth_time : 0,
+      iat: typeof claims.iat === 'number' ? claims.iat : 0,
+      exp: claims.exp,
+    };
   } catch {
     return null;
   }
 }
 
-interface FirestoreValue {
+/** Verify a Firebase Auth ID token and return its uid (`sub`), or `null` if invalid. */
+export async function verifyFirebaseIdToken(
+  idToken: string,
+  projectId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string | null> {
+  const claims = await verifyFirebaseIdTokenClaims(idToken, projectId, fetchImpl);
+  return claims?.uid ?? null;
+}
+
+export interface FirestoreValue {
   stringValue?: string;
   integerValue?: string;
   doubleValue?: number;
@@ -242,12 +302,12 @@ interface FirestoreValue {
   arrayValue?: { values?: FirestoreValue[] };
 }
 
-interface FirestoreDocument {
+export interface FirestoreDocument {
   name: string;
   fields?: Record<string, FirestoreValue>;
 }
 
-function unwrapFirestoreValue(val: FirestoreValue | undefined): unknown {
+export function unwrapFirestoreValue(val: FirestoreValue | undefined): unknown {
   if (!val) return undefined;
   if ('stringValue' in val) return val.stringValue;
   if ('booleanValue' in val) return val.booleanValue;
@@ -259,7 +319,9 @@ function unwrapFirestoreValue(val: FirestoreValue | undefined): unknown {
   return undefined;
 }
 
-function unwrapFirestoreFields(fields: Record<string, FirestoreValue> | undefined): Record<string, unknown> {
+export function unwrapFirestoreFields(
+  fields: Record<string, FirestoreValue> | undefined,
+): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (!fields) return out;
   for (const [k, v] of Object.entries(fields)) {
@@ -267,6 +329,350 @@ function unwrapFirestoreFields(fields: Record<string, FirestoreValue> | undefine
   }
   return out;
 }
+
+export function toFirestoreValue(val: unknown): FirestoreValue {
+  if (val === null || val === undefined) return { nullValue: null };
+  if (typeof val === 'string') return { stringValue: val };
+  if (typeof val === 'boolean') return { booleanValue: val };
+  if (typeof val === 'number') {
+    if (Number.isInteger(val)) return { integerValue: String(val) };
+    return { doubleValue: val };
+  }
+  if (Array.isArray(val)) {
+    return { arrayValue: { values: val.map(toFirestoreValue) } };
+  }
+  if (typeof val === 'object') {
+    return { mapValue: { fields: toFirestoreFields(val as Record<string, unknown>) } };
+  }
+  return { stringValue: String(val) };
+}
+
+export function toFirestoreFields(obj: Record<string, unknown>): Record<string, FirestoreValue> {
+  const fields: Record<string, FirestoreValue> = {};
+  for (const [key, val] of Object.entries(obj)) {
+    if (val === undefined) continue;
+    fields[key] = toFirestoreValue(val);
+  }
+  return fields;
+}
+
+function docIdFromName(name: string): string {
+  const idx = name.lastIndexOf('/');
+  return idx === -1 ? name : name.slice(idx + 1);
+}
+
+/** Read a single Firestore document via REST, returning `null` if missing. */
+export async function getFirestoreDoc(
+  creds: ServiceAccountCredentials,
+  accessToken: string,
+  docPath: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Record<string, unknown> | null> {
+  const url = `https://firestore.googleapis.com/v1/projects/${creds.project_id}/databases/(default)/documents/${docPath}`;
+  const res = await fetchImpl(url, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    throw new Error(`Firestore getDoc failed (${res.status}) for ${docPath}`);
+  }
+  const docObj = (await res.json()) as FirestoreDocument;
+  return unwrapFirestoreFields(docObj.fields);
+}
+
+/** Write or overwrite a Firestore document via REST PATCH. */
+export async function setFirestoreDoc(
+  creds: ServiceAccountCredentials,
+  accessToken: string,
+  docPath: string,
+  data: Record<string, unknown>,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  const url = `https://firestore.googleapis.com/v1/projects/${creds.project_id}/databases/(default)/documents/${docPath}`;
+  const res = await fetchImpl(url, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ fields: toFirestoreFields(data) }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Firestore setDoc failed (${res.status}) for ${docPath}: ${errText}`);
+  }
+}
+
+/** Create a Firestore document with an auto-generated ID via REST POST. */
+export async function createFirestoreDoc(
+  creds: ServiceAccountCredentials,
+  accessToken: string,
+  collectionPath: string,
+  data: Record<string, unknown>,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const url = `https://firestore.googleapis.com/v1/projects/${creds.project_id}/databases/(default)/documents/${collectionPath}`;
+  const res = await fetchImpl(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ fields: toFirestoreFields(data) }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Firestore createDoc failed (${res.status}) for ${collectionPath}: ${errText}`);
+  }
+  const created = (await res.json()) as FirestoreDocument;
+  return docIdFromName(created.name);
+}
+
+/** List documents in a Firestore collection via REST, following pagination. */
+export async function listFirestoreDocs(
+  creds: ServiceAccountCredentials,
+  accessToken: string,
+  collectionPath: string,
+  fetchImpl: typeof fetch = fetch,
+  pageSize = 300,
+): Promise<Array<{ id: string; data: Record<string, unknown> }>> {
+  const out: Array<{ id: string; data: Record<string, unknown> }> = [];
+  let pageToken = '';
+  do {
+    const qs = new URLSearchParams({ pageSize: String(pageSize) });
+    if (pageToken) qs.set('pageToken', pageToken);
+    const url = `https://firestore.googleapis.com/v1/projects/${creds.project_id}/databases/(default)/documents/${collectionPath}?${qs.toString()}`;
+    const res = await fetchImpl(url, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (res.status === 404) break;
+    if (!res.ok) {
+      throw new Error(`Firestore listDocs failed (${res.status}) for ${collectionPath}`);
+    }
+    const body = (await res.json()) as {
+      documents?: FirestoreDocument[];
+      nextPageToken?: string;
+    };
+    for (const d of body.documents ?? []) {
+      out.push({ id: docIdFromName(d.name), data: unwrapFirestoreFields(d.fields) });
+    }
+    pageToken = body.nextPageToken ?? '';
+  } while (pageToken);
+  return out;
+}
+
+/** Delete a Firestore document via REST DELETE (ignores 404). */
+export async function deleteFirestoreDoc(
+  creds: ServiceAccountCredentials,
+  accessToken: string,
+  docPath: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  const url = `https://firestore.googleapis.com/v1/projects/${creds.project_id}/databases/(default)/documents/${docPath}`;
+  const res = await fetchImpl(url, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`Firestore deleteDoc failed (${res.status}) for ${docPath}`);
+  }
+}
+
+const USER_PLAN_SUBCOLLECTIONS = [
+  'vendors',
+  'budget',
+  'tasks',
+  'seserahan',
+  'shopping',
+  'contacts',
+  'guests',
+  'trash',
+  'pushTokens',
+] as const;
+
+/** Purge all plan documents and root document under `users/{uid}`. */
+export async function purgeUserPlanSpace(
+  creds: ServiceAccountCredentials,
+  accessToken: string,
+  uid: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  for (const sub of USER_PLAN_SUBCOLLECTIONS) {
+    const docs = await listFirestoreDocs(creds, accessToken, `users/${uid}/${sub}`, fetchImpl);
+    await Promise.all(
+      docs.map((entry) =>
+        deleteFirestoreDoc(creds, accessToken, `users/${uid}/${sub}/${entry.id}`, fetchImpl),
+      ),
+    );
+  }
+  await deleteFirestoreDoc(creds, accessToken, `users/${uid}`, fetchImpl);
+}
+
+// ---- Identity Toolkit Admin REST v1 helpers --------------------------------
+
+export class IdentityToolkitError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function extractIdpErrorCode(text: string): string {
+  try {
+    const parsed = JSON.parse(text) as { error?: { message?: string } };
+    return parsed.error?.message ?? 'UNKNOWN';
+  } catch {
+    return 'UNKNOWN';
+  }
+}
+
+export async function createAuthUser(
+  creds: ServiceAccountCredentials,
+  accessToken: string,
+  input: { email: string; password: string; displayName: string; disabled?: boolean },
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ uid: string; email: string }> {
+  const url = `https://identitytoolkit.googleapis.com/v1/projects/${creds.project_id}/accounts`;
+  const res = await fetchImpl(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      email: input.email,
+      password: input.password,
+      displayName: input.displayName,
+      disabled: Boolean(input.disabled),
+    }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    const code = extractIdpErrorCode(errText);
+    throw new IdentityToolkitError(code, `createAuthUser failed (${res.status}): ${code}`);
+  }
+  const data = (await res.json()) as { localId: string; email?: string };
+  return { uid: data.localId, email: (data.email ?? input.email).toLowerCase() };
+}
+
+export async function updateAuthUser(
+  creds: ServiceAccountCredentials,
+  accessToken: string,
+  input: {
+    uid: string;
+    displayName?: string;
+    disabled?: boolean;
+    customClaims?: { role: UserRole; status: UserStatus };
+    validSinceSec?: number;
+  },
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  const url = `https://identitytoolkit.googleapis.com/v1/projects/${creds.project_id}/accounts:update`;
+  const payload: Record<string, unknown> = { localId: input.uid };
+  if (input.displayName !== undefined) payload.displayName = input.displayName;
+  if (input.disabled !== undefined) payload.disableUser = input.disabled;
+  if (input.customClaims !== undefined) {
+    payload.customAttributes = JSON.stringify(input.customClaims);
+  }
+  if (input.validSinceSec !== undefined) {
+    payload.validSince = String(input.validSinceSec);
+  }
+
+  const res = await fetchImpl(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    const code = extractIdpErrorCode(errText);
+    throw new IdentityToolkitError(code, `updateAuthUser failed (${res.status}): ${code}`);
+  }
+}
+
+export async function lookupAuthUser(
+  creds: ServiceAccountCredentials,
+  accessToken: string,
+  uid: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ uid: string; email: string; disabled: boolean; validSinceSec: number } | null> {
+  const url = `https://identitytoolkit.googleapis.com/v1/projects/${creds.project_id}/accounts:lookup`;
+  const res = await fetchImpl(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ localId: [uid] }),
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as {
+    users?: Array<{ localId: string; email?: string; disabled?: boolean; validSince?: string }>;
+  };
+  const user = data.users?.[0];
+  if (!user) return null;
+  return {
+    uid: user.localId,
+    email: (user.email ?? '').toLowerCase(),
+    disabled: Boolean(user.disabled),
+    validSinceSec: Number(user.validSince ?? '0') || 0,
+  };
+}
+
+export async function deleteAuthUser(
+  creds: ServiceAccountCredentials,
+  accessToken: string,
+  uid: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  const url = `https://identitytoolkit.googleapis.com/v1/projects/${creds.project_id}/accounts:delete`;
+  const res = await fetchImpl(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ localId: uid }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    const code = extractIdpErrorCode(errText);
+    if (code === 'USER_NOT_FOUND') return;
+    throw new IdentityToolkitError(code, `deleteAuthUser failed (${res.status}): ${code}`);
+  }
+}
+
+export async function sendAdminPasswordReset(
+  creds: ServiceAccountCredentials,
+  accessToken: string,
+  email: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  const url = `https://identitytoolkit.googleapis.com/v1/projects/${creds.project_id}/accounts:sendOobCode`;
+  const res = await fetchImpl(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      requestType: 'PASSWORD_RESET',
+      email,
+    }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    const code = extractIdpErrorCode(errText);
+    throw new IdentityToolkitError(code, `sendAdminPasswordReset failed (${res.status}): ${code}`);
+  }
+}
+
+// ---- Push Notifications & Plan State helpers -------------------------------
 
 function parsePushTokenDoc(docObj: FirestoreDocument): StoredPushToken | null {
   // docObj.name ends with `/documents/users/{uid}/pushTokens/{id}` or `/documents/rooms/{roomId}/pushTokens/{id}`

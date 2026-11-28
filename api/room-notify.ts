@@ -5,7 +5,7 @@ import {
   listRoomPushTokens,
   parseServiceAccount,
   sendFcmNotification,
-  verifyFirebaseIdToken,
+  verifyFirebaseIdTokenClaims,
 } from './_lib/firebaseAdmin.js';
 import { buildRoomEventPush, createDualHandler } from './_lib/pushFormat.js';
 
@@ -62,10 +62,18 @@ export async function handleRoomNotifyRequest(
     return jsonResponse({ ok: false, error: 'Missing Authorization Bearer token' }, 401);
   }
 
-  const verifiedUid = await verifyFirebaseIdToken(bearerToken, creds.project_id, fetchImpl);
-  if (!verifiedUid) {
+  const verifiedClaims = await verifyFirebaseIdTokenClaims(
+    bearerToken,
+    creds.project_id,
+    fetchImpl,
+  );
+  if (!verifiedClaims) {
     return jsonResponse({ ok: false, error: 'Invalid Firebase ID token' }, 401);
   }
+  if (verifiedClaims.signInProvider !== 'password' || verifiedClaims.status !== 'active') {
+    return jsonResponse({ ok: false, error: 'Approved account required' }, 403);
+  }
+  const verifiedUid = verifiedClaims.uid;
 
   let body: RoomNotifyBody;
   try {

@@ -1,11 +1,14 @@
 import type { PlanState } from '@domain/entities/types';
+import type { UserRole, UserStatus } from '@domain/entities/user';
 
-/** The non-sensitive profile fields used by account UI. */
+/** Authenticated Evermore account profile + RBAC claims. */
 export interface AccountUser {
   uid: string;
   displayName: string;
   email: string;
   photoURL: string;
+  role: UserRole;
+  status: UserStatus;
 }
 
 export interface AccountHandlers {

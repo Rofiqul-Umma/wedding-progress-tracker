@@ -13,12 +13,20 @@ import type {
   AccountHandlers,
   AccountUser,
 } from '@domain/repositories/AccountRepository';
+import type { UserRole, UserStatus } from '@domain/entities/user';
 import { decideAccountMigration } from '@application/use-cases/accountMigration';
+import { blankState } from '@application/use-cases/data';
 import { firebaseEnabled } from '@infrastructure/firebase/env';
 import {
   PlanBackupRepository,
   type PlanBackupMeta,
 } from '@infrastructure/persistence/PlanBackupRepository';
+import { STORE_KEY } from '@infrastructure/persistence/storeKey';
+import {
+  recordUserLogin,
+  registerUser,
+  type RegisterResponse,
+} from '@infrastructure/api/AuthApiRepository';
 import { usePlan } from '@presentation/state/PlanStore';
 
 export type AccountStatus =
@@ -28,11 +36,18 @@ export type AccountStatus =
   | 'migrating'
   | 'connected'
   | 'paused'
+  | 'pendingApproval'
+  | 'rejected'
+  | 'disabled'
   | 'error';
 
 export type AccountError =
-  | 'popupCancelled'
-  | 'popupBlocked'
+  | 'invalidCredentials'
+  | 'emailExists'
+  | 'tooManyRequests'
+  | 'wrongCurrentPassword'
+  | 'weakPassword'
+  | 'samePassword'
   | 'network'
   | 'backupFailed'
   | 'cloudIncomplete'
@@ -40,7 +55,7 @@ export type AccountError =
   | 'configuration'
   | 'generic';
 
-interface AccountContextValue {
+export interface AccountContextValue {
   enabled: boolean;
   status: AccountStatus;
   user: AccountUser | null;
@@ -48,8 +63,13 @@ interface AccountContextValue {
   connection: AccountConnection | null;
   backups: PlanBackupMeta[];
   activeRoomId: string | null;
-  signIn(local: PlanState): Promise<void>;
+  pendingUsersCount: number;
+  signIn(email: string, password: string, local: PlanState): Promise<void>;
+  register(displayName: string, email: string, password: string): Promise<RegisterResponse>;
+  sendPasswordReset(email: string): Promise<void>;
+  changePassword(currentPassword: string, newPassword: string): Promise<void>;
   signOut(): Promise<void>;
+  clearAuthStatus(): void;
   retry(local: PlanState): Promise<void>;
   pause(): void;
   resume(local: PlanState): Promise<void>;
@@ -70,44 +90,74 @@ async function loadAccount() {
   return { firebase, repo: new repository.FirestoreAccountRepository() };
 }
 
-function errorType(error: unknown): AccountError {
+function blockedStatusFromUserStatus(status: UserStatus): AccountStatus | null {
+  if (status === 'pending') return 'pendingApproval';
+  if (status === 'rejected') return 'rejected';
+  if (status === 'disabled') return 'disabled';
+  return null;
+}
+
+function mapAuthError(error: unknown): AccountError {
   const code =
     error && typeof error === 'object' && 'code' in error
       ? String((error as { code?: unknown }).code)
-      : '';
-  if (code.includes('popup-closed') || code.includes('cancelled-popup')) return 'popupCancelled';
-  if (code.includes('popup-blocked')) return 'popupBlocked';
+      : error instanceof Error
+        ? error.message
+        : '';
+
+  if (
+    code.includes('invalid-credential') ||
+    code.includes('wrong-password') ||
+    code.includes('user-not-found') ||
+    code.includes('invalid-email')
+  ) {
+    return 'invalidCredentials';
+  }
+  if (code.includes('email_exists') || code.includes('email-already-in-use')) {
+    return 'emailExists';
+  }
+  if (code.includes('too-many-requests')) return 'tooManyRequests';
+  if (code.includes('weak-password') || code.includes('weak_password')) return 'weakPassword';
   if (code.includes('network')) return 'network';
   if (code.includes('permission-denied')) return 'permission';
-  // Without this branch a project misconfiguration (unauthorized domain,
-  // disabled provider, bad key) is indistinguishable from a transient failure,
-  // so the user retries forever on an error only they can fix.
+
   const configuration =
     code.includes('unauthorized-domain') ||
     code.includes('operation-not-allowed') ||
     code.includes('argument-error') ||
     code.includes('invalid-api-key') ||
     code.includes('configuration-not-found');
-  // The provider code never reaches the UI, so log it once for diagnosis.
   console.error('[account]', code || error);
   return configuration ? 'configuration' : 'generic';
 }
 
-export function AccountProvider({ children }: { children: ReactNode }) {
-  const { state: localState } = usePlan();
+export function AccountProvider({
+  children,
+  override,
+}: {
+  children: ReactNode;
+  override?: Partial<AccountContextValue>;
+}) {
+  const { state: localState, setState: setLocalState } = usePlan();
   const localStateRef = useRef(localState);
   localStateRef.current = localState;
-  const [status, setStatus] = useState<AccountStatus>(firebaseEnabled ? 'loading' : 'signedOut');
-  const [user, setUser] = useState<AccountUser | null>(null);
-  const [error, setError] = useState<AccountError | null>(null);
+  const setLocalStateRef = useRef(setLocalState);
+  setLocalStateRef.current = setLocalState;
+
+  const [status, setStatus] = useState<AccountStatus>(
+    override?.status ?? (firebaseEnabled ? 'loading' : 'signedOut'),
+  );
+  const [user, setUser] = useState<AccountUser | null>(override?.user ?? null);
+  const [error, setError] = useState<AccountError | null>(override?.error ?? null);
   const [connection, setConnection] = useState<AccountConnection | null>(null);
   const [backupList, setBackupList] = useState(() => backups.list());
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+  const [pendingUsersCount, setPendingUsersCount] = useState(0);
 
   const remoteHandlerRef = useRef<((state: PlanState) => void) | null>(null);
   const lastRemoteRef = useRef<PlanState | null>(null);
   const connectionRef = useRef<AccountConnection | null>(null);
-  const userRef = useRef<AccountUser | null>(null);
+  const userRef = useRef<AccountUser | null>(override?.user ?? null);
   const generationRef = useRef(0);
   const pausedRef = useRef(false);
   const initializingRef = useRef<string | null>(null);
@@ -117,6 +167,16 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     connectionRef.current = null;
     lastRemoteRef.current = null;
     setConnection(null);
+  }, []);
+
+  const clearLocalSessionPlan = useCallback(() => {
+    backups.clearProvenance();
+    try {
+      localStorage.removeItem(STORE_KEY);
+    } catch {
+      // Ignore restricted storage environments.
+    }
+    setLocalStateRef.current((prev) => blankState(prev.settings));
   }, []);
 
   const connect = useCallback(
@@ -159,7 +219,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         },
         onError: (reason) => {
           if (generation !== generationRef.current) return;
-          setError(errorType(reason));
+          setError(mapAuthError(reason));
           setStatus('error');
         },
       };
@@ -181,6 +241,22 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   const initialize = useCallback(
     async (account: AccountUser, local: PlanState): Promise<void> => {
+      const blocked = blockedStatusFromUserStatus(account.status);
+      if (blocked) {
+        ++generationRef.current;
+        initializingRef.current = null;
+        disconnect();
+        userRef.current = null;
+        setUser(null);
+        setActiveRoomId(null);
+        setPendingUsersCount(0);
+        setError(null);
+        setStatus(blocked);
+        const { firebase } = await loadAccount();
+        await firebase.signOutUser().catch(() => {});
+        return;
+      }
+
       if (initializingRef.current === account.uid) return;
       initializingRef.current = account.uid;
       const generation = ++generationRef.current;
@@ -191,8 +267,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setError(null);
 
       try {
-        const { repo } = await loadAccount();
+        const { firebase, repo } = await loadAccount();
         if (generation !== generationRef.current) return;
+
+        const idToken = await firebase.getCurrentIdToken();
+        if (idToken) {
+          void recordUserLogin(idToken);
+        }
 
         if (repo.getActiveRoom) {
           const storedRoom = await repo.getActiveRoom(account.uid);
@@ -210,15 +291,11 @@ export function AccountProvider({ children }: { children: ReactNode }) {
           const outcome = await repo.create(account.uid, local);
           if (generation !== generationRef.current) return;
           if (outcome === 'created') {
-            // Provenance is committed after the first complete remote snapshot,
-            // so a failed/partial seed is never marked as safely synchronized.
             if (!pausedRef.current) await connect(account, false, generation);
             else setStatus('paused');
             return;
           }
 
-          // Another client won the create transaction. Re-read readiness rather
-          // than assuming its asynchronous collection seed already completed.
           cloudStatus = await repo.status(account.uid);
           if (generation !== generationRef.current) return;
           decision = decideAccountMigration(cloudStatus, knownLocalMirror);
@@ -244,7 +321,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         else setStatus('paused');
       } catch (reason) {
         if (generation !== generationRef.current) return;
-        setError(errorType(reason));
+        setError(mapAuthError(reason));
         setStatus('error');
       } finally {
         if (initializingRef.current === account.uid) initializingRef.current = null;
@@ -253,22 +330,14 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     [connect, disconnect],
   );
 
+  // Subscribe to Firebase Auth state (skipped when override is provided in tests).
   useEffect(() => {
-    if (!firebaseEnabled) return;
+    if (!firebaseEnabled || override) return;
     let unsubscribe: (() => void) | undefined;
     let alive = true;
     void loadAccount()
       .then(({ firebase }) => {
         if (!alive) return;
-        // A redirect sign-in reports its failure (unauthorized domain, cancelled
-        // consent) only here — the auth subscription just stays signed out.
-        if (firebase.hasPendingRedirect()) {
-          void firebase.getGoogleRedirectResult().catch((reason) => {
-            if (!alive || userRef.current) return;
-            setError(errorType(reason));
-            setStatus('signedOut');
-          });
-        }
         unsubscribe = firebase.subscribeAuth((account) => {
           if (!alive) return;
           if (!account) {
@@ -277,17 +346,26 @@ export function AccountProvider({ children }: { children: ReactNode }) {
             disconnect();
             userRef.current = null;
             setUser(null);
+            setPendingUsersCount(0);
             setError(null);
-            setStatus('signedOut');
+            setStatus((prev) =>
+              prev === 'pendingApproval' || prev === 'rejected' || prev === 'disabled'
+                ? prev
+                : 'signedOut',
+            );
             return;
           }
-          if (userRef.current?.uid === account.uid && connectionRef.current) return;
+          if (userRef.current?.uid === account.uid && connectionRef.current) {
+            userRef.current = account;
+            setUser(account);
+            return;
+          }
           void initialize(account, localStateRef.current);
         });
       })
       .catch((reason) => {
         if (!alive) return;
-        setError(errorType(reason));
+        setError(mapAuthError(reason));
         setStatus('error');
       });
     const generation = generationRef;
@@ -297,38 +375,135 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       ++generation.current;
       disconnect();
     };
-  }, [disconnect, initialize]);
+  }, [disconnect, initialize, override]);
+
+  // Real-time `userProfiles/{uid}` listener for immediate role/status enforcement.
+  useEffect(() => {
+    if (!firebaseEnabled || override || !user || user.status !== 'active') return;
+    let unsubProfile: (() => void) | undefined;
+    let alive = true;
+    const activeUid = user.uid;
+    const currentRole: UserRole = user.role;
+    const currentStatus: UserStatus = user.status;
+
+    void loadAccount().then(({ firebase }) => {
+      if (!alive) return;
+      unsubProfile = firebase.subscribeUserProfile(activeUid, (profile) => {
+        if (!alive || !profile) return;
+        if (profile.status !== currentStatus || profile.role !== currentRole) {
+          void firebase.refreshCurrentAccountUser().then((refreshed) => {
+            if (!alive) return;
+            const resolvedStatus = profile.status !== 'active' ? profile.status : refreshed?.status;
+            const blocked = resolvedStatus ? blockedStatusFromUserStatus(resolvedStatus) : null;
+            if (blocked) {
+              ++generationRef.current;
+              initializingRef.current = null;
+              disconnect();
+              clearLocalSessionPlan();
+              userRef.current = null;
+              setUser(null);
+              setActiveRoomId(null);
+              setPendingUsersCount(0);
+              setStatus(blocked);
+              void firebase.signOutUser().catch(() => {});
+              return;
+            }
+            if (refreshed) {
+              userRef.current = refreshed;
+              setUser(refreshed);
+            }
+          });
+        }
+      });
+    });
+
+    return () => {
+      alive = false;
+      unsubProfile?.();
+    };
+  }, [clearLocalSessionPlan, disconnect, override, user]);
+
+  // Live pending-approval badge counter for active admin users.
+  useEffect(() => {
+    if (!firebaseEnabled || override || user?.role !== 'admin' || status !== 'connected') {
+      if (!override) setPendingUsersCount(0);
+      return;
+    }
+    let unsub: (() => void) | undefined;
+    let alive = true;
+    void loadAccount().then(({ firebase }) => {
+      if (!alive) return;
+      unsub = firebase.subscribePendingUsersCount((count) => {
+        if (alive) setPendingUsersCount(count);
+      });
+    });
+    return () => {
+      alive = false;
+      unsub?.();
+    };
+  }, [override, status, user?.role]);
 
   const signIn = useCallback(
-    async (local: PlanState) => {
+    async (email: string, password: string, local: PlanState) => {
       if (!firebaseEnabled || status === 'signingIn' || status === 'migrating') return;
       setStatus('signingIn');
       setError(null);
       try {
         const { firebase } = await loadAccount();
-        const account = await firebase.signInWithGoogle();
-        // `null` means the browser refused a popup and a full-page redirect is
-        // underway. Stay in `signingIn`; this document is about to be unloaded
-        // and the redirect result is resolved on the way back.
-        if (!account) return;
-        // The auth subscription usually owns initialization. This call is a safe
-        // fallback for environments that delay the callback after popup resolve.
+        const account = await firebase.signInWithEmail(email, password);
+        const blocked = blockedStatusFromUserStatus(account.status);
+        if (blocked) {
+          await firebase.signOutUser().catch(() => {});
+          setStatus(blocked);
+          return;
+        }
         if (!connectionRef.current && initializingRef.current !== account.uid) {
           await initialize(account, local);
         }
       } catch (reason) {
-        setError(errorType(reason));
+        const code =
+          reason && typeof reason === 'object' && 'code' in reason
+            ? String((reason as { code?: unknown }).code)
+            : '';
+        if (code.includes('user-disabled')) {
+          setStatus('disabled');
+          setError(null);
+          return;
+        }
+        setError(mapAuthError(reason));
         setStatus(userRef.current ? 'error' : 'signedOut');
       }
     },
     [initialize, status],
   );
 
+  const register = useCallback(
+    async (displayName: string, email: string, password: string): Promise<RegisterResponse> => {
+      return registerUser({ displayName, email, password });
+    },
+    [],
+  );
+
+  const sendPasswordReset = useCallback(async (email: string): Promise<void> => {
+    if (!firebaseEnabled) return;
+    const { firebase } = await loadAccount();
+    await firebase.sendPasswordReset(email);
+  }, []);
+
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string): Promise<void> => {
+      if (!firebaseEnabled) return;
+      const { firebase } = await loadAccount();
+      await firebase.changeUserPassword(currentPassword, newPassword);
+    },
+    [],
+  );
+
   const signOutAccount = useCallback(async () => {
     ++generationRef.current;
     initializingRef.current = null;
     disconnect();
-    backups.clearProvenance();
+    clearLocalSessionPlan();
     try {
       const { firebase } = await loadAccount();
       await firebase.signOutUser();
@@ -336,20 +511,27 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       userRef.current = null;
       setUser(null);
       setActiveRoomId(null);
+      setPendingUsersCount(0);
       setError(null);
       setStatus('signedOut');
     }
-  }, [disconnect]);
+  }, [clearLocalSessionPlan, disconnect]);
+
+  const clearAuthStatus = useCallback(() => {
+    setError(null);
+    setStatus('signedOut');
+  }, []);
 
   const retry = useCallback(
     async (local: PlanState) => {
       if (!userRef.current) {
-        await signIn(local);
+        setStatus('signedOut');
+        setError(null);
         return;
       }
       await initialize(userRef.current, local);
     },
-    [initialize, signIn],
+    [initialize],
   );
 
   const pause = useCallback(() => {
@@ -365,8 +547,6 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     async (local: PlanState) => {
       pausedRef.current = false;
       if (!userRef.current) return;
-      // The local state may currently be a room snapshot. Provenance tells the
-      // initializer to reconnect directly and hydrate cloud, never upload local.
       await initialize(userRef.current, local);
     },
     [initialize],
@@ -408,27 +588,32 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const baseValue: AccountContextValue = {
+    enabled: firebaseEnabled,
+    status,
+    user,
+    error,
+    connection,
+    backups: backupList,
+    activeRoomId,
+    pendingUsersCount,
+    signIn,
+    register,
+    sendPasswordReset,
+    changePassword,
+    signOut: signOutAccount,
+    clearAuthStatus,
+    retry,
+    pause,
+    resume,
+    registerRemoteState,
+    restoreBackup,
+    saveToCloud,
+    setActiveRoom: updateActiveRoom,
+  };
+
   return (
-    <AccountContext.Provider
-      value={{
-        enabled: firebaseEnabled,
-        status,
-        user,
-        error,
-        connection,
-        backups: backupList,
-        activeRoomId,
-        signIn,
-        signOut: signOutAccount,
-        retry,
-        pause,
-        resume,
-        registerRemoteState,
-        restoreBackup,
-        saveToCloud,
-        setActiveRoom: updateActiveRoom,
-      }}
-    >
+    <AccountContext.Provider value={override ? { ...baseValue, ...override } : baseValue}>
       {children}
     </AccountContext.Provider>
   );

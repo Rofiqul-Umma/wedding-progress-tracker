@@ -17,6 +17,7 @@ import { useNav } from '@presentation/state/NavStore';
 import { useToast } from '@presentation/hooks/useToast';
 import { usePlanActions } from '@presentation/hooks/usePlanActions';
 import { saveSettings } from '@application/use-cases/settings';
+import { validateChangePasswordInput } from '@application/use-cases/authValidation';
 import { CURRENCIES } from '@infrastructure/format/money';
 import { downloadBlob, planFileSlug } from '@presentation/lib/download';
 import { serializePlan } from '@application/use-cases/data';
@@ -58,6 +59,12 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
   const [joinInput, setJoinInput] = useState('');
   const [backupsOpen, setBackupsOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
   const [confirmConfig, setConfirmConfig] = useState<{
     open: boolean;
     title: string;
@@ -182,9 +189,9 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
     setJoinInput('');
   }
 
-  async function onSaveToGoogle() {
+  async function onSaveToAccount() {
     const ok = await account.saveToCloud(state);
-    if (ok) toast(t('room.savedToGoogle'));
+    if (ok) toast(t('room.savedToAccount'));
     else toast(t('room.saveFailed'));
   }
 
@@ -200,12 +207,54 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
           void account.saveToCloud(state).then(() => {
             void account.setActiveRoom(null);
             room.leave();
-            toast(t('room.savedToGoogle'));
+            toast(t('room.savedToAccount'));
           });
         },
       });
     } else {
       room.leave();
+    }
+  }
+
+  async function onUpdatePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPasswordError(null);
+    const check = validateChangePasswordInput({ currentPassword, newPassword });
+    if (!check.valid) {
+      if (check.errors.currentPassword) {
+        setPasswordError(t('auth.validation.passwordRequired'));
+      } else if (check.errors.newPassword === 'samePassword') {
+        setPasswordError(t('account.error.samePassword'));
+      } else if (check.errors.newPassword === 'tooShort') {
+        setPasswordError(t('auth.validation.passwordTooShort'));
+      } else if (check.errors.newPassword === 'tooLong') {
+        setPasswordError(t('auth.validation.passwordTooLong'));
+      } else {
+        setPasswordError(t('auth.validation.passwordRequired'));
+      }
+      return;
+    }
+    setPasswordBusy(true);
+    try {
+      await account.changePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setPasswordOpen(false);
+      toast(t('account.passwordUpdated'));
+    } catch (err) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code.includes('wrong-password') || code.includes('invalid-credential')) {
+        setPasswordError(t('account.error.wrongCurrentPassword'));
+      } else if (code.includes('weak-password')) {
+        setPasswordError(t('account.error.weakPassword'));
+      } else {
+        setPasswordError(t('account.error.generic'));
+      }
+    } finally {
+      setPasswordBusy(false);
     }
   }
 
@@ -421,21 +470,17 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
             {account.user ? (
               <>
                 <div className="flex items-center gap-3 rounded-[12px] border border-line bg-panel/40 p-3">
-                  {account.user.photoURL ? (
-                    <img
-                      src={account.user.photoURL}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="h-10 w-10 rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="grid h-10 w-10 place-items-center rounded-full bg-lime-soft text-sm font-extrabold text-lime-ink">
-                      {(account.user.displayName || account.user.email || '?')[0]?.toUpperCase()}
-                    </div>
-                  )}
+                  <div className="grid h-10 w-10 place-items-center rounded-full bg-lime-soft text-sm font-extrabold text-lime-ink">
+                    {(account.user.displayName || account.user.email || '?')[0]?.toUpperCase()}
+                  </div>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13.5px] font-bold">
-                      {account.user.displayName || account.user.email}
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-[13.5px] font-bold">
+                        {account.user.displayName || account.user.email}
+                      </span>
+                      <Chip variant={account.user.role === 'admin' ? 'lime' : 'gray'}>
+                        {t(account.user.role === 'admin' ? 'account.roleAdmin' : 'account.roleUser')}
+                      </Chip>
                     </div>
                     {account.user.displayName && (
                       <div className="truncate text-xs text-muted">{account.user.email}</div>
@@ -465,6 +510,16 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
                   )}
                   <Button
                     size="sm"
+                    icon="key"
+                    onClick={() => {
+                      setPasswordOpen((v) => !v);
+                      setPasswordError(null);
+                    }}
+                  >
+                    {t('account.changePassword')}
+                  </Button>
+                  <Button
+                    size="sm"
                     variant="dangerGhost"
                     icon="logout"
                     disabled={inRoom || accountBusy}
@@ -473,31 +528,83 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
                     {t('account.signOut')}
                   </Button>
                 </div>
+                {passwordOpen && (
+                  <form
+                    onSubmit={(e) => void onUpdatePassword(e)}
+                    className="grid gap-2.5 rounded-xl border border-line bg-panel/30 p-3"
+                  >
+                    <div className="grid gap-1">
+                      <label htmlFor="settings-current-pw" className={LABEL}>
+                        {t('account.currentPassword')}
+                      </label>
+                      <input
+                        id="settings-current-pw"
+                        name="current-password"
+                        type="password"
+                        autoComplete="current-password"
+                        enterKeyHint="next"
+                        required
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        className={CONTROL}
+                      />
+                    </div>
+                    <div className="grid gap-1">
+                      <label htmlFor="settings-new-pw" className={LABEL}>
+                        {t('account.newPassword')}
+                      </label>
+                      <span className="text-[11px] text-faint">{t('auth.passwordRules')}</span>
+                      <div className="flex gap-1.5">
+                        <input
+                          id="settings-new-pw"
+                          name="new-password"
+                          type={showNewPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          enterKeyHint="done"
+                          minLength={8}
+                          required
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          className={`${CONTROL} min-w-0 flex-1`}
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          icon={showNewPassword ? 'visibility_off' : 'visibility'}
+                          aria-pressed={showNewPassword}
+                          aria-label={t(showNewPassword ? 'auth.hidePassword' : 'auth.showPassword')}
+                          onClick={() => setShowNewPassword((v) => !v)}
+                        />
+                      </div>
+                    </div>
+                    {passwordError && (
+                      <p className="text-xs font-medium text-bad" role="alert">
+                        {passwordError}
+                      </p>
+                    )}
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setPasswordOpen(false)}
+                      >
+                        {t('common.cancel')}
+                      </Button>
+                      <Button type="submit" size="sm" variant="primary" disabled={passwordBusy}>
+                        {t(passwordBusy ? 'account.updatingPassword' : 'account.updatePassword')}
+                      </Button>
+                    </div>
+                  </form>
+                )}
                 {inRoom && <p className="text-xs text-faint">{t('account.leaveBeforeSignOut')}</p>}
               </>
             ) : (
-              <>
-                <div className="flex items-center gap-2 text-[13px] font-semibold text-muted">
-                  <span className="h-2 w-2 rounded-full bg-faint" />
-                  {t('account.localOnly')}
-                </div>
-                <Button
-                  size="sm"
-                  variant="lime"
-                  icon="login"
-                  disabled={accountBusy}
-                  onClick={() => void account.signIn(state)}
-                  className="w-fit"
-                >
-                  {t(
-                    account.status === 'signingIn'
-                      ? 'account.signingIn'
-                      : account.status === 'migrating'
-                        ? 'account.migrating'
-                        : 'account.signIn',
-                  )}
-                </Button>
-              </>
+              <div className="flex items-center gap-2 text-[13px] font-semibold text-muted">
+                <span className="h-2 w-2 rounded-full bg-faint" />
+                {t('account.localOnly')}
+              </div>
             )}
             {account.error && (
               <p className="rounded-[10px] border border-bad/25 bg-bad-soft px-3 py-2 text-xs text-bad">
@@ -721,9 +828,9 @@ export function SettingsModal({ onClose: close }: { onClose: () => void }) {
                       size="sm"
                       variant="ghost"
                       icon="cloud_upload"
-                      onClick={() => void onSaveToGoogle()}
+                      onClick={() => void onSaveToAccount()}
                     >
-                      {t('room.saveToGoogle')}
+                      {t('room.saveToAccount')}
                     </Button>
                   )}
                   <Button

@@ -6,7 +6,7 @@ import {
   serverTimestamp,
   setDoc,
 } from 'firebase/firestore';
-import { db, signInAnon } from './config';
+import { db, requireAuthenticatedUid } from './config';
 import {
   connectPlanSpace,
   createPlanSpace,
@@ -40,7 +40,7 @@ function roomPaths(roomId: string): PlanSpacePaths {
 /** Firebase implementation for link-shared collaborative plan rooms. */
 export class FirestoreRoomRepository implements RoomRepository {
   async create(seed: PlanState): Promise<string> {
-    await signInAnon();
+    await requireAuthenticatedUid();
     const roomId = doc(collection(db, 'rooms')).id;
     await createPlanSpace(roomPaths(roomId), seed);
     return roomId;
@@ -51,7 +51,7 @@ export class FirestoreRoomRepository implements RoomRepository {
   }
 
   async connect(roomId: string, handlers: RoomHandlers, me: Me): Promise<RoomConnection> {
-    await signInAnon();
+    await requireAuthenticatedUid();
 
     let currentMe = me;
     let pushTimer: number | undefined;

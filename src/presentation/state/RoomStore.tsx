@@ -75,16 +75,16 @@ function setRoomParam(roomId: string | null): void {
 
 /** Loads the firebase-backed room modules (kept out of the main bundle). */
 async function loadRoom() {
-  const [{ signInAnon }, { FirestoreRoomRepository }] = await Promise.all([
+  const [{ requireAuthenticatedUid }, { FirestoreRoomRepository }] = await Promise.all([
     import('@infrastructure/firebase/config'),
     import('@infrastructure/firebase/FirestoreRoomRepository'),
   ]);
-  return { signInAnon, repo: new FirestoreRoomRepository() };
+  return { requireAuthenticatedUid, repo: new FirestoreRoomRepository() };
 }
 
 /**
- * Owns the collaborative-room lifecycle: anonymous identity, connection,
- * presence, and the `?room=` URL. It never touches PlanState — the RoomSync
+ * Owns the collaborative-room lifecycle: authenticated identity, connection,
+ * presence, and the `?room=` URL. It never touches PlanState — the SyncCoordinator
  * bridge relays remote snapshots into the plan store and local edits back out.
  */
 export function RoomProvider({ children }: { children: ReactNode }) {
@@ -152,8 +152,8 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       setStatus('connecting');
       setError(null);
       try {
-        const { signInAnon, repo } = await loadRoom();
-        const uid = await signInAnon();
+        const { requireAuthenticatedUid, repo } = await loadRoom();
+        const uid = await requireAuthenticatedUid();
         currentUidRef.current = uid;
         const id = await repo.create(seed);
         const conn = await repo.connect(id, handlers(), identity(uid, preferredNameRef.current));
@@ -184,8 +184,8 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       setStatus('connecting');
       setError(null);
       try {
-        const { signInAnon, repo } = await loadRoom();
-        const uid = await signInAnon();
+        const { requireAuthenticatedUid, repo } = await loadRoom();
+        const uid = await requireAuthenticatedUid();
         currentUidRef.current = uid;
         if (!(await repo.exists(id))) {
           setStatus('error');
@@ -225,16 +225,6 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     const res = await shareOrCopyRoomLink({ roomId });
     return res.ok;
   }, [roomId]);
-
-  // Auto-join a shared link on first load (StrictMode-guarded).
-  const didInit = useRef(false);
-  useEffect(() => {
-    if (didInit.current) return;
-    didInit.current = true;
-    if (!firebaseEnabled) return;
-    const shared = new URLSearchParams(window.location.search).get('room');
-    if (shared) void join(shared);
-  }, [join]);
 
   // Disconnect on unmount.
   useEffect(() => () => connectionRef.current?.disconnect(), []);

@@ -1,29 +1,52 @@
 rules_version = '2';
 
-// Security model
-// --------------
-// Two kinds of plan space, both holding the same seven collections:
+// Security model & Assumed Data Model
+// ------------------------------------
+// All client access requires Firebase Auth Email/Password authentication
+// (`sign_in_provider == 'password'`). Plan-space access additionally requires
+// admin approval via custom claim `status == 'active'`. Anonymous access is
+// retired completely.
 //
-//   users/{uid}   private, readable only by the matching Google account
-//   rooms/{id}    shared by an unguessable id — anyone signed in who knows the
-//                 id may read and edit, matching the product's "open the link,
-//                 anyone edits" collaboration model. There is no per-room ACL.
-//
-// The unguessable id is the room's only gate, so no rule may ever grant `list`
-// on /rooms: `read` = `get` + `list`, and a list permission that doesn't depend
-// on `resource` would let any anonymous client enumerate every room and defeat
-// the gate entirely. Subcollections below a room still need the id to reach, so
-// they keep `read` (the client subscribes with a collection query).
+// Collections:
+//   users/{uid}              Private personal plan space, accessible only by the
+//                            matching active Email/Password user. Holds 8 plan
+//                            subcollections (vendors, budget, tasks, seserahan,
+//                            shopping, contacts, guests, trash) and pushTokens.
+//   rooms/{roomId}           Shared collaborative plan space gated by an
+//                            unguessable roomId — any active Email/Password user
+//                            who knows the id may get/edit the room and its 8
+//                            plan subcollections. `list` on /rooms is never
+//                            granted so rooms cannot be enumerated.
+//   userProfiles/{uid}       User directory record (uid, email, displayName,
+//                            role, status, timestamps) managed strictly
+//                            server-side via Admin SDK / Service Account API.
+//                            Signed-in password users may `get` their own
+//                            profile; active admins may `get` and `list` all.
+//   adminAuditLogs/{logId}   Append-only admin audit entries written strictly
+//                            server-side. Readable only by active admins.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() {
-      return request.auth != null;
+    // ---- Helper Functions -------------------------------------------------
+    function signedInPasswordUser() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    function isApprovedUser() {
+      return signedInPasswordUser()
+        && request.auth.token.status == 'active';
+    }
+
+    function isAdmin() {
+      return isApprovedUser()
+        && request.auth.token.role == 'admin';
     }
 
     function isOwner(uid) {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    // ---- Domain Validators ------------------------------------------------
     function isValidPushToken(data) {
       return data.keys().hasOnly(['token', 'lang', 'currency', 'tzOffsetMin', 'updatedAt'])
         && data.token is string && data.token.size() >= 16 && data.token.size() <= 512
@@ -33,15 +56,37 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPresence(data) {
+      return data.keys().hasOnly(['name', 'color', 'lastSeen'])
+        && data.name is string && data.name.size() <= 64
+        && data.color is string && data.color.size() <= 32
+        && (!('lastSeen' in data) || data.lastSeen is timestamp);
+    }
+
+    // ---- User directory & admin audit logs --------------------------------
+    match /userProfiles/{uid} {
+      // Signed-in password users may read their own profile even when pending,
+      // rejected, or disabled; active admins may read and list all profiles.
+      allow get: if (signedInPasswordUser() && isOwner(uid)) || isAdmin();
+      allow list: if isAdmin();
+      // Mutations happen strictly server-side via Admin SDK / Service Account REST API.
+      allow create, update, delete: if false;
+    }
+
+    match /adminAuditLogs/{logId} {
+      allow read: if isAdmin();
+      // Append-only server writes via Admin API.
+      allow write: if false;
+    }
+
     // ---- Private personal plans -------------------------------------------
     match /users/{uid} {
       // `get`, never `list`: a query over /users can't bind {uid}, so it is
       // denied either way — spelling it out keeps the intent from drifting.
-      allow get: if isOwner(uid);
-      allow create, update, delete: if isOwner(uid);
+      allow get, create, update, delete: if isApprovedUser() && isOwner(uid);
 
       match /{collectionName}/{docId} {
-        allow read, write: if isOwner(uid)
+        allow read, write: if isApprovedUser() && isOwner(uid)
           && collectionName in [
             'vendors',
             'budget',
@@ -55,50 +100,47 @@ service cloud.firestore {
       }
 
       match /pushTokens/{tokenId} {
-        allow read, delete: if isOwner(uid);
-        allow create, update: if isOwner(uid) && isValidPushToken(request.resource.data);
+        allow read, delete: if isApprovedUser() && isOwner(uid);
+        allow create, update: if isApprovedUser() && isOwner(uid)
+          && isValidPushToken(request.resource.data);
       }
     }
 
     // ---- Link-shared collaborative rooms ----------------------------------
     match /rooms/{roomId} {
-      allow get: if signedIn();
-      allow create, update, delete: if signedIn();
+      allow get, create, update, delete: if isApprovedUser();
       // Deliberately absent: `list`. See the header note — it would expose
-      // every room to any anonymous client.
+      // every room to unauthorized enumeration.
 
       // Plan collections. Listed explicitly rather than as a wildcard so this
-      // broad rule never overlaps the stricter presence rule below: Firestore
-      // grants access if ANY matching rule allows it, so an overlap would
-      // silently defeat the impersonation guard.
-      match /vendors/{docId}   { allow read, write: if signedIn(); }
-      match /budget/{docId}    { allow read, write: if signedIn(); }
-      match /tasks/{docId}     { allow read, write: if signedIn(); }
-      match /seserahan/{docId} { allow read, write: if signedIn(); }
-      match /shopping/{docId}  { allow read, write: if signedIn(); }
-      match /contacts/{docId}  { allow read, write: if signedIn(); }
-      match /guests/{docId}    { allow read, write: if signedIn(); }
-      match /trash/{docId}     { allow read, write: if signedIn(); }
+      // broad rule never overlaps the stricter presence and pushTokens rules
+      // below: Firestore grants access if ANY matching rule allows it, so an
+      // overlap would silently defeat those guards.
+      match /vendors/{docId}   { allow read, write: if isApprovedUser(); }
+      match /budget/{docId}    { allow read, write: if isApprovedUser(); }
+      match /tasks/{docId}     { allow read, write: if isApprovedUser(); }
+      match /seserahan/{docId} { allow read, write: if isApprovedUser(); }
+      match /shopping/{docId}  { allow read, write: if isApprovedUser(); }
+      match /contacts/{docId}  { allow read, write: if isApprovedUser(); }
+      match /guests/{docId}    { allow read, write: if isApprovedUser(); }
+      match /trash/{docId}     { allow read, write: if isApprovedUser(); }
 
       // Presence: everyone in the room sees who else is here, but a client may
       // only write the doc named after its own auth uid — no impersonating a
-      // collaborator. `clientId` is the uid (RoomStore.tsx:59).
+      // collaborator. `clientId` is the uid.
       match /presence/{clientId} {
-        allow read: if signedIn();
+        allow read: if isApprovedUser();
 
         // `request.resource.data` is the post-merge document, so the heartbeat's
         // `setDoc(..., { merge: true })` still satisfies `hasOnly` — and the
         // room's presence list can't be repurposed as free storage.
-        allow create, update: if isOwner(clientId)
-          && request.resource.data.keys().hasOnly(['name', 'color', 'lastSeen'])
-          && request.resource.data.name is string
-          && request.resource.data.name.size() <= 64
-          && request.resource.data.color is string
-          && request.resource.data.color.size() <= 32;
+        allow create, update: if isApprovedUser()
+          && isOwner(clientId)
+          && isValidPresence(request.resource.data);
 
         // Split out from the above: on a delete `request.resource` is null, so
         // the shape check would reject the client's own disconnect cleanup.
-        allow delete: if isOwner(clientId);
+        allow delete: if isApprovedUser() && isOwner(clientId);
       }
 
       // Push tokens: only the owner of `clientId` may read (`get`), create,
@@ -106,8 +148,9 @@ service cloud.firestore {
       // must NOT be able to `get` or `list` other members' tokens (the backend
       // Admin SDK reads them server-side).
       match /pushTokens/{clientId} {
-        allow get, delete: if isOwner(clientId);
-        allow create, update: if isOwner(clientId) && isValidPushToken(request.resource.data);
+        allow get, delete: if isApprovedUser() && isOwner(clientId);
+        allow create, update: if isApprovedUser() && isOwner(clientId)
+          && isValidPushToken(request.resource.data);
       }
     }
   }

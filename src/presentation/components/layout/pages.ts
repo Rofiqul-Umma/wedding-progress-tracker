@@ -3,6 +3,7 @@ import type { PageId } from '@presentation/state/NavStore';
 export interface PageDef {
   id: PageId;
   icon: string;
+  adminOnly?: boolean;
 }
 
 /** Page order + icons for the sidebar and mobile nav (labels come from i18n). */
@@ -16,4 +17,5 @@ export const PAGES: PageDef[] = [
   { id: 'contacts', icon: 'contacts' },
   { id: 'guests', icon: 'groups' },
   { id: 'reports', icon: 'summarize' },
+  { id: 'users', icon: 'admin_panel_settings', adminOnly: true },
 ];

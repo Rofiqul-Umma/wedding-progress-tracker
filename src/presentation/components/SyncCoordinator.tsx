@@ -65,7 +65,7 @@ export function SyncCoordinator() {
     if (owner === 'account') accountConnection?.save(state);
   }, [accountConnection, owner, roomConnection, state]);
 
-  // Keep collaborator presence name in sync with Google user display name
+  // Keep collaborator presence name in sync with authenticated user's display name
   useEffect(() => {
     if (roomStatus === 'connected') {
       const preferred = accountUser?.displayName || undefined;
@@ -73,7 +73,7 @@ export function SyncCoordinator() {
     }
   }, [accountUser?.displayName, roomStatus, updateCollaboratorName]);
 
-  // Keep Google account's active room link synchronized when connected to a room
+  // Keep account's active room link synchronized when connected to a room
   useEffect(() => {
     if (roomStatus === 'connected' && activeRoomId && accountUser) {
       if (accountActiveRoomId !== activeRoomId) {
@@ -82,24 +82,25 @@ export function SyncCoordinator() {
     }
   }, [accountActiveRoomId, accountUser, activeRoomId, roomStatus, setAccountActiveRoom]);
 
-  // Auto-reconnect to the account's active room on cold load if no ?room= is in the URL
+  // Connect to either a preserved ?room= deep-link or the account's active room once authenticated
   const didAutoJoin = useRef(false);
   useEffect(() => {
     if (didAutoJoin.current) return;
-    if (accountStatus === 'connected' && roomStatus === 'idle' && accountActiveRoomId) {
-      const hasUrlRoom =
-        typeof window !== 'undefined' &&
-        new URLSearchParams(window.location.search).has('room');
-      if (!hasUrlRoom) {
-        didAutoJoin.current = true;
-        const name = accountUser?.displayName || undefined;
-        void joinRoom(accountActiveRoomId, pause, name).then((ok) => {
-          if (!ok) {
-            void setAccountActiveRoom(null);
-          }
-        });
+    if (accountStatus !== 'connected' || roomStatus !== 'idle') return;
+    const urlRoom =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('room')
+        : null;
+    const targetRoomId = urlRoom || accountActiveRoomId;
+    if (!targetRoomId) return;
+
+    didAutoJoin.current = true;
+    const name = accountUser?.displayName || undefined;
+    void joinRoom(targetRoomId, pause, name).then((ok) => {
+      if (!ok && !urlRoom && accountActiveRoomId === targetRoomId) {
+        void setAccountActiveRoom(null);
       }
-    }
+    });
   }, [
     accountActiveRoomId,
     accountStatus,

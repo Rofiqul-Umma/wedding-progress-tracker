@@ -5,11 +5,13 @@ import { CartoonAvatar } from '@presentation/components/ui/CartoonAvatar';
 import { usePlan } from '@presentation/state/PlanStore';
 import { useNav, type PageId } from '@presentation/state/NavStore';
 import { useUi } from '@presentation/state/UiStore';
+import { useAccount } from '@presentation/state/AccountStore';
 import { openTasks, sesOpen } from '@domain/services/progress';
 import { cn } from '@presentation/lib/cn';
 
 export function useNavCounts(): Record<PageId, number> {
   const { state } = usePlan();
+  const account = useAccount();
   return {
     dashboard: 0,
     vendors: state.vendors.length,
@@ -20,6 +22,7 @@ export function useNavCounts(): Record<PageId, number> {
     contacts: state.contacts.length,
     guests: (state.guests ?? []).length,
     reports: 0,
+    users: account.user?.role === 'admin' ? account.pendingUsersCount : 0,
   };
 }
 
@@ -32,7 +35,10 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { state } = usePlan();
   const { page, go } = useNav();
   const { openSettings, openShare } = useUi();
+  const account = useAccount();
   const counts = useNavCounts();
+  const isAdmin = account.user?.role === 'admin';
+  const visiblePages = PAGES.filter((p) => !p.adminOnly || isAdmin);
   const { p1, p2, avatar1, avatar2 } = state.wedding;
   const userName = `${p1 || t('user.partnerFallback')} & ${p2 || ''}`.replace(
     / & $/,
@@ -58,7 +64,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         EVER<b className="text-ink">MORE</b>
       </div>
       <nav className="flex flex-col gap-[3px]">
-        {PAGES.map((p) => {
+        {visiblePages.map((p) => {
           const active = p.id === page;
           const count = counts[p.id];
           return (

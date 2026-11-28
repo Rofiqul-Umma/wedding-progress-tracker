@@ -8,7 +8,7 @@ import {
   type Messaging,
 } from 'firebase/messaging';
 import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { app, db, getCurrentIdToken, getCurrentUid, signInAnon } from './config';
+import { app, db, getCurrentIdToken, getCurrentUid } from './config';
 import { pushEnabled, vapidKey } from './env';
 import type { Lang } from '@domain/entities/types';
 import type { PageId } from '@presentation/state/NavStore';
@@ -120,9 +120,11 @@ export async function syncPushTokenToFirestore(
   }
 
   if (targets.roomId) {
-    const uid = getCurrentUid() ?? (await signInAnon());
-    const ref = doc(db, 'rooms', targets.roomId, 'pushTokens', uid);
-    writes.push(setDoc(ref, payload));
+    const uid = getCurrentUid();
+    if (uid) {
+      const ref = doc(db, 'rooms', targets.roomId, 'pushTokens', uid);
+      writes.push(setDoc(ref, payload));
+    }
   }
 
   await Promise.all(writes);

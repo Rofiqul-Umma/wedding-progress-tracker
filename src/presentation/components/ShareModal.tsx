@@ -87,12 +87,12 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
     }
   }
 
-  async function handleSaveToGoogle() {
+  async function handleSaveToAccount() {
     setSavingCloud(true);
     try {
       const ok = await account.saveToCloud(state);
       if (ok) {
-        toast(t('room.savedToGoogle'));
+        toast(t('room.savedToAccount'));
       } else {
         toast(t('room.saveFailed'));
       }
@@ -109,7 +109,7 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
       room.leave();
       setLeavingPrompt(false);
       onClose();
-      toast(t('room.savedToGoogle'));
+      toast(t('room.savedToAccount'));
     } finally {
       setSavingCloud(false);
     }
@@ -258,12 +258,12 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
               )}
             </div>
 
-            {/* Google Sync Status / Save copy */}
+            {/* Account Sync Status / Save copy */}
             {account.user && (
               <div className="flex flex-col gap-2 rounded-xl border border-line bg-panel/20 p-3 text-xs">
                 <div className="flex items-center gap-2 text-muted">
                   <Icon name="cloud_done" size={16} className="text-lime-ink flex-none" />
-                  <span>{t('room.linkedToGoogle', { email: account.user.email })}</span>
+                  <span>{t('room.linkedToAccount', { email: account.user.email })}</span>
                 </div>
                 <div className="flex justify-end">
                   <Button
@@ -271,9 +271,9 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
                     variant="ghost"
                     icon="cloud_upload"
                     disabled={savingCloud}
-                    onClick={() => void handleSaveToGoogle()}
+                    onClick={() => void handleSaveToAccount()}
                   >
-                    {t('room.saveToGoogle')}
+                    {t('room.saveToAccount')}
                   </Button>
                 </div>
               </div>

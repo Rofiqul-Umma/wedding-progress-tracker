@@ -331,6 +331,178 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
+/* Visually hidden live region & screen-reader-only helper */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Validate-after-interaction: error indicators appear only after blur/submit */
+.mwg-input:is(:user-invalid, .user-invalid-fallback) {
+  border-color: var(--color-bad);
+  background-color: var(--color-bad-soft);
+}
+.mwg-input:is(:user-valid, .user-valid-fallback) {
+  border-color: var(--color-ok);
+}
+.mwg-error-msg {
+  display: none;
+  color: var(--color-bad);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+.mwg-input:is(:user-invalid, .user-invalid-fallback) + .mwg-error-msg,
+.mwg-field:has(.mwg-input:is(:user-invalid, .user-invalid-fallback)) .mwg-error-msg {
+  display: block;
+}
+.mwg-field:has(.mwg-input:is(:user-invalid, .user-invalid-fallback)) .mwg-rules {
+  color: var(--color-bad);
+  font-weight: 600;
+}
+
+/* Accessible Tabs: single row, shape underline via border on pseudo-element */
+.mwg-tablist {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-line);
+  scrollbar-width: none;
+}
+.mwg-tablist::-webkit-scrollbar {
+  display: none;
+}
+.mwg-tablist [role='tab'] {
+  position: relative;
+  flex: none;
+  padding: 0.625rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+.mwg-tablist [role='tab'][aria-selected='true'] {
+  color: var(--color-ink);
+}
+.mwg-tablist [role='tab'][aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--color-lime-ink);
+}
+
+/* Responsive Admin Data Table with sticky headers & container-query stacked cards */
+.admin-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(560px, 72dvh);
+  container-type: inline-size;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: var(--color-app);
+}
+.admin-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 13px;
+}
+.admin-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: var(--color-panel);
+}
+.admin-table thead th {
+  padding: 11px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  border-bottom: 1px solid var(--color-line);
+  white-space: nowrap;
+}
+.admin-table tbody th,
+.admin-table tbody td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-line);
+  vertical-align: middle;
+}
+.admin-table tbody tr:last-child th,
+.admin-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.admin-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--color-app);
+  font-weight: 700;
+}
+
+@container (width < 680px) {
+  .admin-table-wrapper {
+    max-block-size: none;
+    border: 0;
+    background: transparent;
+  }
+  .admin-table,
+  .admin-table thead,
+  .admin-table tbody,
+  .admin-table tr,
+  .admin-table th,
+  .admin-table td {
+    display: block;
+  }
+  .admin-table thead {
+    display: none;
+  }
+  .admin-table tbody tr {
+    margin-block-end: 12px;
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    background: var(--color-app);
+    overflow: hidden;
+  }
+  .admin-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: var(--color-panel);
+    border-bottom: 1px solid var(--color-line);
+    padding: 10px 14px;
+  }
+  .admin-table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .admin-table tbody td:last-child {
+    border-bottom: 0;
+  }
+  .admin-table tbody td::before {
+    content: attr(data-label) ': ';
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--color-muted);
+    flex: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
