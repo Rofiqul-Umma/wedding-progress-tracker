@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '@presentation/components/ui/Icon';
 import { Button } from '@presentation/components/ui/Button';
 import { Tabs } from '@presentation/components/ui/Tabs';
-import { CONTROL, LABEL } from '@presentation/components/forms/FormField';
+import { CONTROL } from '@presentation/components/forms/FormField';
 import { useAccount } from '@presentation/state/AccountStore';
 import { usePlan } from '@presentation/state/PlanStore';
 import { useTheme } from '@presentation/state/ThemeStore';
@@ -16,8 +16,11 @@ import {
   validateRegistrationInput,
 } from '@application/use-cases/authValidation';
 import type { UserStatus } from '@domain/entities/user';
+import couplePlanning from './assets/couple-planning.webp';
+import './AuthPage.css';
 
 type AuthMode = 'signIn' | 'register';
+const LABEL = 'text-sm font-bold text-ink';
 
 export function AuthPage() {
   const { t } = useTranslation();
@@ -119,6 +122,12 @@ export function AuthPage() {
 
   const isSigningIn = account.status === 'signingIn';
   const currentLang = state.settings.lang;
+  const confirmedRegistration = mode === 'register' ? registeredResult : null;
+  const view = forgotMode
+    ? 'forgot'
+    : confirmedRegistration
+      ? confirmedRegistration.status === 'active' ? 'registeredActive' : 'registeredPending'
+      : mode;
 
   function toggleLang() {
     const next = currentLang === 'en' ? 'id' : 'en';
@@ -191,18 +200,10 @@ export function AuthPage() {
 
   const signInForm = (
     <form onSubmit={(e) => void handleSignInSubmit(e)} noValidate className="grid gap-4">
-      <div>
-        <h2 className="text-lg font-bold tracking-tight text-ink">{t('auth.signInTitle')}</h2>
-        <p className="mt-0.5 text-xs text-muted">{t('auth.signInSubtitle')}</p>
-      </div>
-
-      <div className="mwg-field grid gap-1">
+      <div className="mwg-field grid gap-1.5">
         <label htmlFor="signin-email" className={LABEL}>
           {t('auth.email')}
         </label>
-        <span id="signin-email-hint" className="text-[11px] text-faint">
-          {t('auth.emailHint')}
-        </span>
         <input
           {...signInEmailVal.inputProps}
           id="signin-email"
@@ -219,6 +220,9 @@ export function AuthPage() {
           }}
           className={`${CONTROL} ${signInEmailVal.inputProps.className}`}
         />
+        <span id="signin-email-hint" className="text-xs text-muted">
+          {t('auth.emailHint')}
+        </span>
         {signInEmailVal.showInvalid && signInEmailMsg && (
           <div id="signin-email-err" className="mwg-error-msg">
             <span role="img" aria-label={t('auth.validation.errorPrefix')}>
@@ -229,7 +233,7 @@ export function AuthPage() {
         )}
       </div>
 
-      <div className="mwg-field grid gap-1">
+      <div className="mwg-field grid gap-1.5">
         <div className="flex items-center justify-between gap-2">
           <label htmlFor="signin-password" className={LABEL}>
             {t('auth.password')}
@@ -241,12 +245,12 @@ export function AuthPage() {
               setResetSent(false);
               setResetEmail(signInEmail);
             }}
-            className="text-xs font-semibold text-lime-ink hover:underline"
+            className="text-right text-xs font-bold text-lime-ink underline-offset-4 hover:underline"
           >
             {t('auth.forgotLink')}
           </button>
         </div>
-        <div className="flex gap-1.5">
+        <div className="auth-password-control">
           <input
             {...signInPwVal.inputProps}
             id="signin-password"
@@ -260,16 +264,15 @@ export function AuthPage() {
               setSignInPassword(e.target.value);
               signInPwVal.inputProps.onChange(e);
             }}
-            className={`${CONTROL} min-w-0 flex-1 ${signInPwVal.inputProps.className}`}
+            className={`${CONTROL} ${signInPwVal.inputProps.className}`}
           />
           <Button
             type="button"
-            variant="default"
+            variant="ghost"
             icon={showSignInPw ? 'visibility_off' : 'visibility'}
             aria-pressed={showSignInPw}
             aria-label={t(showSignInPw ? 'auth.hidePassword' : 'auth.showPassword')}
             onClick={() => setShowSignInPw((v) => !v)}
-            className="flex-none px-3"
           />
         </div>
         {signInPwVal.showInvalid && signInPwError && (
@@ -294,9 +297,8 @@ export function AuthPage() {
       <Button
         type="submit"
         variant="lime"
-        icon="login"
         disabled={isSigningIn}
-        className="w-full justify-center py-2.5"
+        className="auth-submit"
       >
         {t(isSigningIn ? 'auth.signingInSubmit' : 'auth.signInSubmit')}
       </Button>
@@ -304,57 +306,24 @@ export function AuthPage() {
   );
 
   const registerView = registeredResult ? (
-    <div className="grid gap-4 rounded-2xl border border-line bg-panel/35 p-4 text-center">
-      <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-lime-soft text-lime-ink">
-        <Icon
-          name={registeredResult.status === 'active' ? 'check_circle' : 'hourglass_top'}
-          size={24}
-        />
-      </div>
-      <div>
-        <h2 className="text-lg font-bold text-ink">
-          {t(
-            registeredResult.status === 'active'
-              ? 'auth.registeredActiveTitle'
-              : 'auth.registeredPendingTitle',
-          )}
-        </h2>
-        <p className="mt-1.5 text-xs leading-relaxed text-muted">
-          {t(
-            registeredResult.status === 'active'
-              ? 'auth.registeredActiveDesc'
-              : 'auth.registeredPendingDesc',
-            { email: registeredResult.email },
-          )}
-        </p>
-      </div>
-      <Button
-        type="button"
-        variant="primary"
-        onClick={() => {
-          setSignInEmail(registeredResult.email);
-          setRegisteredResult(null);
-          setMode('signIn');
-        }}
-        className="w-full justify-center"
-      >
-        {t('auth.backToSignIn')}
-      </Button>
-    </div>
+    <Button
+      type="button"
+      variant="lime"
+      onClick={() => {
+        setSignInEmail(registeredResult.email);
+        setRegisteredResult(null);
+        setMode('signIn');
+      }}
+      className="auth-submit"
+    >
+      {t('auth.backToSignIn')}
+    </Button>
   ) : (
     <form onSubmit={(e) => void handleRegisterSubmit(e)} noValidate className="grid gap-4">
-      <div>
-        <h2 className="text-lg font-bold tracking-tight text-ink">{t('auth.registerTitle')}</h2>
-        <p className="mt-0.5 text-xs text-muted">{t('auth.registerSubtitle')}</p>
-      </div>
-
-      <div className="mwg-field grid gap-1">
+      <div className="mwg-field grid gap-1.5">
         <label htmlFor="reg-full-name" className={LABEL}>
           {t('auth.fullName')}
         </label>
-        <span id="reg-name-hint" className="text-[11px] text-faint">
-          {t('auth.fullNameHint')}
-        </span>
         <input
           {...regNameVal.inputProps}
           id="reg-full-name"
@@ -372,6 +341,9 @@ export function AuthPage() {
           }}
           className={`${CONTROL} ${regNameVal.inputProps.className}`}
         />
+        <span id="reg-name-hint" className="text-xs text-muted">
+          {t('auth.fullNameHint')}
+        </span>
         {regNameVal.showInvalid && regNameMsg && (
           <div id="reg-name-err" className="mwg-error-msg">
             <span role="img" aria-label={t('auth.validation.errorPrefix')}>
@@ -382,13 +354,10 @@ export function AuthPage() {
         )}
       </div>
 
-      <div className="mwg-field grid gap-1">
+      <div className="mwg-field grid gap-1.5">
         <label htmlFor="reg-email" className={LABEL}>
           {t('auth.email')}
         </label>
-        <span id="reg-email-hint" className="text-[11px] text-faint">
-          {t('auth.emailHint')}
-        </span>
         <input
           {...regEmailVal.inputProps}
           id="reg-email"
@@ -405,6 +374,9 @@ export function AuthPage() {
           }}
           className={`${CONTROL} ${regEmailVal.inputProps.className}`}
         />
+        <span id="reg-email-hint" className="text-xs text-muted">
+          {t('auth.emailHint')}
+        </span>
         {regEmailVal.showInvalid && regEmailMsg && (
           <div id="reg-email-err" className="mwg-error-msg">
             <span role="img" aria-label={t('auth.validation.errorPrefix')}>
@@ -415,14 +387,11 @@ export function AuthPage() {
         )}
       </div>
 
-      <div className="mwg-field grid gap-1">
+      <div className="mwg-field grid gap-1.5">
         <label htmlFor="reg-password" className={LABEL}>
           {t('auth.password')}
         </label>
-        <span id="reg-pw-rules" className="mwg-rules text-[11px] text-faint">
-          {t('auth.passwordRules')}
-        </span>
-        <div className="flex gap-1.5">
+        <div className="auth-password-control">
           <input
             {...regPwVal.inputProps}
             id="reg-password"
@@ -438,18 +407,20 @@ export function AuthPage() {
               setRegPassword(e.target.value);
               regPwVal.inputProps.onChange(e);
             }}
-            className={`${CONTROL} min-w-0 flex-1 ${regPwVal.inputProps.className}`}
+            className={`${CONTROL} ${regPwVal.inputProps.className}`}
           />
           <Button
             type="button"
-            variant="default"
+            variant="ghost"
             icon={showRegPw ? 'visibility_off' : 'visibility'}
             aria-pressed={showRegPw}
             aria-label={t(showRegPw ? 'auth.hidePassword' : 'auth.showPassword')}
             onClick={() => setShowRegPw((v) => !v)}
-            className="flex-none px-3"
           />
         </div>
+        <span id="reg-pw-rules" className="mwg-rules text-xs text-muted">
+          {t('auth.passwordRules')}
+        </span>
         {regPwVal.showInvalid && regPwMsg && (
           <div id="reg-pw-err" className="mwg-error-msg">
             <span role="img" aria-label={t('auth.validation.errorPrefix')}>
@@ -472,9 +443,8 @@ export function AuthPage() {
       <Button
         type="submit"
         variant="lime"
-        icon="person_add"
         disabled={regSubmitting}
-        className="w-full justify-center py-2.5"
+        className="auth-submit"
       >
         {t(regSubmitting ? 'auth.registeringSubmit' : 'auth.registerSubmit')}
       </Button>
@@ -482,12 +452,13 @@ export function AuthPage() {
   );
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-bg px-4 py-6 pt-[calc(1.5rem+var(--sa-top))] pb-[calc(1.5rem+var(--sa-bottom))]">
-      <header className="mx-auto flex w-full max-w-[440px] items-center justify-between gap-3">
-        <div className="text-[20px] font-extrabold tracking-tight text-ink">
-          EVER<b className="text-lime-ink">MORE</b>
+    <main className="auth-page" aria-labelledby="auth-title">
+      <header className="auth-header">
+        <div className="auth-brand">
+          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={36} height={36} />
+          Evermore
         </div>
-        <div className="flex items-center gap-2">
+        <div className="auth-preferences">
           <Button
             type="button"
             size="sm"
@@ -509,17 +480,15 @@ export function AuthPage() {
         </div>
       </header>
 
-      <main className="mx-auto my-auto flex w-full max-w-[440px] flex-col gap-4 py-6">
-        <div className="rounded-[20px] border border-line bg-app p-6 shadow-md max-[420px]:p-5">
-          <div className="mb-4">
-            <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-lime-ink">
-              {t('auth.tagline')}
-            </div>
-            <p className="mt-1 text-xs leading-relaxed text-muted">{t('auth.subtitle')}</p>
+      <section className="auth-panel" aria-labelledby="auth-title">
+        <div className="auth-content">
+          <div className="auth-intro">
+            <h1 id="auth-title">{t(`auth.${view}Title`)}</h1>
+            <p>{t(`auth.${view}Subtitle`, { email: confirmedRegistration?.email })}</p>
           </div>
 
           {hasRoomInvite && (
-            <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-line bg-lime-soft/50 px-3 py-2.5 text-xs font-semibold text-lime-ink">
+            <div className="flex items-start gap-2.5 rounded-xl border border-line bg-lime-soft/50 px-3 py-2.5 text-sm font-semibold text-lime-ink">
               <Icon name="link" size={16} className="mt-0.5 flex-none" />
               <span>{t('auth.roomInviteBanner')}</span>
             </div>
@@ -527,17 +496,10 @@ export function AuthPage() {
 
           {forgotMode ? (
             <form onSubmit={(e) => void handleForgotSubmit(e)} className="grid gap-4">
-              <div>
-                <h2 className="text-lg font-bold tracking-tight text-ink">
-                  {t('auth.forgotTitle')}
-                </h2>
-                <p className="mt-0.5 text-xs text-muted">{t('auth.forgotSubtitle')}</p>
-              </div>
-              <div className="grid gap-1">
+              <div className="grid gap-1.5">
                 <label htmlFor="reset-email" className={LABEL}>
                   {t('auth.email')}
                 </label>
-                <span className="text-[11px] text-faint">{t('auth.emailHint')}</span>
                 <input
                   id="reset-email"
                   name="email"
@@ -549,7 +511,11 @@ export function AuthPage() {
                   value={resetEmail}
                   onChange={(e) => setResetEmail(e.target.value)}
                   className={CONTROL}
+                  aria-describedby="reset-email-hint"
                 />
+                <span id="reset-email-hint" className="text-xs text-muted">
+                  {t('auth.emailHint')}
+                </span>
               </div>
               {resetSent && (
                 <div
@@ -563,17 +529,16 @@ export function AuthPage() {
                 <Button
                   type="submit"
                   variant="lime"
-                  icon="mail"
                   disabled={resetBusy}
-                  className="w-full justify-center"
+                  className="auth-submit"
                 >
                   {t(resetBusy ? 'auth.sendingReset' : 'auth.resetSubmit')}
                 </Button>
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="default"
                   onClick={() => setForgotMode(false)}
-                  className="w-full justify-center"
+                  className="auth-submit"
                 >
                   {t('auth.backToSignIn')}
                 </Button>
@@ -594,7 +559,12 @@ export function AuthPage() {
             />
           )}
         </div>
-      </main>
-    </div>
+      </section>
+
+      <div className="auth-story">
+        <p>{t('auth.storyHeadline')}</p>
+        <img src={couplePlanning} alt="" width={1200} height={826} />
+      </div>
+    </main>
   );
 }

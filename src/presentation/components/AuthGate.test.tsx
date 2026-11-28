@@ -40,6 +40,7 @@ describe('AuthGate & AuthPage', () => {
     );
 
     expect(screen.queryByText('Planner Content')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
     expect(
       screen.getByText(/sign in with an approved account to open this shared wedding plan/i),
     ).toBeInTheDocument();
@@ -59,12 +60,58 @@ describe('AuthGate & AuthPage', () => {
     await user.click(screen.getByRole('button', { name: /^sign in$/i }));
     expect(signIn).toHaveBeenCalledWith('bride@example.com', 'secret-password', expect.any(Object));
 
-    // Switch to Create Account tab
-    await user.click(screen.getByRole('tab', { name: /create account/i }));
+    const signInTab = screen.getByRole('tab', { name: 'Sign in' });
+    signInTab.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'Create account' })).toHaveFocus();
+    expect(screen.getByRole('heading', { level: 1, name: 'Request an account' })).toBeVisible();
     const regName = screen.getByLabelText(/full name/i);
     const regPw = screen.getByLabelText(/^password$/i);
     expect(regName).toHaveAttribute('autocomplete', 'name');
     expect(regPw).toHaveAttribute('autocomplete', 'new-password');
+  });
+
+  it('shows registration confirmation and carries the email back to sign in', async () => {
+    const user = userEvent.setup();
+    const register = vi.fn().mockResolvedValue({ status: 'pending' });
+
+    renderWithProviders(<AuthGate>Planner Content</AuthGate>, {
+      accountOverride: { enabled: true, status: 'signedOut', register },
+    });
+
+    await user.click(screen.getByRole('tab', { name: 'Create account' }));
+    await user.type(screen.getByLabelText('Full name'), 'Amara');
+    await user.type(screen.getByLabelText('Email address'), 'amara@example.com');
+    await user.type(screen.getByLabelText('Password'), 'secret-password');
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(register).toHaveBeenCalledWith('Amara', 'amara@example.com', 'secret-password');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Registration submitted' })).toBeVisible();
+    expect(screen.getByText(/amara@example.com.*administrator approval/)).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Back to sign in' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
+    expect(screen.getByLabelText('Email address')).toHaveValue('amara@example.com');
+  });
+
+  it('carries the sign-in email to password reset and shows the result', async () => {
+    const user = userEvent.setup();
+    const sendPasswordReset = vi.fn().mockResolvedValue(undefined);
+
+    renderWithProviders(<AuthGate>Planner Content</AuthGate>, {
+      accountOverride: { enabled: true, status: 'signedOut', sendPasswordReset },
+    });
+
+    await user.type(screen.getByLabelText('Email address'), 'amara@example.com');
+    await user.click(screen.getByRole('button', { name: 'Forgot password?' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Reset your password' })).toBeVisible();
+    expect(screen.getByLabelText('Email address')).toHaveValue('amara@example.com');
+    await user.click(screen.getByRole('button', { name: 'Send reset link' }));
+
+    expect(sendPasswordReset).toHaveBeenCalledWith('amara@example.com');
+    expect(await screen.findByText(/a password reset link has been sent/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Back to sign in' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
   });
 
   it('blocks planner content and shows pending approval screen', () => {

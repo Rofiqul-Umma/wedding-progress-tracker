@@ -1,0 +1,203 @@
+.auth-page {
+  --auth-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+  --auth-edge: clamp(28px, 5.2vw, 84px);
+  --auth-story-surface: color-mix(in srgb, var(--color-lime-soft) 58%, var(--color-app));
+  --color-muted: color-mix(in srgb, var(--color-ink) 65%, var(--color-app));
+  --color-line-2: color-mix(in srgb, var(--color-ink) 50%, var(--color-app));
+  display: grid;
+  grid-template-columns: var(--auth-columns);
+  grid-template-rows: auto 1fr;
+  min-height: 100svh;
+  background: var(--color-app);
+}
+
+.auth-header {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: var(--auth-columns);
+}
+
+.auth-brand,
+.auth-preferences {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding-top: max(clamp(24px, 4.5svh, 48px), var(--sa-top));
+}
+
+.auth-brand {
+  padding-inline-start: max(var(--auth-edge), var(--sa-left));
+  background: var(--auth-story-surface);
+  font-size: 1.375rem;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+}
+
+.auth-brand img {
+  flex: none;
+}
+
+.auth-preferences {
+  justify-content: end;
+  gap: 0.25rem;
+  padding-inline-end: max(var(--auth-edge), var(--sa-right));
+}
+
+.auth-preferences button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.auth-story {
+  grid-area: 2 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(16px, 3svh, 32px);
+  min-width: 0;
+  padding: clamp(30px, 7svh, 88px) 0 max(18px, var(--sa-bottom));
+  background: var(--auth-story-surface);
+}
+
+.auth-story p {
+  max-width: 13ch;
+  margin-inline: max(var(--auth-edge), var(--sa-left)) var(--auth-edge);
+  font-size: clamp(2.625rem, 4.7vw, 5.25rem);
+  font-weight: 800;
+  letter-spacing: -0.048em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+.auth-story img {
+  width: min(92%, 740px);
+  height: auto;
+  max-height: min(56svh, 540px);
+  margin: auto auto 0;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.auth-panel {
+  grid-area: 2 / 2;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 28px max(var(--auth-edge), var(--sa-right)) max(56px, var(--sa-bottom)) var(--auth-edge);
+}
+
+.auth-content {
+  display: grid;
+  gap: 1.375rem;
+  width: min(100%, 27rem);
+  min-width: 0;
+}
+
+.auth-intro h1 {
+  font-size: clamp(2rem, 3vw, 2.7rem);
+  font-weight: 800;
+  letter-spacing: -0.038em;
+  line-height: 1.13;
+  text-wrap: balance;
+}
+
+.auth-intro p {
+  max-width: 42ch;
+  margin-top: 0.75rem;
+  color: var(--color-muted);
+  font-size: 0.975rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.auth-content .mwg-tablist [role='tab'] {
+  min-height: 44px;
+}
+
+.auth-password-control {
+  position: relative;
+}
+
+.auth-password-control input {
+  padding-inline-end: 3.375rem;
+}
+
+.auth-password-control button {
+  position: absolute;
+  inset-block: 1px;
+  inset-inline-end: 1px;
+  width: 44px;
+  padding: 0;
+  color: var(--color-muted);
+}
+
+.auth-password-control button:hover {
+  color: var(--color-ink);
+}
+
+.auth-submit {
+  width: 100%;
+  min-height: 52px;
+  font-size: 0.9375rem;
+}
+
+.auth-page :is(button, input):focus-visible {
+  outline: 2px solid var(--color-lime-ink);
+  outline-offset: 2px;
+}
+
+.auth-page .mwg-tablist [role='tab']:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (max-width: 760px) {
+  .auth-page {
+    --auth-edge: clamp(20px, 6vw, 40px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .auth-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+  }
+
+  .auth-brand {
+    background: transparent;
+  }
+
+  .auth-panel {
+    grid-area: 2 / 1;
+    justify-items: start;
+    padding: clamp(28px, 5svh, 48px) max(var(--auth-edge), var(--sa-right))
+      32px max(var(--auth-edge), var(--sa-left));
+  }
+
+  .auth-story {
+    grid-area: 3 / 1;
+    gap: 14px;
+    padding-top: 22px;
+  }
+
+  .auth-story p {
+    max-width: none;
+    margin-inline: max(var(--auth-edge), var(--sa-left)) max(var(--auth-edge), var(--sa-right));
+    font-size: clamp(1.25rem, 5.25vw, 1.75rem);
+    letter-spacing: -0.035em;
+    line-height: 1.2;
+    text-wrap: wrap;
+  }
+
+  .auth-story img {
+    max-width: 480px;
+    max-height: 285px;
+    margin: 0 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-page :is(button, input) {
+    transition: none;
+    transform: none;
+  }
+}
