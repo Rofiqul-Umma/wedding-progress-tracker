@@ -130,8 +130,8 @@ export function Topbar() {
 
   if (mobileSearchOpen) {
     return (
-      <header className="flex flex-none items-center gap-2 border-b border-line px-4 py-3 pl-[calc(1rem+var(--sa-left))] pr-[calc(1rem+var(--sa-right))] pt-[calc(1rem+var(--sa-top))] print:hidden">
-        <div className="flex flex-1 items-center gap-2 rounded-xl border border-ink bg-panel px-3 py-2">
+      <header className="flex flex-none items-center gap-2 border-b border-line px-4 py-3 pl-[calc(1rem+var(--sa-left))] pr-[calc(1rem+var(--sa-right))] pt-[calc(1rem+var(--sa-top))] max-[420px]:gap-1.5 max-[420px]:px-3 max-[420px]:pl-[calc(0.75rem+var(--sa-left))] max-[420px]:pr-[calc(0.75rem+var(--sa-right))] print:hidden">
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-ink bg-panel px-3 py-2">
           <Icon name="search" size={19} className="text-faint" />
           <input
             type="search"
@@ -171,22 +171,22 @@ export function Topbar() {
   }
 
   return (
-    <header className="flex flex-none items-center gap-4 border-b border-line px-[26px] py-[22px] pl-[calc(1.625rem+var(--sa-left))] pr-[calc(1.625rem+var(--sa-right))] pt-[calc(1.375rem+var(--sa-top))] max-[860px]:gap-2.5 max-[860px]:p-4 max-[860px]:pl-[calc(1rem+var(--sa-left))] max-[860px]:pr-[calc(1rem+var(--sa-right))] max-[860px]:pt-[calc(1rem+var(--sa-top))] print:hidden">
+    <header className="flex flex-none items-center gap-4 border-b border-line px-[26px] py-[22px] pl-[calc(1.625rem+var(--sa-left))] pr-[calc(1.625rem+var(--sa-right))] pt-[calc(1.375rem+var(--sa-top))] max-[860px]:gap-2.5 max-[860px]:p-4 max-[860px]:pl-[calc(1rem+var(--sa-left))] max-[860px]:pr-[calc(1rem+var(--sa-right))] max-[860px]:pt-[calc(1rem+var(--sa-top))] max-[420px]:gap-1.5 max-[420px]:py-3 max-[420px]:pl-[calc(0.75rem+var(--sa-left))] max-[420px]:pr-[calc(0.75rem+var(--sa-right))] max-[420px]:pt-[calc(0.75rem+var(--sa-top))] print:hidden">
       <IconButton
         icon="menu"
         label={t('nav.menu')}
         onClick={openNav}
-        className="hidden h-10 w-10 max-[860px]:grid"
+        className="hidden h-10 w-10 max-[860px]:grid max-[460px]:h-9 max-[460px]:w-9"
       />
-      <div className="min-w-0">
-        <h1 className="truncate text-2xl font-bold tracking-tight max-[520px]:text-xl">
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-2xl font-bold tracking-tight max-[520px]:text-xl max-[380px]:text-[17px]">
           {title}
         </h1>
         <p className="mt-[3px] truncate text-[13px] text-muted max-[460px]:hidden">
           {sub}
         </p>
       </div>
-      <div className="ml-auto flex items-center gap-2.5 max-[560px]:gap-1.5">
+      <div className="ml-auto flex flex-none items-center gap-2.5 max-[560px]:gap-1.5 max-[420px]:gap-1">
         <label className="flex w-[220px] items-center gap-2 rounded-xl border border-transparent bg-panel px-[13px] py-[9px] transition-colors focus-within:border-ink focus-within:bg-app max-[860px]:w-[150px] max-[460px]:hidden">
           <Icon name="search" size={19} className="text-faint" />
           <input

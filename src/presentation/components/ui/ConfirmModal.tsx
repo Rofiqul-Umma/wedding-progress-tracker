@@ -49,7 +49,7 @@ export function ConfirmModal({
           </div>
         </div>
 
-        <div className="mt-6 flex justify-end gap-2.5 border-t border-line pt-4">
+        <div className="mt-6 flex justify-end gap-2.5 border-t border-line pt-4 max-[360px]:flex-col-reverse">
           <Button
             variant="ghost"
             autoFocus

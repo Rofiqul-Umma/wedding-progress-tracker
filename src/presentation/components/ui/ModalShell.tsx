@@ -91,7 +91,7 @@ export function ModalShell({
           // `max-h-full` resolves against the inset-padded backdrop, so the
           // dialog never slides under a notch or home indicator the way a
           // fixed `90vh` would. On narrow screens (≤560px), dock as a bottom sheet.
-          'modal-pop-in max-h-full w-full overflow-auto overscroll-contain rounded-[20px] bg-app shadow-lg max-[560px]:max-h-[92dvh] max-[560px]:rounded-b-none max-[560px]:rounded-t-[22px] max-[560px]:pb-[var(--sa-bottom)]',
+          'modal-pop-in max-h-full w-full overflow-auto overscroll-contain rounded-[20px] bg-app shadow-lg max-[560px]:max-h-[92dvh] max-[560px]:rounded-b-none max-[560px]:rounded-t-[22px] max-[560px]:pl-[var(--sa-left)] max-[560px]:pr-[var(--sa-right)] max-[560px]:pb-[var(--sa-bottom)]',
           size === 'lg' ? 'max-w-[560px]' : 'max-w-[520px]',
         )}
       >

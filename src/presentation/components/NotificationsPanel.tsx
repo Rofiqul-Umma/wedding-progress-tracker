@@ -55,7 +55,7 @@ export function NotificationsPanel() {
           e.stopPropagation();
           setOpen((v) => !v);
         }}
-        className="relative grid h-[42px] w-[42px] place-items-center rounded-xl border border-line-2 bg-app text-muted transition-colors hover:bg-panel hover:text-ink"
+        className="relative grid h-[42px] w-[42px] place-items-center rounded-xl border border-line-2 bg-app text-muted transition-colors hover:bg-panel hover:text-ink max-[460px]:h-9 max-[460px]:w-9"
       >
         <Icon name="notifications" />
         {list.length > 0 && (
@@ -76,7 +76,7 @@ export function NotificationsPanel() {
             className={cn(
               'popover-in z-[70] flex flex-col overflow-hidden rounded-card border border-line bg-app shadow-xl',
               // Mobile: centered and bounded within the viewport with safe areas
-              'fixed left-3 right-3 top-[calc(var(--sa-top)+4.25rem)] mx-auto max-h-[calc(100dvh-5.5rem-var(--sa-top)-var(--sa-bottom))] w-auto max-w-[360px]',
+              'fixed left-[calc(0.75rem+var(--sa-left))] right-[calc(0.75rem+var(--sa-right))] top-[calc(var(--sa-top)+4.25rem)] mx-auto max-h-[calc(100dvh-5.5rem-var(--sa-top)-var(--sa-bottom))] w-auto max-w-[360px]',
               // Desktop: anchored dropdown to the bell icon button
               'sm:absolute sm:inset-auto sm:right-0 sm:top-[50px] sm:max-h-[min(540px,calc(100vh-6rem))] sm:w-[340px] sm:max-w-none',
             )}

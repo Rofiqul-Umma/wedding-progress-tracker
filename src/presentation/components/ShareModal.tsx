@@ -198,34 +198,36 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
               <label htmlFor="room-share-url" className={LABEL}>
                 {t('room.shareLinkAria')}
               </label>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <input
                   ref={inputRef}
                   id="room-share-url"
                   readOnly
                   value={shareUrl}
                   onClick={(e) => (e.target as HTMLInputElement).select()}
-                  className={CONTROL}
+                  className={`${CONTROL} min-w-0`}
                 />
-                <Button
-                  variant="primary"
-                  icon={copied ? 'check' : 'content_copy'}
-                  onClick={() => void handleCopy()}
-                  className="flex-none"
-                >
-                  {t(copied ? 'toast.saved' : 'room.copyLink')}
-                </Button>
-                {canWebShare && (
+                <div className="flex gap-2">
                   <Button
-                    variant="ghost"
-                    icon="share"
-                    onClick={() => void handleWebShare()}
-                    aria-label={t('room.shareVia')}
-                    className="flex-none max-[560px]:hidden"
+                    variant="primary"
+                    icon={copied ? 'check' : 'content_copy'}
+                    onClick={() => void handleCopy()}
+                    className="flex-1 sm:flex-none"
                   >
-                    {t('room.shareVia')}
+                    {t(copied ? 'toast.saved' : 'room.copyLink')}
                   </Button>
-                )}
+                  {canWebShare && (
+                    <Button
+                      variant="ghost"
+                      icon="share"
+                      onClick={() => void handleWebShare()}
+                      aria-label={t('room.shareVia')}
+                      className="flex-1 sm:flex-none"
+                    >
+                      {t('room.shareVia')}
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -279,7 +281,7 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
             )}
 
             {/* Leave Room Action */}
-            <div className="flex items-center justify-between border-t border-line pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
               <Button
                 size="sm"
                 variant="dangerGhost"
@@ -346,20 +348,20 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
               <label htmlFor="room-join-input" className={LABEL}>
                 {t('room.join')}
               </label>
-              <div className="flex gap-2">
+              <div className="flex gap-2 max-[380px]:flex-col">
                 <input
                   id="room-join-input"
                   value={joinInput}
                   onChange={(e) => setJoinInput(e.target.value)}
                   placeholder={t('room.joinPh')}
-                  className={CONTROL}
+                  className={`${CONTROL} min-w-0`}
                 />
                 <Button
                   size="sm"
                   icon="login"
                   onClick={() => void handleJoinRoom()}
                   disabled={room.status === 'connecting' || !joinInput.trim()}
-                  className="flex-none"
+                  className="flex-none max-[380px]:w-full"
                 >
                   {t('room.join')}
                 </Button>

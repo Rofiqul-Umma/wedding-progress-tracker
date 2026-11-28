@@ -60,7 +60,7 @@ export function ReportsPage() {
   return (
     <div id="report-root" className="flex flex-col gap-6">
       {/* Export toolbar — hidden when printing */}
-      <div className="flex flex-wrap items-center justify-end gap-2.5 max-[560px]:grid max-[560px]:w-full max-[560px]:grid-cols-2 print:hidden">
+      <div className="flex flex-wrap items-center justify-end gap-2.5 max-[560px]:grid max-[560px]:w-full max-[560px]:grid-cols-2 max-[360px]:grid-cols-1 print:hidden">
         <Button variant="default" icon="table_view" onClick={exportExcel}>
           {t('report.exportExcel')}
         </Button>

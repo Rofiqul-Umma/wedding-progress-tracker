@@ -34,7 +34,7 @@ function OverviewCard({ hero, icon, label, value, bar, sub }: CardProps) {
   return (
     <div
       className={cn(
-        'flex flex-col gap-[9px] rounded-card border p-4 shadow-sm',
+        'flex min-w-0 flex-col gap-[9px] rounded-card border p-4 shadow-sm',
         hero ? 'border-lime bg-lime' : 'border-line bg-app',
         // Compact mode: the four metric cards pair up two-across, so only the
         // hero still spans the full width.
@@ -70,8 +70,10 @@ function OverviewCard({ hero, icon, label, value, bar, sub }: CardProps) {
       </div>
       <div
         className={cn(
-          'text-[26px] font-extrabold leading-[1.1] tracking-tight tnum',
-          hero ? 'max-[560px]:text-[25px]' : 'max-[560px]:text-[21px]',
+          'break-words text-[26px] font-extrabold leading-[1.1] tracking-tight tnum',
+          hero
+            ? 'max-[560px]:text-[25px] max-[360px]:text-[22px]'
+            : 'max-[560px]:text-[21px] max-[360px]:text-[17px]',
           // Otherwise the hero number inherits `ink`, which inverts to near-white
           // in dark mode and vanishes against the (unchanged) lime fill.
           hero && 'text-on-lime',

@@ -22,7 +22,7 @@ export function StatStrip({ items }: { items: Stat[] }) {
     <div
       className={cn(
         'mb-1.5 flex flex-wrap gap-x-10 gap-y-3.5 border-b border-line pb-[18px] max-[560px]:mb-0 max-[560px]:grid max-[560px]:gap-x-3 max-[560px]:gap-y-2 max-[560px]:pb-3',
-        dense ? 'max-[560px]:grid-cols-3' : 'max-[560px]:grid-cols-2',
+        dense ? 'max-[560px]:grid-cols-3 max-[360px]:grid-cols-2' : 'max-[560px]:grid-cols-2',
       )}
     >
       {items.map((s) => (
@@ -48,7 +48,7 @@ export function StatStrip({ items }: { items: Stat[] }) {
           </span>
           <span
             className={cn(
-              'text-[18px] font-extrabold tracking-tight tnum',
+              'break-words text-[18px] font-extrabold tracking-tight tnum',
               // The three-across values get one more step down so the widest of
               // them ("$54,420 / $42,000") is the only one that has to wrap.
               dense ? 'max-[560px]:text-[14px]' : 'max-[560px]:text-[15.5px]',
