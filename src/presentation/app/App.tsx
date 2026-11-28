@@ -7,7 +7,6 @@ import { TaskDetail } from '@presentation/components/dashboard/TaskDetail';
 import { Modal } from '@presentation/components/ui/Modal';
 import { PreviewModal } from '@presentation/components/ui/PreviewModal';
 import { ImageViewer } from '@presentation/components/ui/ImageViewer';
-import { SettingsModal } from '@presentation/components/SettingsModal';
 import { ShareModal } from '@presentation/components/ShareModal';
 import { AuthGate } from '@presentation/components/AuthGate';
 import { DashboardPage } from '@presentation/pages/DashboardPage';
@@ -19,6 +18,7 @@ import { SeserahanPage } from '@presentation/pages/SeserahanPage';
 import { ContactsPage } from '@presentation/pages/ContactsPage';
 import { GuestsPage } from '@presentation/pages/GuestsPage';
 import { ReportsPage } from '@presentation/pages/ReportsPage';
+import { SettingsPage } from '@presentation/pages/SettingsPage';
 import { usePlan } from '@presentation/state/PlanStore';
 import { useNav } from '@presentation/state/NavStore';
 import { useUi } from '@presentation/state/UiStore';
@@ -37,6 +37,7 @@ const PAGE_COMPONENTS = {
   contacts: ContactsPage,
   guests: GuestsPage,
   reports: ReportsPage,
+  settings: SettingsPage,
 } as const;
 
 function Shell() {
@@ -46,8 +47,6 @@ function Shell() {
   const {
     form,
     closeForm,
-    settingsOpen,
-    closeSettings,
     shareOpen,
     closeShare,
     openForm,
@@ -99,7 +98,6 @@ function Shell() {
 
       {form && <Modal form={form} onClose={closeForm} />}
       <PreviewModal />
-      {settingsOpen && <SettingsModal onClose={closeSettings} />}
       {shareOpen && <ShareModal onClose={closeShare} />}
       <ImageViewer />
     </>

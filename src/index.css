@@ -635,6 +635,145 @@ dialog::backdrop {
   }
 }
 
+/* Full-page Settings layout, size-aware container grid, and <details> accordion */
+#app-shell section:has(.settings-page) {
+  scroll-padding-bottom: calc(5.5rem + var(--sa-bottom));
+}
+
+.settings-page {
+  container: settings-page / inline-size;
+  max-inline-size: 1120px;
+  margin-inline: auto;
+}
+
+.settings-card-title {
+  text-wrap: balance;
+}
+
+.settings-card-desc {
+  text-wrap: pretty;
+}
+
+/* Safe stacked default for narrow and curved-edge viewports, plus fallback before @container */
+.settings-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@supports (container-type: inline-size) {
+  @media (min-width: 960px) {
+    .settings-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @container settings-page (inline-size >= 760px) {
+    .settings-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
+.settings-radio-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-block-size: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--color-line-2);
+  background: color-mix(in srgb, var(--color-panel) 55%, transparent);
+  padding: 0.5rem 0.75rem;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.settings-radio-pill:hover {
+  background: var(--color-panel);
+  border-color: var(--color-muted);
+}
+
+.settings-radio-pill:has(input:checked) {
+  border-color: var(--color-lime);
+  background: var(--color-lime-soft);
+  color: var(--color-lime-ink);
+}
+
+.settings-radio-pill:has(input:focus-visible) {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .settings-radio-pill {
+    min-block-size: 48px;
+  }
+}
+
+/* Native <details> disclosure animation & marker alignment (chevron inline with label) */
+.settings-disclosure > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  padding-block: 0.25rem;
+  min-block-size: 40px;
+}
+
+.settings-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-disclosure > summary:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+.settings-disclosure-chevron {
+  rotate: -90deg;
+}
+
+.settings-disclosure[open] > summary .settings-disclosure-chevron {
+  rotate: 0deg;
+}
+
+.settings-disclosure::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.settings-disclosure:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .settings-disclosure-chevron {
+    transition: rotate 0.2s ease-out;
+  }
+
+  .settings-disclosure::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.24s;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

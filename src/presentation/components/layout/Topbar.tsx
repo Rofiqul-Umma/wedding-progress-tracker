@@ -121,6 +121,11 @@ export function Topbar() {
       sub = t('topbar.usersSub');
       addLabel = '';
       break;
+    case 'settings':
+      title = t('topbar.settingsTitle');
+      sub = t('topbar.settingsSub');
+      addLabel = '';
+      break;
     case 'dashboard':
     default:
       title = t('topbar.dashboardTitle');
@@ -237,7 +242,7 @@ export function Topbar() {
           </>
         )}
         <NotificationsPanel />
-        {page !== 'reports' && page !== 'users' && (
+        {page !== 'reports' && page !== 'users' && page !== 'settings' && (
           <Button
             variant="primary"
             icon="add"

@@ -24,6 +24,7 @@ export function useNavCounts(): Record<PageId, number> {
     guests: (state.guests ?? []).length,
     reports: 0,
     users: account.user?.role === 'admin' ? account.pendingUsersCount : 0,
+    settings: 0,
   };
 }
 
@@ -35,7 +36,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation();
   const { state } = usePlan();
   const { page, go } = useNav();
-  const { openSettings, openShare } = useUi();
+  const { openShare } = useUi();
   const account = useAccount();
   const counts = useNavCounts();
   const isAdmin = account.user?.role === 'admin';
@@ -55,7 +56,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     onNavigate?.();
   };
   const toSettings = () => {
-    openSettings();
+    go('settings');
     onNavigate?.();
   };
 
@@ -134,7 +135,13 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <button
           type="button"
           onClick={toSettings}
-          className="flex w-full items-center gap-3 rounded-xl px-3.5 py-[11px] text-left text-sm font-semibold text-muted transition-colors hover:bg-panel hover:text-ink"
+          aria-current={page === 'settings' ? 'page' : undefined}
+          className={cn(
+            'flex w-full items-center gap-3 rounded-xl px-3.5 py-[11px] text-left text-sm font-semibold transition-colors duration-150 ease-planner',
+            page === 'settings'
+              ? 'bg-lime font-bold text-on-lime shadow-sm'
+              : 'text-muted hover:bg-panel hover:text-ink',
+          )}
         >
           <Icon name="settings" />
           <span className="flex-1">{t('common.settings')}</span>

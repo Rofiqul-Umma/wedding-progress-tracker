@@ -32,9 +32,6 @@ interface UiContextValue {
   image: ImageView | null;
   openImage: (src: string, alt: string) => void;
   closeImage: () => void;
-  settingsOpen: boolean;
-  openSettings: () => void;
-  closeSettings: () => void;
   shareOpen: boolean;
   openShare: () => void;
   closeShare: () => void;
@@ -49,7 +46,6 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [form, setForm] = useState<FormDescriptor | null>(null);
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
   const [image, setImage] = useState<ImageView | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
 
@@ -59,8 +55,6 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const closePreview = useCallback(() => setPreview(null), []);
   const openImage = useCallback((src: string, alt: string) => setImage({ src, alt }), []);
   const closeImage = useCallback(() => setImage(null), []);
-  const openSettings = useCallback(() => setSettingsOpen(true), []);
-  const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const openShare = useCallback(() => setShareOpen(true), []);
   const closeShare = useCallback(() => setShareOpen(false), []);
   const openNav = useCallback(() => setNavOpen(true), []);
@@ -77,9 +71,6 @@ export function UiProvider({ children }: { children: ReactNode }) {
       image,
       openImage,
       closeImage,
-      settingsOpen,
-      openSettings,
-      closeSettings,
       shareOpen,
       openShare,
       closeShare,
@@ -97,9 +88,6 @@ export function UiProvider({ children }: { children: ReactNode }) {
       image,
       openImage,
       closeImage,
-      settingsOpen,
-      openSettings,
-      closeSettings,
       shareOpen,
       openShare,
       closeShare,

@@ -47,6 +47,7 @@ const VALID_PAGES = new Set<PageId>([
   'contacts',
   'guests',
   'reports',
+  'settings',
 ]);
 
 function isPageId(value: unknown): value is PageId {
