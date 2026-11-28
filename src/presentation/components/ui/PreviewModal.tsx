@@ -17,16 +17,17 @@ import { useFormat } from '@presentation/hooks/useFormat';
 import { categoryColor } from '@domain/value-objects/status';
 import { categoryLabel } from '@domain/value-objects/categories';
 import { itemIcon } from '@domain/value-objects/icons';
-import { contentsProgress, effectiveSeserahanStatus } from '@domain/services/progress';
+import { contentsProgress, effectiveGuestInvitationType, effectiveGuestSide, effectiveSeserahanStatus } from '@domain/services/progress';
 import { effectiveVendorCost } from '@domain/services/budget';
 import { safeExternalUrl } from '@presentation/lib/safeUrl';
 import { cn } from '@presentation/lib/cn';
-import type {
-  VendorStatus,
-  SeserahanStatus,
-  ShoppingStatus,
+import {
+  RSVP_CHIP_VARIANT,
+  type VendorStatus,
+  type SeserahanStatus,
+  type ShoppingStatus,
 } from '@domain/value-objects/status';
-import type { Vendor, ShoppingItem, SeserahanItem } from '@domain/entities/types';
+import type { Guest, Vendor, ShoppingItem, SeserahanItem } from '@domain/entities/types';
 
 type Money = (n: number) => string;
 
@@ -419,17 +420,73 @@ function SeserahanBody({
   );
 }
 
+function GuestBody({
+  g,
+  sideLabel,
+  t,
+}: {
+  g: Guest;
+  sideLabel: string;
+  t: TFunction;
+}) {
+  const invitationType = effectiveGuestInvitationType(g);
+  return (
+    <>
+      <div className="mb-5 flex items-start gap-3">
+        <Avatar color={categoryColor(g.category || g.name)} letter={g.name[0] || '?'} />
+        <div className="min-w-0 flex-1">
+          <div className="text-[11px] font-bold uppercase tracking-wide text-muted">
+            {categoryLabel(g.category, t) || t('guests.guest')}
+          </div>
+          <h3 className="text-lg font-bold leading-tight">{g.name}</h3>
+        </div>
+      </div>
+
+      <div className="mb-5 flex flex-wrap gap-2">
+        <Chip variant={RSVP_CHIP_VARIANT[g.rsvp] as ChipVariant} dot>
+          {t(`status.rsvp.${g.rsvp}`)}
+        </Chip>
+        <Chip variant="lime">{sideLabel}</Chip>
+        <Chip variant="gray">
+          {invitationType === 'physical' ? t('guests.invPhysical') : t('guests.invDigital')}
+        </Chip>
+      </div>
+
+      <Field label={t('forms.guest.pax')}>
+        <span className="text-[13.5px] font-semibold">
+          {t('guests.paxUnit', { count: g.pax || 1 })}
+        </span>
+      </Field>
+
+      {g.phone && (
+        <Field label={t('forms.guest.phone')}>
+          <a
+            href={`tel:${g.phone}`}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink hover:underline"
+          >
+            <Icon name="call" size={15} />
+            <span>{g.phone}</span>
+          </a>
+        </Field>
+      )}
+
+      <Notes label={t('forms.guest.notes')} value={g.notes || ''} />
+    </>
+  );
+}
+
 /** Read-only detail dialog opened by clicking a list row. */
 export function PreviewModal() {
   const { preview, closePreview, openForm, openImage } = useUi();
   const { state } = usePlan();
   const { gotoContact } = useNav();
-  const { taskForm, vendorForm, shoppingForm, seserahanForm } = useForms();
+  const { taskForm, vendorForm, shoppingForm, seserahanForm, guestForm } = useForms();
   const {
     deleteTask,
     deleteVendor,
     deleteShopping,
     deleteSeserahan,
+    deleteGuest,
     toggleSeserahanContent,
   } = usePlanActions();
   const { t } = useTranslation();
@@ -483,6 +540,19 @@ export function PreviewModal() {
     body = <ShoppingBody item={item} onViewImage={openImage} t={t} money={money} />;
     onEdit = () => editAndClose(() => openForm(shoppingForm(item)));
     onDelete = () => deleteAndClose(() => deleteShopping(item.id));
+  } else if (preview.kind === 'guest') {
+    const g = (state.guests ?? []).find((x) => x.id === preview.id);
+    if (!g) return null;
+    const gSide = effectiveGuestSide(g);
+    const sideLabel =
+      gSide === 'p1'
+        ? state.wedding.p1.trim() || t('guests.sideP1')
+        : gSide === 'p2'
+          ? state.wedding.p2.trim() || t('guests.sideP2')
+          : t('guests.sideBoth');
+    body = <GuestBody g={g} sideLabel={sideLabel} t={t} />;
+    onEdit = () => editAndClose(() => openForm(guestForm(g)));
+    onDelete = () => deleteAndClose(() => deleteGuest(g.id));
   } else {
     const item = state.seserahan.find((x) => x.id === preview.id);
     if (!item) return null;

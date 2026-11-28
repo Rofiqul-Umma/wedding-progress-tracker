@@ -13,7 +13,8 @@ export type PreviewTarget =
   | { kind: 'task'; id: string }
   | { kind: 'vendor'; id: string }
   | { kind: 'shopping'; id: string }
-  | { kind: 'seserahan'; id: string };
+  | { kind: 'seserahan'; id: string }
+  | { kind: 'guest'; id: string };
 
 /** A full-size image shown over the app (attachment / reference photo). */
 export interface ImageView {

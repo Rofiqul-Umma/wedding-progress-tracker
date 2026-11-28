@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Providers } from '@presentation/app/providers';
+import { PreviewModal } from '@presentation/components/ui/PreviewModal';
+import { Modal } from '@presentation/components/ui/Modal';
+import { useUi } from '@presentation/state/UiStore';
 import { seed } from '@infrastructure/persistence/seed';
 import { STORE_KEY } from '@infrastructure/persistence/storeKey';
 import { renderWithProviders } from '../../test/renderWithProviders';
@@ -145,6 +148,36 @@ describe('GuestsPage (integration)', () => {
     expect(screen.getByText('Dr. Robert Chang')).toBeInTheDocument();
     expect(screen.queryByText('Liam & Chloe Bennett')).not.toBeInTheDocument();
     expect(screen.queryByText('Marcus Vance')).not.toBeInTheDocument();
+  });
+
+  it('opens read-only guest preview first when clicking a guest row, then transitions to edit on Edit click', async () => {
+    const user = userEvent.setup();
+    function GuestsWithModals() {
+      const { form, closeForm } = useUi();
+      return (
+        <>
+          <GuestsPage />
+          <PreviewModal />
+          {form && <Modal form={form} onClose={closeForm} />}
+        </>
+      );
+    }
+
+    renderWithProviders(<GuestsWithModals />);
+
+    await user.click(screen.getByRole('button', { name: 'View Sofia & David Rossi' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Sofia & David Rossi' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Update guest' })).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Edit' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Update guest' })).toBeInTheDocument();
+    });
   });
 });
 

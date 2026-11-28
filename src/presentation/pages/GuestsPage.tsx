@@ -52,7 +52,7 @@ type GuestInvitationFilter = 'all' | GuestInvitationType;
 export function GuestsPage() {
   const { t } = useTranslation();
   const { state } = usePlan();
-  const { openForm } = useUi();
+  const { openForm, openPreview } = useUi();
   const { guestForm } = useForms();
   const { cycleGuestRsvp, deleteGuest, loadSampleGuests } = usePlanActions();
   const catLabel = useCategoryLabel();
@@ -178,8 +178,8 @@ export function GuestsPage() {
     return (
       <Row
         key={g.id}
-        onActivate={() => openForm(guestForm(g))}
-        activateLabel={t('guests.editAria', { name: g.name })}
+        onActivate={() => openPreview({ kind: 'guest', id: g.id })}
+        activateLabel={t('preview.viewAria', { name: g.name })}
       >
         <Avatar
           color={categoryColor(g.category || g.name)}
