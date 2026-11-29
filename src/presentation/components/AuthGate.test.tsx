@@ -1,12 +1,29 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test/renderWithProviders';
 import { AuthGate } from './AuthGate';
 
+function mockMotionPreference(allowsMotion: boolean) {
+  const query = '(prefers-reduced-motion: no-preference)';
+  const matchMedia = window.matchMedia;
+  const events = new EventTarget();
+  const media = {
+    ...matchMedia(query),
+    matches: allowsMotion,
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+  };
+  vi.spyOn(window, 'matchMedia').mockImplementation((value) =>
+    value === query ? media : matchMedia(value),
+  );
+  return events;
+}
+
 describe('AuthGate & AuthPage', () => {
   afterEach(() => {
     window.history.replaceState({}, '', '/');
+    vi.restoreAllMocks();
   });
 
   it('bypasses auth gate when Firebase is not configured (offline local dev)', () => {
@@ -33,6 +50,52 @@ describe('AuthGate & AuthPage', () => {
     );
     expect(illustration).toHaveAttribute('aria-hidden', 'true');
     expect(illustration?.querySelector('img')).toHaveAttribute('alt', '');
+  });
+
+  it('uses the still illustration when reduced motion is preferred', () => {
+    mockMotionPreference(false);
+    const { container } = renderWithProviders(<AuthGate>Planner Content</AuthGate>, {
+      accountOverride: { enabled: true, status: 'signedOut' },
+    });
+
+    expect(container.querySelector('.auth-illustration img')).toBeVisible();
+    expect(container.querySelector('.auth-illustration video')).toBeNull();
+  });
+
+  it.each(['ended', 'error'] as const)('returns to the still illustration on video %s', (event) => {
+    mockMotionPreference(true);
+    const { container } = renderWithProviders(<AuthGate>Planner Content</AuthGate>, {
+      accountOverride: { enabled: true, status: 'signedOut' },
+    });
+
+    const video = container.querySelector<HTMLVideoElement>('.auth-illustration video')!;
+    const frame = video.parentElement;
+    expect(video).toHaveAttribute('autoplay');
+    expect(video).toHaveAttribute('playsinline');
+    expect(video.muted).toBe(true);
+    expect(video.loop).toBe(false);
+    expect(frame).not.toHaveAttribute('data-playing');
+
+    fireEvent.playing(video);
+    expect(frame).toHaveAttribute('data-playing', 'true');
+    fireEvent[event](video);
+    expect(video).not.toBeInTheDocument();
+    expect(frame).not.toHaveAttribute('data-playing');
+    expect(frame?.querySelector('img')).toBeVisible();
+  });
+
+  it('stops the illustration when the device switches to reduced motion', () => {
+    const media = mockMotionPreference(true);
+    const { container } = renderWithProviders(<AuthGate>Planner Content</AuthGate>, {
+      accountOverride: { enabled: true, status: 'signedOut' },
+    });
+
+    const video = container.querySelector('.auth-illustration video')!;
+    fireEvent.playing(video);
+    act(() => { media.dispatchEvent(Object.assign(new Event('change'), { matches: false })); });
+
+    expect(video).not.toBeInTheDocument();
+    expect(container.querySelector('.auth-illustration img')).toBeVisible();
   });
 
   it('switches the sign-in copy to Indonesian without resetting the form', async () => {

@@ -18,7 +18,7 @@ import {
   validateRegistrationInput,
 } from '@application/use-cases/authValidation';
 import type { UserStatus } from '@domain/entities/user';
-import couplePlanning from './assets/couple-planning.webp';
+import { AuthIllustration } from './AuthIllustration';
 import './AuthPage.css';
 
 type AuthMode = 'signIn' | 'register';
@@ -611,11 +611,7 @@ export function AuthPage() {
         >
           <span>{t('auth.storyHeadline', { lng: currentLang })}</span>
         </p>
-        <div className="auth-illustration" aria-hidden="true">
-          <div className="auth-illustration-frame">
-            <img src={couplePlanning} alt="" width={777} height={690} />
-          </div>
-        </div>
+        <AuthIllustration />
       </div>
     </main>
   );
