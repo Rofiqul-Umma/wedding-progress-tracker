@@ -59,43 +59,39 @@ describe('AuthGate & AuthPage', () => {
     });
 
     expect(container.querySelector('.auth-illustration img')).toBeVisible();
-    expect(container.querySelector('.auth-illustration video')).toBeNull();
+    fireEvent.load(container.querySelector('.auth-illustration img')!);
+    expect(container.querySelector('.auth-eye-motion')).toBeNull();
   });
 
-  it.each(['ended', 'error'] as const)('returns to the still illustration on video %s', (event) => {
+  it('loads eye motion over the original portrait and preserves it if the overlay fails', () => {
     mockMotionPreference(true);
     const { container } = renderWithProviders(<AuthGate>Planner Content</AuthGate>, {
       accountOverride: { enabled: true, status: 'signedOut' },
     });
 
-    const video = container.querySelector<HTMLVideoElement>('.auth-illustration video')!;
-    const frame = video.parentElement;
-    expect(video).toHaveAttribute('autoplay');
-    expect(video).toHaveAttribute('playsinline');
-    expect(video.muted).toBe(true);
-    expect(video.loop).toBe(false);
-    expect(frame).not.toHaveAttribute('data-playing');
-
-    fireEvent.playing(video);
-    expect(frame).toHaveAttribute('data-playing', 'true');
-    fireEvent[event](video);
-    expect(video).not.toBeInTheDocument();
-    expect(frame).not.toHaveAttribute('data-playing');
-    expect(frame?.querySelector('img')).toBeVisible();
+    const portrait = container.querySelector('.auth-illustration img')!;
+    expect(container.querySelector('.auth-eye-motion')).toBeNull();
+    fireEvent.load(portrait);
+    const overlay = container.querySelector('.auth-eye-motion')!;
+    expect(overlay).toBeVisible();
+    expect(portrait).toBeVisible();
+    fireEvent.error(overlay);
+    expect(overlay).not.toBeInTheDocument();
+    expect(portrait).toBeVisible();
   });
 
-  it('stops the illustration when the device switches to reduced motion', () => {
+  it('removes the overlay when the device switches to reduced motion', () => {
     const media = mockMotionPreference(true);
     const { container } = renderWithProviders(<AuthGate>Planner Content</AuthGate>, {
       accountOverride: { enabled: true, status: 'signedOut' },
     });
 
-    const video = container.querySelector('.auth-illustration video')!;
-    fireEvent.playing(video);
+    const portrait = container.querySelector('.auth-illustration img')!;
+    fireEvent.load(portrait);
+    expect(container.querySelector('.auth-eye-motion')).toBeVisible();
     act(() => { media.dispatchEvent(Object.assign(new Event('change'), { matches: false })); });
-
-    expect(video).not.toBeInTheDocument();
-    expect(container.querySelector('.auth-illustration img')).toBeVisible();
+    expect(container.querySelector('.auth-eye-motion')).toBeNull();
+    expect(portrait).toBeVisible();
   });
 
   it('switches the sign-in copy to Indonesian without resetting the form', async () => {

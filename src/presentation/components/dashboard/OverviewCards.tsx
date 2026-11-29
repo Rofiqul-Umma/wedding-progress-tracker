@@ -7,7 +7,7 @@ import { useFormat } from '@presentation/hooks/useFormat';
 import { daysUntil } from '@domain/services/schedule';
 import { totalSpent, totalBudget, budgetUsedPct } from '@domain/services/budget';
 import { tasksDone, openTasks, taskPct, sesDone, sesPct, shopBought, shopPct } from '@domain/services/progress';
-import stationery from './assets/wedding-stationery.webp';
+import { StationeryIllustration } from './StationeryIllustration';
 
 export function OverviewCards() {
   const { t } = useTranslation();
@@ -100,15 +100,7 @@ export function OverviewCards() {
             <span className="leading-tight">{formattedDate || t('overview.addDate')}</span>
           </button>
         </div>
-        <div className="relative h-full min-h-28" aria-hidden="true">
-          <img
-            src={stationery}
-            alt=""
-            width={960}
-            height={640}
-            className="absolute inset-e-0 top-1/2 h-[116%] w-full -translate-y-1/2 object-contain object-[85%_center] max-[560px]:h-full max-[560px]:object-center"
-          />
-        </div>
+        <StationeryIllustration />
       </section>
 
       <dl className="mt-3 grid grid-cols-4 gap-px overflow-hidden rounded-xl border border-line bg-line max-[720px]:grid-cols-2">

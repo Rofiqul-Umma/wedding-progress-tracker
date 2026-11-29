@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useNav } from '@presentation/state/NavStore';
 import { usePlan } from '@presentation/state/PlanStore';
@@ -42,6 +42,38 @@ describe('DashboardPage', () => {
     }
     await user.click(within(hero).getByRole('button', { name: /days? to go/i }));
     expect(screen.getByLabelText('Active page')).toHaveTextContent('settings');
+  });
+
+  it('shuffles the original artwork once after it loads, then restores the still', () => {
+    const originalMatchMedia = window.matchMedia;
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...originalMatchMedia(query),
+      matches: query === '(prefers-reduced-motion: no-preference)',
+    }));
+    renderWithProviders(<DashboardHarness />);
+
+    const hero = screen.getByRole('region', { name: 'Amara & Julian' });
+    const art = hero.querySelector('.dashboard-stationery');
+    const poster = art!.querySelector('img')!;
+    expect(art).not.toHaveAttribute('data-shuffling');
+    fireEvent.load(poster);
+    expect(art!.querySelector('svg image')).toHaveAttribute('href', poster.getAttribute('src'));
+    expect(art).toHaveAttribute('data-shuffling');
+    const stack = art!.querySelector('.dashboard-stationery-stack')!;
+    fireEvent.animationEnd(stack.querySelector('.dashboard-stationery-sprig')!);
+    expect(art).toHaveAttribute('data-shuffling');
+    fireEvent.animationEnd(stack);
+    expect(stack).not.toBeInTheDocument();
+    expect(art!.querySelector('img')).toBeVisible();
+  });
+
+  it('shows only the still artwork when reduced motion is requested', () => {
+    renderWithProviders(<DashboardHarness />);
+
+    const hero = screen.getByRole('region', { name: 'Amara & Julian' });
+    fireEvent.load(hero.querySelector('img')!);
+    expect(hero.querySelector('img')).toBeVisible();
+    expect(hero.querySelector('.dashboard-stationery-stage')).toBeNull();
   });
 
   it('orders upcoming tasks by date while keeping completed tasks separate', async () => {
