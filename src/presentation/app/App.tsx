@@ -3,7 +3,6 @@ import { Providers } from './providers';
 import { Sidebar } from '@presentation/components/layout/Sidebar';
 import { Topbar } from '@presentation/components/layout/Topbar';
 import { MobileDrawer } from '@presentation/components/layout/MobileDrawer';
-import { TaskDetail } from '@presentation/components/dashboard/TaskDetail';
 import { Modal } from '@presentation/components/ui/Modal';
 import { PreviewModal } from '@presentation/components/ui/PreviewModal';
 import { ImageViewer } from '@presentation/components/ui/ImageViewer';
@@ -19,11 +18,10 @@ import { ContactsPage } from '@presentation/pages/ContactsPage';
 import { GuestsPage } from '@presentation/pages/GuestsPage';
 import { ReportsPage } from '@presentation/pages/ReportsPage';
 import { SettingsPage } from '@presentation/pages/SettingsPage';
-import { usePlan } from '@presentation/state/PlanStore';
 import { useNav } from '@presentation/state/NavStore';
 import { useUi } from '@presentation/state/UiStore';
 import { useAccount } from '@presentation/state/AccountStore';
-import { useForms } from '@presentation/hooks/useForms';
+import { cn } from '@presentation/lib/cn';
 
 const UsersAdminPage = lazy(() => import('@presentation/pages/UsersAdminPage'));
 
@@ -41,17 +39,14 @@ const PAGE_COMPONENTS = {
 } as const;
 
 function Shell() {
-  const { state } = usePlan();
-  const { page, go, selectedTaskId } = useNav();
+  const { page, go } = useNav();
   const account = useAccount();
   const {
     form,
     closeForm,
     shareOpen,
     closeShare,
-    openForm,
   } = useUi();
-  const { taskForm } = useForms();
 
   const isAdmin = account.user?.role === 'admin';
 
@@ -63,8 +58,6 @@ function Shell() {
 
   const effectivePage = page === 'users' && !isAdmin ? 'dashboard' : page;
   const Page = effectivePage === 'users' ? null : PAGE_COMPONENTS[effectivePage];
-  const selectedTask =
-    state.tasks.find((task) => task.id === selectedTaskId) ?? state.tasks[0];
 
   return (
     <>
@@ -75,7 +68,10 @@ function Shell() {
           <div className="flex min-h-0 flex-1">
             <section
               key={effectivePage}
-              className="fade-in min-w-0 flex-1 overflow-auto pt-6 pl-[1.625rem] pr-[calc(1.625rem+var(--sa-right))] pb-[calc(2.5rem+var(--sa-bottom))] max-[860px]:pt-[18px] max-[860px]:pl-[calc(1rem+var(--sa-left))] max-[860px]:pr-[calc(1rem+var(--sa-right))]"
+              className={cn(
+                'fade-in min-w-0 flex-1 overflow-auto pt-6 pl-[1.625rem] pr-[calc(1.625rem+var(--sa-right))] pb-[calc(2.5rem+var(--sa-bottom))] max-[860px]:pt-[18px] max-[860px]:pl-[calc(1rem+var(--sa-left))] max-[860px]:pr-[calc(1rem+var(--sa-right))]',
+                effectivePage === 'dashboard' && 'bg-panel',
+              )}
             >
               {effectivePage === 'users' && isAdmin ? (
                 <Suspense fallback={<div className="py-12 text-center text-sm text-muted">…</div>}>
@@ -85,11 +81,6 @@ function Shell() {
                 Page && <Page />
               )}
             </section>
-            {effectivePage === 'dashboard' && (
-              <aside className="w-[306px] flex-none overflow-auto border-l border-line px-[22px] pt-6 pr-[calc(1.375rem+var(--sa-right))] pb-[calc(2rem+var(--sa-bottom))] max-[1040px]:hidden">
-                <TaskDetail task={selectedTask} onEdit={(task) => openForm(taskForm(task))} />
-              </aside>
-            )}
           </div>
         </main>
       </div>

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '@presentation/components/ui/Icon';
 import { Button } from '@presentation/components/ui/Button';
 import { IconButton } from '@presentation/components/ui/IconButton';
+import { BrandLockup } from '@presentation/components/ui/BrandLockup';
 import { NotificationsPanel } from '@presentation/components/NotificationsPanel';
 import { RoomPresence } from '@presentation/components/RoomPresence';
 import { usePlan } from '@presentation/state/PlanStore';
@@ -11,6 +12,7 @@ import { useNav } from '@presentation/state/NavStore';
 import { useUi } from '@presentation/state/UiStore';
 import { useFormat } from '@presentation/hooks/useFormat';
 import { useOpenAdd } from '@presentation/hooks/useOpenAdd';
+import { cn } from '@presentation/lib/cn';
 import {
   openTasks,
   sesDone,
@@ -20,11 +22,6 @@ import {
   guestsDeclinedCount,
 } from '@domain/services/progress';
 import { vendorsTotal } from '@domain/services/budget';
-
-function greetingKey(): 'morning' | 'afternoon' | 'evening' {
-  const h = new Date().getHours();
-  return h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
-}
 
 export function Topbar() {
   const { t } = useTranslation();
@@ -129,11 +126,7 @@ export function Topbar() {
     case 'dashboard':
     default:
       title = t('topbar.dashboardTitle');
-      sub = t('topbar.dashboardSub', {
-        greeting: t(`greeting.${greetingKey()}`),
-        p1: state.wedding.p1,
-        p2: state.wedding.p2,
-      });
+      sub = '';
       addLabel = t('topbar.addTask');
       break;
   }
@@ -191,12 +184,22 @@ export function Topbar() {
         className="hidden h-10 w-10 max-[860px]:grid max-[460px]:h-9 max-[460px]:w-9"
       />
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-2xl font-bold tracking-tight max-[520px]:text-xl max-[380px]:text-[17px]">
+        <h1 className={cn(
+          'truncate text-2xl font-bold tracking-tight max-[520px]:text-xl max-[380px]:text-[17px]',
+          page === 'dashboard' && 'max-[860px]:sr-only',
+        )}>
           {title}
         </h1>
-        <p className="mt-[3px] truncate text-[13px] text-muted max-[460px]:hidden">
-          {sub}
-        </p>
+        {page === 'dashboard' && (
+          <div className="hidden overflow-hidden max-[860px]:flex max-[360px]:[&>span>span]:hidden">
+            <BrandLockup />
+          </div>
+        )}
+        {sub && (
+          <p className="mt-[3px] truncate text-[13px] text-muted max-[460px]:hidden">
+            {sub}
+          </p>
+        )}
       </div>
       <div className="ml-auto flex min-w-0 flex-none items-center gap-2.5 max-[560px]:gap-1.5 max-[420px]:gap-1">
         <label className="flex w-[140px] items-center gap-2 rounded-xl border border-transparent bg-panel px-[13px] py-[9px] transition-colors focus-within:border-ink focus-within:bg-app lg:w-[210px] max-[960px]:hidden">
@@ -257,7 +260,7 @@ export function Topbar() {
         <NotificationsPanel />
         {page !== 'reports' && page !== 'users' && page !== 'settings' && (
           <Button
-            variant="primary"
+            variant={page === 'dashboard' ? 'lime' : 'primary'}
             icon="add"
             onClick={openAdd}
             aria-label={addLabel}
