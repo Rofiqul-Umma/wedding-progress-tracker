@@ -6,6 +6,7 @@ import { NavProvider } from '@presentation/state/NavStore';
 import { UiProvider } from '@presentation/state/UiStore';
 import { AccountProvider, type AccountContextValue } from '@presentation/state/AccountStore';
 import { PushProvider } from '@presentation/state/PushStore';
+import { PwaInstallProvider } from '@presentation/state/PwaInstallStore';
 import { ToastProvider } from '@presentation/components/ui/Toast';
 import { SyncCoordinator } from '@presentation/components/SyncCoordinator';
 import { RoomNotices } from '@presentation/components/RoomNotices';
@@ -29,10 +30,12 @@ export function Providers({
             <NavProvider>
               <UiProvider>
                 <ToastProvider>
-                  <PushProvider>
-                    <RoomNotices />
-                    {children}
-                  </PushProvider>
+                  <PwaInstallProvider>
+                    <PushProvider>
+                      <RoomNotices />
+                      {children}
+                    </PushProvider>
+                  </PwaInstallProvider>
                 </ToastProvider>
               </UiProvider>
             </NavProvider>

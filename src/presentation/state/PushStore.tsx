@@ -283,7 +283,7 @@ export function PushProvider({ children }: { children: ReactNode }) {
     try {
       const n = new Notification(`${first.title}`, {
         body: msg,
-        icon: '/icon.svg',
+        icon: '/icon-192.png',
         badge: '/notification-badge.png',
         tag: `evermore-local-${todayIso}`,
       });

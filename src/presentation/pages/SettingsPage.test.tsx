@@ -9,6 +9,7 @@ import { usePlan } from '@presentation/state/PlanStore';
 import { useNav } from '@presentation/state/NavStore';
 import { STORE_KEY } from '@infrastructure/persistence/storeKey';
 import type { PlanState } from '@domain/entities/types';
+import type { BeforeInstallPromptEvent } from '@presentation/state/PwaInstallStore';
 
 function PlanInspector() {
   const { state } = usePlan();
@@ -192,5 +193,30 @@ describe('SettingsPage', () => {
     // Also verify seeded STORE_KEY remains readable and valid
     const stored = JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}') as Partial<PlanState>;
     expect(stored.wedding).toBeDefined();
+  });
+
+  it('offers an Install button in Preferences when beforeinstallprompt fires and updates to installed on accept', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SettingsPage />);
+
+    expect(screen.queryByRole('button', { name: /^install$/i })).not.toBeInTheDocument();
+
+    const prompt = vi.fn().mockResolvedValue(undefined);
+    const installEvent = new Event('beforeinstallprompt', {
+      cancelable: true,
+    }) as BeforeInstallPromptEvent;
+    Object.defineProperty(installEvent, 'platforms', { value: ['web'] });
+    Object.defineProperty(installEvent, 'prompt', { value: prompt });
+    Object.defineProperty(installEvent, 'userChoice', {
+      value: Promise.resolve({ outcome: 'accepted', platform: 'web' }),
+    });
+
+    window.dispatchEvent(installEvent);
+
+    const installBtn = await screen.findByRole('button', { name: /^install$/i });
+    await user.click(installBtn);
+
+    expect(prompt).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(/installed on this device/i)).toBeInTheDocument();
   });
 });

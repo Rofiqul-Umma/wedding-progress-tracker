@@ -12,6 +12,7 @@ import { useTheme } from '@presentation/state/ThemeStore';
 import { useRoom } from '@presentation/state/RoomStore';
 import { useAccount } from '@presentation/state/AccountStore';
 import { usePush } from '@presentation/state/PushStore';
+import { usePwaInstall } from '@presentation/state/PwaInstallStore';
 import { useNav, useSearchMatch } from '@presentation/state/NavStore';
 import { useToast } from '@presentation/hooks/useToast';
 import { usePlanActions } from '@presentation/hooks/usePlanActions';
@@ -89,6 +90,7 @@ export function SettingsPage() {
   const room = useRoom();
   const account = useAccount();
   const push = usePush();
+  const pwa = usePwaInstall();
   const { go } = useNav();
   const match = useSearchMatch();
   const toast = useToast();
@@ -191,6 +193,8 @@ export function SettingsPage() {
       t('settings.currency'),
       t('settings.theme'),
       t('notif.pushLabel'),
+      t('settings.installLabel'),
+      t('settings.installAction'),
     ].join(' '),
   );
   const showAccount =
@@ -681,6 +685,34 @@ export function SettingsPage() {
                       )}
                     </div>
                   ) : null}
+
+                  {(pwa.installed || pwa.canInstall) && (
+                    <div className="grid gap-1.5">
+                      <span className={LABEL}>{t('settings.installLabel')}</span>
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-line bg-panel/35 px-3 py-2.5">
+                        {pwa.installed ? (
+                          <span className="flex items-center gap-1.5 text-xs font-semibold text-lime-ink">
+                            <span className="h-1.5 w-1.5 rounded-full bg-lime" />
+                            {t('settings.installed')}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="text-xs text-muted">{t('settings.installNote')}</span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="lime"
+                              icon="download"
+                              disabled={pwa.prompting}
+                              onClick={() => void pwa.install()}
+                            >
+                              {t(pwa.prompting ? 'settings.installPrompting' : 'settings.installAction')}
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </section>
             )}
