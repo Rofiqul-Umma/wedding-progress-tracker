@@ -27,6 +27,7 @@ import { itemIcon } from '@domain/value-objects/icons';
 import { cn } from '@presentation/lib/cn';
 import { isImageAttachment } from '@presentation/lib/attachments';
 import { downloadAttachment } from '@presentation/lib/dataUrl';
+import { safeExternalUrl } from '@presentation/lib/safeUrl';
 import type { Attachment, Task } from '@domain/entities/types';
 
 type TaskFilter = 'all' | 'open' | 'done';
@@ -152,6 +153,7 @@ function TaskRow({ task, onToggle, onOpen, onEdit, onDelete }: TaskRowProps) {
   const color = categoryColor(task.cat);
   const dd = task.due ? daysUntil(task.due) : null;
   const attachment = task.attachment;
+  const safeUrl = safeExternalUrl(task.url);
 
   // Attachments live in `data:` URLs, which browsers will not open as a
   // top-level navigation — images go to the in-app viewer, files download.
@@ -194,9 +196,9 @@ function TaskRow({ task, onToggle, onOpen, onEdit, onDelete }: TaskRowProps) {
           {catLabel(task.cat) || t('tasks.task')}
         </div>
       </div>
-      {task.url && (
+      {safeUrl && (
         <a
-          href={task.url}
+          href={safeUrl}
           target="_blank"
           rel="noopener noreferrer"
           title={t('tasks.openLink')}

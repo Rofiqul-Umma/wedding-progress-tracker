@@ -1,8 +1,10 @@
 import {
   deletePushTokenDoc,
   getAccessToken,
+  getFirestoreDoc,
   getServerEnv,
   listRoomPushTokens,
+  lookupAuthUser,
   parseServiceAccount,
   sendFcmNotification,
   verifyFirebaseIdTokenClaims,
@@ -95,15 +97,39 @@ export async function handleRoomNotifyRequest(
 
   try {
     const accessToken = await getAccessToken(creds, fetchImpl);
+    const [callerProfile, callerAuth] = await Promise.all([
+      getFirestoreDoc(creds, accessToken, `userProfiles/${verifiedUid}`, fetchImpl),
+      lookupAuthUser(creds, accessToken, verifiedUid, fetchImpl),
+    ]);
+    if (
+      !callerProfile ||
+      callerProfile.status !== 'active' ||
+      !callerAuth ||
+      callerAuth.disabled ||
+      (callerAuth.validSinceSec > 0 &&
+        verifiedClaims.authTime > 0 &&
+        verifiedClaims.authTime < callerAuth.validSinceSec)
+    ) {
+      return jsonResponse({ ok: false, error: 'Approved account required' }, 403);
+    }
+
     const subscribers = await listRoomPushTokens(creds, accessToken, roomId, fetchImpl);
 
     let sent = 0;
     let staleTokensRemoved = 0;
     const seenTokens = new Set<string>();
+    const activeCache = new Map<string, boolean>();
 
     for (const sub of subscribers) {
       // Skip notifying the collaborator who triggered the change.
       if (sub.docId === verifiedUid) continue;
+      let isActive = activeCache.get(sub.docId);
+      if (isActive === undefined) {
+        const prof = await getFirestoreDoc(creds, accessToken, `userProfiles/${sub.docId}`, fetchImpl);
+        isActive = prof?.status === 'active';
+        activeCache.set(sub.docId, isActive);
+      }
+      if (!isActive) continue;
       if (seenTokens.has(sub.token)) continue;
       seenTokens.add(sub.token);
 

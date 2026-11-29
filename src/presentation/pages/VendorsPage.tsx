@@ -25,6 +25,7 @@ import { effectiveVendorCost, vendorsTotal } from '@domain/services/budget';
 import { vendorsBooked, vendorCategories } from '@domain/services/progress';
 import { categoryColor } from '@domain/value-objects/status';
 import { itemIcon } from '@domain/value-objects/icons';
+import { safeExternalUrl } from '@presentation/lib/safeUrl';
 import type { Vendor } from '@domain/entities/types';
 import type { VendorStatus } from '@domain/value-objects/status';
 import type { ChipVariant } from '@presentation/components/ui/Chip';
@@ -168,11 +169,13 @@ export function VendorsPage() {
             const person = linked ? linked.name : v.contact || '—';
             const phone = linked ? linked.phone : v.phone;
             const meta = [phone, v.notes].filter(Boolean).join(' · ');
+            const safeSocial = safeExternalUrl(v.social);
             return (
               <Row
                 key={v.id}
                 onActivate={() => openPreview({ kind: 'vendor', id: v.id })}
                 activateLabel={t('preview.viewAria', { name: v.name })}
+                className="max-[380px]:flex-wrap"
               >
                 <Avatar color={color} icon={itemIcon(v.icon, v.category)} />
                 <div className="min-w-0 flex-1">
@@ -187,41 +190,41 @@ export function VendorsPage() {
                       </Chip>
                     )}
                   </div>
-                  <div className="mt-0.5 truncate text-[12.5px] text-muted">
+                  <div className="mt-0.5 flex items-center gap-1 text-[12.5px] text-muted">
                     {linked ? (
                       <button
                         type="button"
                         onClick={() => gotoContact(linked.id)}
                         title={t('vendors.viewContact')}
-                        className="inline-flex items-center gap-[3px] align-baseline font-bold text-info hover:underline"
+                        className="inline-flex min-w-0 max-w-full items-center gap-[3px] font-bold text-info hover:underline"
                       >
                         <Icon name="link" size={15} />
-                        {person}
+                        <span className="truncate">{person}</span>
                       </button>
                     ) : (
-                      person
+                      <span className="truncate">{person}</span>
                     )}
-                    {meta && ` · ${meta}`}
+                    {meta && <span className="min-w-0 truncate">· {meta}</span>}
                   </div>
                 </div>
-                <div className="flex-none text-right">
+                <div className="flex-none text-right max-[380px]:flex max-[380px]:basis-full max-[380px]:flex-wrap max-[380px]:items-center max-[380px]:justify-between max-[380px]:gap-1.5 max-[380px]:pl-[50px] max-[380px]:text-left">
                   <div className="text-[15px] font-extrabold tnum">
                     {money(effectiveVendorCost(v))}
                   </div>
-                  <div className="mt-[5px]">
+                  <div className="mt-[5px] max-[380px]:mt-0">
                     <Chip variant={STATUS_CHIP[v.status]}>
                       {t(`status.vendor.${v.status}`)}
                     </Chip>
                   </div>
                   {v.status === 'deposit' && (v.deposit ?? 0) > 0 && (
-                    <div className="mt-[5px] text-[12px] font-bold text-warn tnum">
+                    <div className="mt-[5px] text-[12px] font-bold text-warn tnum max-[380px]:mt-0 max-[380px]:basis-full">
                       {t('vendors.depositPaid', { amount: money(v.deposit || 0) })}
                     </div>
                   )}
                 </div>
-                {v.social && (
+                {safeSocial && (
                   <a
-                    href={/^https?:\/\//i.test(v.social) ? v.social : `https://${v.social}`}
+                    href={safeSocial}
                     target="_blank"
                     rel="noopener noreferrer"
                     title={t('vendors.openSocial')}

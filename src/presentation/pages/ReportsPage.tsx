@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@presentation/components/ui/Card';
 import { Button } from '@presentation/components/ui/Button';
@@ -46,8 +47,21 @@ export function ReportsPage() {
     }
   }
 
+  const originalTitleRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (originalTitleRef.current !== null) {
+        document.title = originalTitleRef.current;
+        originalTitleRef.current = null;
+      }
+    };
+  }, []);
+
   function exportPdf() {
-    const prev = document.title;
+    if (originalTitleRef.current === null) {
+      originalTitleRef.current = document.title;
+    }
     const rawTitle = t('report.docTitle', {
       p1: p1 || t('user.partnerFallback'),
       p2: p2 || '',
@@ -56,7 +70,10 @@ export function ReportsPage() {
       ? rawTitle
       : rawTitle.replace(/\s*&\s*(?=\s|$)/, '').replace(/\s{2,}/g, ' ').trim();
     const restore = () => {
-      document.title = prev;
+      if (originalTitleRef.current !== null) {
+        document.title = originalTitleRef.current;
+        originalTitleRef.current = null;
+      }
     };
     window.addEventListener('afterprint', restore, { once: true });
     toast(t('report.printHint'), { icon: 'picture_as_pdf' });
@@ -127,18 +144,26 @@ function SectionTable({
           >
             <table className="w-full border-collapse text-[13px]">
               <thead>
-                <tr className="border-b border-line bg-panel/50 text-left">
+                <tr className="border-b border-line bg-panel text-left">
                   {section.columns.map((col, idx) => (
                     <th
                       key={col.key}
                       scope="col"
-                      className={`whitespace-nowrap px-3.5 py-2.5 font-bold text-muted print:whitespace-normal ${
+                      className={`whitespace-nowrap bg-panel px-3.5 py-2.5 font-bold text-muted print:whitespace-normal ${
                         idx === 0
-                          ? 'sticky left-0 z-10 bg-panel max-[560px]:max-w-[160px] max-[560px]:truncate print:static'
+                          ? 'sticky left-0 z-10 border-r border-line print:static print:border-r-0'
                           : ''
                       } ${numeric(col.type) ? 'text-right tnum' : ''}`}
                     >
-                      {fmt.t(col.labelKey)}
+                      <span
+                        className={
+                          idx === 0
+                            ? 'block max-[560px]:max-w-[140px] max-[560px]:truncate print:max-w-none print:whitespace-normal'
+                            : undefined
+                        }
+                      >
+                        {fmt.t(col.labelKey)}
+                      </span>
                     </th>
                   ))}
                 </tr>
@@ -146,18 +171,30 @@ function SectionTable({
               <tbody>
                 {section.rows.map((row, i) => (
                   <tr key={i} className="border-b border-line last:border-b-0 break-inside-avoid">
-                    {section.columns.map((col, idx) => (
-                      <td
-                        key={col.key}
-                        className={`whitespace-nowrap px-3.5 py-2.5 print:whitespace-normal ${
-                          idx === 0
-                            ? 'sticky left-0 z-10 bg-app font-semibold max-[560px]:max-w-[160px] max-[560px]:truncate print:static'
-                            : ''
-                        } ${numeric(col.type) ? 'text-right tnum' : ''}`}
-                      >
-                        {formatCell(row[col.key], col.type, fmt) || '—'}
-                      </td>
-                    ))}
+                    {section.columns.map((col, idx) => {
+                      const cellText = formatCell(row[col.key], col.type, fmt) || '—';
+                      return (
+                        <td
+                          key={col.key}
+                          className={`whitespace-nowrap px-3.5 py-2.5 print:whitespace-normal ${
+                            idx === 0
+                              ? 'sticky left-0 z-10 border-r border-line bg-app font-semibold print:static print:border-r-0'
+                              : ''
+                          } ${numeric(col.type) ? 'text-right tnum' : ''}`}
+                        >
+                          {idx === 0 ? (
+                            <span
+                              title={cellText}
+                              className="block max-[560px]:max-w-[140px] max-[560px]:truncate print:max-w-none print:whitespace-normal"
+                            >
+                              {cellText}
+                            </span>
+                          ) : (
+                            cellText
+                          )}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>

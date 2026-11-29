@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ModalShell } from '@presentation/components/ui/ModalShell';
 import { Button } from '@presentation/components/ui/Button';
+import { Select } from '@presentation/components/ui/Select';
 import { CONTROL, LABEL } from '@presentation/components/forms/FormField';
 import { useFieldValidation } from '@presentation/hooks/useFieldValidation';
 import {
@@ -182,15 +183,15 @@ export function UserFormModal({ onClose, onCreate }: UserFormModalProps) {
           <label htmlFor="admin-create-role" className={LABEL}>
             {t('admin.form.roleLabel')}
           </label>
-          <select
+          <Select
             id="admin-create-role"
+            name="role"
             value={role}
             onChange={(e) => setRole(e.target.value === 'admin' ? 'admin' : 'user')}
-            className={CONTROL}
           >
             <option value="user">{t('admin.roles.user')}</option>
             <option value="admin">{t('admin.roles.admin')}</option>
-          </select>
+          </Select>
         </div>
 
         <label className="flex items-start gap-2.5 rounded-xl border border-line bg-panel/35 p-3 text-xs font-medium text-ink">

@@ -71,22 +71,22 @@ export function vendorsBooked(vendors: Vendor[]): number {
 }
 /** Number of distinct vendor categories. */
 export function vendorCategories(vendors: Vendor[]): number {
-  return new Set(vendors.map((v) => v.category)).size;
+  return new Set(vendors.map((v) => v.category?.trim() ?? '').filter(Boolean)).size;
 }
 
 /* ---- Guests ---- */
 export function guestsTotalPax(guests: Guest[]): number {
-  return guests.reduce((sum, g) => sum + (g.pax || 1), 0);
+  return guests.reduce((sum, g) => sum + Math.max(1, +g.pax || 1), 0);
 }
 export function attendingPax(guests: Guest[]): number {
   return guests
     .filter((g) => g.rsvp === 'attending')
-    .reduce((sum, g) => sum + (g.pax || 1), 0);
+    .reduce((sum, g) => sum + Math.max(1, +g.pax || 1), 0);
 }
 export function declinedPax(guests: Guest[]): number {
   return guests
     .filter((g) => g.rsvp === 'declined')
-    .reduce((sum, g) => sum + (g.pax || 1), 0);
+    .reduce((sum, g) => sum + Math.max(1, +g.pax || 1), 0);
 }
 export function guestsCountByRsvp(
   guests: Guest[],

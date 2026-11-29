@@ -117,6 +117,32 @@ describe('push notification formatting & Vercel API handlers', () => {
       new Request('https://localhost/api/cron-notifications', { method: 'GET' }),
     );
     expect(unconfigured.status).toBe(503);
+
+    const prevSa = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    const prevCronSecret = process.env.CRON_SECRET;
+    try {
+      process.env.FIREBASE_SERVICE_ACCOUNT_JSON = JSON.stringify({
+        project_id: 'evermore-test',
+        client_email: 'sa@evermore-test.iam.gserviceaccount.com',
+        private_key: 'test-key',
+      });
+      delete process.env.CRON_SECRET;
+      const missingSecret = await handleCronRequest(
+        new Request('https://localhost/api/cron-notifications', { method: 'GET' }),
+      );
+      expect(missingSecret.status).toBe(503);
+
+      process.env.CRON_SECRET = '';
+      const emptySecret = await handleCronRequest(
+        new Request('https://localhost/api/cron-notifications', { method: 'GET' }),
+      );
+      expect(emptySecret.status).toBe(503);
+    } finally {
+      if (prevSa === undefined) delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+      else process.env.FIREBASE_SERVICE_ACCOUNT_JSON = prevSa;
+      if (prevCronSecret === undefined) delete process.env.CRON_SECRET;
+      else process.env.CRON_SECRET = prevCronSecret;
+    }
   });
 
   it('rejects non-POST methods on room-notify endpoint', async () => {

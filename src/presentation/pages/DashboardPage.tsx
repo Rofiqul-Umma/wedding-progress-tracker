@@ -59,46 +59,53 @@ export function DashboardPage() {
     <>
       <OverviewCards />
 
-      {/* Below 560px only the task and its due date survive: the created time
-          and the target column cost more width than they earn, and squeezing
-          them in truncated every task title to a few characters. */}
-      <div className="mx-0 mb-1.5 mt-[18px] grid grid-cols-[96px_1fr_128px_118px] gap-3 px-[14px] max-[560px]:mt-3 max-[560px]:grid-cols-[1fr_auto] max-[560px]:gap-2 max-[560px]:px-2.5">
-        <span className="text-xs font-semibold text-faint max-[560px]:hidden">
+      {/* Below 1160px (where 306px TaskDetail aside or mobile width squeezes the
+          4-column layout) collapse Created & Target so titles remain readable. */}
+      <div className="mx-0 mb-1.5 mt-[18px] grid grid-cols-[96px_minmax(0,1fr)_128px_118px] gap-3 px-[14px] max-[1160px]:mt-3 max-[1160px]:grid-cols-[minmax(0,1fr)_5.5rem] max-[1160px]:gap-2 max-[1160px]:px-2.5">
+        <span className="text-xs font-semibold text-faint max-[1160px]:hidden">
           {t('dash.colCreated')}
         </span>
         <span className="text-xs font-semibold text-faint">{t('dash.colTask')}</span>
-        <span className="text-xs font-semibold text-faint">{t('dash.colDue')}</span>
-        <span className="text-xs font-semibold text-faint max-[560px]:hidden">
+        <span className="text-xs font-semibold text-faint max-[1160px]:text-right">
+          {t('dash.colDue')}
+        </span>
+        <span className="text-xs font-semibold text-faint max-[1160px]:hidden">
           {t('dash.colTarget')}
         </span>
       </div>
 
-      <h3 className="mb-1 mt-4 text-base font-bold">{t('dash.onProgress')}</h3>
-      {progress.length ? (
-        progress.map((task) => (
-          <TaskRow
-            key={task.id}
-            task={task}
-            selected={task.id === selectedTaskId}
-            onSelect={() => handleTaskActivate(task.id)}
-          />
-        ))
+      {state.tasks.length > 0 && visible.length === 0 ? (
+        <EmptyRow>{t('tasks.noFilter')}</EmptyRow>
       ) : (
-        <EmptyRow>{t('dash.emptyProgress')}</EmptyRow>
-      )}
+        <>
+          <h3 className="mb-1 mt-4 text-base font-bold">{t('dash.onProgress')}</h3>
+          {progress.length ? (
+            progress.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                selected={task.id === selectedTaskId}
+                onSelect={() => handleTaskActivate(task.id)}
+              />
+            ))
+          ) : (
+            <EmptyRow>{t('dash.emptyProgress')}</EmptyRow>
+          )}
 
-      <h3 className="mb-1 mt-[22px] text-base font-bold">{t('dash.done')}</h3>
-      {done.length ? (
-        done.map((task) => (
-          <TaskRow
-            key={task.id}
-            task={task}
-            selected={task.id === selectedTaskId}
-            onSelect={() => handleTaskActivate(task.id)}
-          />
-        ))
-      ) : (
-        <EmptyRow>{t('dash.emptyDone')}</EmptyRow>
+          <h3 className="mb-1 mt-[22px] text-base font-bold">{t('dash.done')}</h3>
+          {done.length ? (
+            done.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                selected={task.id === selectedTaskId}
+                onSelect={() => handleTaskActivate(task.id)}
+              />
+            ))
+          ) : (
+            <EmptyRow>{t('dash.emptyDone')}</EmptyRow>
+          )}
+        </>
       )}
     </>
   );
@@ -120,19 +127,20 @@ function TaskRow({ task, selected, onSelect }: TaskRowProps) {
   return (
     <button
       type="button"
+      aria-pressed={selected}
       onClick={onSelect}
       className={cn(
-        'grid w-full grid-cols-[96px_1fr_128px_118px] items-center gap-3 rounded-[14px] px-[14px] py-3 text-left transition-colors max-[560px]:grid-cols-[1fr_auto] max-[560px]:gap-2 max-[560px]:px-2.5 max-[560px]:py-2.5',
+        'grid w-full grid-cols-[96px_minmax(0,1fr)_128px_118px] items-center gap-3 rounded-[14px] px-[14px] py-3 text-left transition-colors max-[1160px]:grid-cols-[minmax(0,1fr)_5.5rem] max-[1160px]:gap-2 max-[1160px]:px-2.5 max-[1160px]:py-2.5',
         selected ? 'bg-ink' : 'hover:bg-panel',
       )}
     >
       <span
         className={cn(
-          'text-[12.5px] font-semibold max-[560px]:hidden',
+          'text-[12.5px] font-semibold max-[1160px]:hidden',
           selected ? 'text-on-ink/[.66]' : 'text-faint',
         )}
       >
-        {task.created || '09:05 AM'}
+        {task.created || '—'}
       </span>
       <span className="flex min-w-0 items-center gap-3 max-[560px]:gap-2.5">
         <Avatar color={color} icon={itemIcon(task.icon, task.cat)} size={36} />
@@ -151,18 +159,18 @@ function TaskRow({ task, selected, onSelect }: TaskRowProps) {
               selected ? 'text-on-ink/[.66]' : 'text-muted',
             )}
           >
-            {/* The created time loses its own column on a phone, so it rides
-                along with the category rather than disappearing entirely. */}
-            <span className="hidden max-[560px]:inline">
-              {task.created || '09:05 AM'} ·{' '}
-            </span>
+            {task.created && (
+              <span className="hidden max-[1160px]:inline">
+                {task.created} ·{' '}
+              </span>
+            )}
             {catLabel(task.cat) || t('dash.task')}
           </span>
         </span>
       </span>
       <span
         className={cn(
-          'truncate text-[13px] max-[560px]:text-[11.5px] max-[560px]:font-semibold',
+          'truncate text-[13px] max-[1160px]:text-right max-[560px]:text-[11.5px] max-[560px]:font-semibold',
           selected ? 'text-on-ink/[.66]' : 'text-muted',
         )}
       >
@@ -170,7 +178,7 @@ function TaskRow({ task, selected, onSelect }: TaskRowProps) {
       </span>
       <span
         className={cn(
-          'truncate text-[13px] max-[560px]:hidden',
+          'truncate text-[13px] max-[1160px]:hidden',
           selected ? 'text-on-ink/[.66]' : 'text-muted',
         )}
       >

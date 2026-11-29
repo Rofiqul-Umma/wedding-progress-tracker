@@ -84,6 +84,23 @@ export async function handleAdminUserByUidRequest(
       await deleteFirestoreDoc(creds, accessToken, `userProfiles/${targetUid}`, fetchImpl);
       if (purgePlan) {
         await purgeUserPlanSpace(creds, accessToken, targetUid, fetchImpl);
+      } else {
+        const pushDocs = await listFirestoreDocs(
+          creds,
+          accessToken,
+          `users/${targetUid}/pushTokens`,
+          fetchImpl,
+        );
+        await Promise.all(
+          pushDocs.map((entry) =>
+            deleteFirestoreDoc(
+              creds,
+              accessToken,
+              `users/${targetUid}/pushTokens/${entry.id}`,
+              fetchImpl,
+            ),
+          ),
+        );
       }
 
       await writeAuditLog(
@@ -112,15 +129,21 @@ export async function handleAdminUserByUidRequest(
       return jsonResponse({ ok: false, error: 'Invalid JSON body' }, 400);
     }
 
-    const nextRole: UserRole =
-      body.role === 'admin' || body.role === 'user' ? body.role : target.role;
-    const nextStatus: UserStatus =
-      body.status === 'pending' ||
-      body.status === 'active' ||
-      body.status === 'rejected' ||
-      body.status === 'disabled'
-        ? body.status
-        : target.status;
+    if (body.role !== undefined && body.role !== 'admin' && body.role !== 'user') {
+      return jsonResponse({ ok: false, error: 'validation_failed' }, 400);
+    }
+    if (
+      body.status !== undefined &&
+      body.status !== 'pending' &&
+      body.status !== 'active' &&
+      body.status !== 'rejected' &&
+      body.status !== 'disabled'
+    ) {
+      return jsonResponse({ ok: false, error: 'validation_failed' }, 400);
+    }
+
+    const nextRole: UserRole = body.role ?? target.role;
+    const nextStatus: UserStatus = body.status ?? target.status;
 
     let nextDisplayName = target.displayName;
     if (body.displayName !== undefined) {
@@ -147,6 +170,7 @@ export async function handleAdminUserByUidRequest(
     const shouldRevoke =
       nextStatus === 'disabled' ||
       nextStatus === 'rejected' ||
+      (target.status === 'active' && nextStatus !== 'active') ||
       (target.role === 'admin' && nextRole !== 'admin');
 
     await updateAuthUser(
@@ -185,13 +209,47 @@ export async function handleAdminUserByUidRequest(
       delete updatedUser.rejectionReason;
     }
 
-    await setFirestoreDoc(
-      creds,
-      accessToken,
-      `userProfiles/${targetUid}`,
-      updatedUser as unknown as Record<string, unknown>,
-      fetchImpl,
-    );
+    try {
+      await setFirestoreDoc(
+        creds,
+        accessToken,
+        `userProfiles/${targetUid}`,
+        updatedUser as unknown as Record<string, unknown>,
+        fetchImpl,
+      );
+    } catch (firestoreErr) {
+      await updateAuthUser(
+        creds,
+        accessToken,
+        {
+          uid: targetUid,
+          displayName: target.displayName,
+          disabled: target.status === 'disabled',
+          customClaims: { role: target.role, status: target.status },
+        },
+        fetchImpl,
+      ).catch(() => {});
+      throw firestoreErr;
+    }
+
+    if (nextStatus === 'disabled' || nextStatus === 'rejected') {
+      const pushDocs = await listFirestoreDocs(
+        creds,
+        accessToken,
+        `users/${targetUid}/pushTokens`,
+        fetchImpl,
+      ).catch(() => []);
+      await Promise.all(
+        pushDocs.map((entry) =>
+          deleteFirestoreDoc(
+            creds,
+            accessToken,
+            `users/${targetUid}/pushTokens/${entry.id}`,
+            fetchImpl,
+          ).catch(() => {}),
+        ),
+      );
+    }
 
     if (target.role !== nextRole || target.status !== nextStatus) {
       await writeAuditLog(

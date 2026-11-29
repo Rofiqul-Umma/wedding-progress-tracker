@@ -138,6 +138,8 @@ export function Topbar() {
       break;
   }
 
+  const activeSearch = search.trim() !== '';
+
   if (mobileSearchOpen) {
     return (
       <header className="flex flex-none items-center gap-2 border-b border-line px-4 py-3 pl-[calc(1rem+var(--sa-left))] pr-[calc(1rem+var(--sa-right))] pt-[calc(1rem+var(--sa-top))] max-[420px]:gap-1.5 max-[420px]:px-3 max-[420px]:pl-[calc(0.75rem+var(--sa-left))] max-[420px]:pr-[calc(0.75rem+var(--sa-right))] print:hidden">
@@ -196,8 +198,8 @@ export function Topbar() {
           {sub}
         </p>
       </div>
-      <div className="ml-auto flex flex-none items-center gap-2.5 max-[560px]:gap-1.5 max-[420px]:gap-1">
-        <label className="flex w-[220px] items-center gap-2 rounded-xl border border-transparent bg-panel px-[13px] py-[9px] transition-colors focus-within:border-ink focus-within:bg-app max-[860px]:w-[150px] max-[460px]:hidden">
+      <div className="ml-auto flex min-w-0 flex-none items-center gap-2.5 max-[560px]:gap-1.5 max-[420px]:gap-1">
+        <label className="flex w-[140px] items-center gap-2 rounded-xl border border-transparent bg-panel px-[13px] py-[9px] transition-colors focus-within:border-ink focus-within:bg-app lg:w-[210px] max-[960px]:hidden">
           <Icon name="search" size={19} className="text-faint" />
           <input
             ref={searchInputRef}
@@ -210,26 +212,37 @@ export function Topbar() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('common.search')}
             aria-label={t('common.searchAria')}
-            className="w-full border-0 bg-transparent text-[16px] sm:text-[13.5px] outline-none"
+            className="w-full min-w-0 border-0 bg-transparent text-[16px] sm:text-[13.5px] outline-none"
           />
           <kbd className="hidden select-none rounded bg-app px-1.5 py-0.5 text-[10px] font-semibold text-faint border border-line lg:inline-block">
             ⌘K
           </kbd>
         </label>
-        <IconButton
-          icon="search"
-          label={t('common.search')}
-          onClick={() => setMobileSearchOpen(true)}
-          className="hidden max-[460px]:grid"
-        />
-        {inRoom && <RoomPresence />}
+        <div className="relative hidden max-[960px]:block">
+          <IconButton
+            icon="search"
+            label={t('common.search')}
+            onClick={() => setMobileSearchOpen(true)}
+          />
+          {activeSearch && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-1.5 top-1.5 h-2 w-2 rounded-full border-2 border-app bg-lime-ink"
+            />
+          )}
+        </div>
+        {inRoom && (
+          <div className="max-[620px]:hidden">
+            <RoomPresence />
+          </div>
+        )}
         {enabled && (
           <>
             <Button
               variant={inRoom ? 'ghost' : 'default'}
               icon="share"
               onClick={openShare}
-              className="max-[860px]:hidden"
+              className="max-[1020px]:hidden"
             >
               {t('room.share')}
             </Button>
@@ -237,7 +250,7 @@ export function Topbar() {
               icon="share"
               label={t('room.share')}
               onClick={openShare}
-              className="hidden max-[860px]:grid"
+              className="hidden max-[1020px]:grid"
             />
           </>
         )}
@@ -248,9 +261,9 @@ export function Topbar() {
             icon="add"
             onClick={openAdd}
             aria-label={addLabel}
-            className="max-[560px]:h-9 max-[560px]:w-9 max-[560px]:px-0 max-[560px]:py-0"
+            className="max-[1020px]:h-9 max-[1020px]:w-9 max-[1020px]:px-0 max-[1020px]:py-0"
           >
-            <span className="max-[560px]:hidden">{addLabel}</span>
+            <span className="max-[1020px]:hidden">{addLabel}</span>
           </Button>
         )}
       </div>

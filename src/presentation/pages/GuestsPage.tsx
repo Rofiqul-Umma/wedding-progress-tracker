@@ -189,7 +189,7 @@ export function GuestsPage() {
           <div className="flex items-center gap-1.5 truncate text-[14.5px] font-bold">
             <span className="truncate">{g.name}</span>
             {!groupBySide && (
-              <span className="flex-none rounded-full bg-lime-soft px-2 py-0.5 text-[10.5px] font-bold text-lime-ink">
+              <span className="max-w-[110px] flex-none truncate rounded-full bg-lime-soft px-2 py-0.5 text-[10.5px] font-bold text-lime-ink max-[380px]:max-w-[78px]">
                 {sideDisplayName(gSide)}
               </span>
             )}
@@ -271,12 +271,14 @@ export function GuestsPage() {
         <div className="flex min-w-0 max-w-full">
           <SegmentedFilter options={segments} value={filter} onChange={setFilter} />
         </div>
-        <div className="flex min-w-0 max-w-full items-center gap-2">
-          <SegmentedFilter
-            options={sideSegments}
-            value={sideFilter}
-            onChange={setSideFilter}
-          />
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1 max-w-full">
+            <SegmentedFilter
+              options={sideSegments}
+              value={sideFilter}
+              onChange={setSideFilter}
+            />
+          </div>
           <button
             type="button"
             aria-pressed={groupBySide}

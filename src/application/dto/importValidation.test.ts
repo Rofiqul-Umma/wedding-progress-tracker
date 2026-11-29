@@ -23,6 +23,7 @@ describe('isValidImport', () => {
     expect(isValidImport({})).toBe(false);
     expect(isValidImport({ wedding: null })).toBe(false);
     expect(isValidImport({ wedding: 'nope' })).toBe(false);
+    expect(isValidImport({ wedding: [] })).toBe(false);
   });
 
   it('rejects a present collection that is not an array', () => {
@@ -33,5 +34,12 @@ describe('isValidImport', () => {
   it('accepts an array shopping collection but rejects a non-array one', () => {
     expect(isValidImport({ wedding: {}, shopping: [] })).toBe(true);
     expect(isValidImport({ wedding: {}, shopping: 'nope' })).toBe(false);
+  });
+
+  it('rejects non-object items inside collection arrays', () => {
+    expect(isValidImport({ wedding: {}, vendors: [null] })).toBe(false);
+    expect(isValidImport({ wedding: {}, tasks: ['bad'] })).toBe(false);
+    expect(isValidImport({ wedding: {}, budget: [123] })).toBe(false);
+    expect(isValidImport({ wedding: {}, guests: [[]] })).toBe(false);
   });
 });

@@ -9,11 +9,14 @@ import { EmptyState } from '@presentation/components/ui/EmptyState';
 import { ConfirmModal } from '@presentation/components/ui/ConfirmModal';
 import { ModalShell } from '@presentation/components/ui/ModalShell';
 import { Icon } from '@presentation/components/ui/Icon';
+import { Select } from '@presentation/components/ui/Select';
 import { UserFormModal } from '@presentation/components/admin/UserFormModal';
 import { CONTROL } from '@presentation/components/forms/FormField';
 import { useAccount } from '@presentation/state/AccountStore';
 import { useNav } from '@presentation/state/NavStore';
+import { usePlan } from '@presentation/state/PlanStore';
 import { useToast } from '@presentation/hooks/useToast';
+import { localeFor } from '@infrastructure/format/locale';
 import { AdminUsersApiRepository } from '@infrastructure/api/AdminUsersApiRepository';
 import {
   canChangeRole,
@@ -47,20 +50,20 @@ const STATUS_CHIP: Record<UserStatus, ChipVariant> = {
 
 const defaultRepo = new AdminUsersApiRepository();
 
-function formatShortDate(iso?: string): string {
+function formatShortDate(iso: string | undefined, locale: string): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
   }).format(d);
 }
 
-function formatDateTime(iso?: string): string {
+function formatDateTime(iso: string | undefined, locale: string): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: 'short',
     timeStyle: 'short',
   }).format(d);
@@ -69,8 +72,10 @@ function formatDateTime(iso?: string): string {
 export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRepository }) {
   const { t } = useTranslation();
   const account = useAccount();
-  const { search: navSearch } = useNav();
+  const { state } = usePlan();
+  const { search: navSearch, setSearch: setNavSearch } = useNav();
   const toast = useToast();
+  const locale = localeFor(state.settings.lang);
 
   const [tab, setTab] = useState<AdminTab>('users');
   const [allUsers, setAllUsers] = useState<ManagedUser[]>([]);
@@ -84,12 +89,12 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
   });
   const [auditLogs, setAuditLogs] = useState<AdminAuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [auditLoading, setAuditLoading] = useState(false);
   const [busyUid, setBusyUid] = useState<string | null>(null);
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
-  const [localSearch, setLocalSearch] = useState('');
   const [addOpen, setAddOpen] = useState(false);
 
   const [confirmState, setConfirmState] = useState<{
@@ -111,6 +116,7 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
       const res = await repo.listUsers();
       setAllUsers(res.users);
       setSummary(res.summary);
+      setHasLoaded(true);
     } catch {
       toast(t('admin.toast.loadError'));
     } finally {
@@ -141,8 +147,8 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
   }, [loadAudit, tab]);
 
   const effectiveSummary = useMemo(
-    () => (allUsers.length > 0 ? summarizeUsers(allUsers) : summary),
-    [allUsers, summary],
+    () => (hasLoaded ? summarizeUsers(allUsers) : summary),
+    [allUsers, hasLoaded, summary],
   );
 
   const filteredUsers = useMemo(
@@ -150,9 +156,9 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
       filterUsers(allUsers, {
         status: statusFilter,
         role: roleFilter,
-        q: localSearch || navSearch,
+        q: navSearch,
       }),
-    [allUsers, localSearch, navSearch, roleFilter, statusFilter],
+    [allUsers, navSearch, roleFilter, statusFilter],
   );
 
   function syncUpdatedUser(updated: ManagedUser) {
@@ -328,22 +334,23 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
         <div className="admin-toolbar-controls">
           <input
             type="search"
-            value={localSearch}
-            onChange={(e) => setLocalSearch(e.target.value)}
+            value={navSearch}
+            onChange={(e) => setNavSearch(e.target.value)}
             placeholder={t('admin.searchPlaceholder')}
             aria-label={t('admin.searchAria')}
             className={`${CONTROL} admin-toolbar-search`}
           />
-          <select
+          <Select
+            name="role-filter"
             aria-label={t('admin.form.roleLabel')}
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value as RoleFilter)}
-            className={`${CONTROL} w-auto`}
+            containerClassName="admin-toolbar-select w-auto"
           >
             <option value="all">{t('admin.allRoles')}</option>
             <option value="admin">{t('admin.roles.admin')}</option>
             <option value="user">{t('admin.roles.user')}</option>
-          </select>
+          </Select>
           <Button
             size="sm"
             variant="default"
@@ -456,14 +463,16 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
                       data-label={t('admin.colCreated')}
                       className="admin-nowrap text-muted tnum"
                     >
-                      {formatShortDate(u.createdAt)}
+                      {formatShortDate(u.createdAt, locale)}
                     </td>
                     <td
                       data-col="lastLogin"
                       data-label={t('admin.colLastLogin')}
                       className="admin-nowrap text-muted tnum"
                     >
-                      {u.lastLoginAt ? formatShortDate(u.lastLoginAt) : t('admin.neverSignedIn')}
+                      {u.lastLoginAt
+                        ? formatShortDate(u.lastLoginAt, locale)
+                        : t('admin.neverSignedIn')}
                     </td>
                     <td
                       data-col="actions"
@@ -657,7 +666,7 @@ export function UsersAdminPage({ repo = defaultRepo }: { repo?: UserManagementRe
               {auditLogs.map((entry) => (
                 <tr key={entry.id}>
                   <th scope="row" className="admin-nowrap text-muted tnum">
-                    {formatDateTime(entry.createdAt)}
+                    {formatDateTime(entry.createdAt, locale)}
                   </th>
                   <td data-col="action" data-label={t('admin.audit.colAction')} className="admin-nowrap">
                     <Chip variant="info">{t(`admin.audit.actions.${entry.action}`)}</Chip>

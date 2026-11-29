@@ -233,7 +233,7 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
             {/* Active Collaborators */}
             <div className="rounded-xl border border-line bg-panel/30 p-3.5">
               <div className="flex items-center justify-between text-xs font-semibold text-muted">
-                <span>{t('room.peers_other', { count: room.peers.length })}</span>
+                <span>{t('room.peers', { count: room.peers.length })}</span>
                 <span className="flex items-center gap-1.5 text-lime-ink">
                   <span className="h-2 w-2 rounded-full bg-lime animate-pulse" />
                   {t('room.status.connected')}
@@ -263,7 +263,9 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
               <div className="flex flex-col gap-2 rounded-xl border border-line bg-panel/20 p-3 text-xs">
                 <div className="flex items-center gap-2 text-muted">
                   <Icon name="cloud_done" size={16} className="text-lime-ink flex-none" />
-                  <span>{t('room.linkedToAccount', { email: account.user.email })}</span>
+                  <span className="min-w-0 break-all">
+                    {t('room.linkedToAccount', { email: account.user.email })}
+                  </span>
                 </div>
                 <div className="flex justify-end">
                   <Button
@@ -343,22 +345,33 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
             </div>
 
             {/* Join an Existing Room */}
-            <div className="mt-1 grid gap-2 border-t border-line-2 pt-3">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleJoinRoom();
+              }}
+              className="mt-1 grid gap-2 border-t border-line-2 pt-3"
+            >
               <label htmlFor="room-join-input" className={LABEL}>
                 {t('room.join')}
               </label>
               <div className="flex gap-2 max-[380px]:flex-col">
                 <input
                   id="room-join-input"
+                  name="room"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  enterKeyHint="go"
                   value={joinInput}
                   onChange={(e) => setJoinInput(e.target.value)}
                   placeholder={t('room.joinPh')}
                   className={`${CONTROL} min-w-0`}
                 />
                 <Button
+                  type="submit"
                   size="sm"
                   icon="login"
-                  onClick={() => void handleJoinRoom()}
                   disabled={room.status === 'connecting' || !joinInput.trim()}
                   className="flex-none max-[380px]:w-full"
                 >
@@ -374,7 +387,7 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
               {room.error === 'generic' && (
                 <p className="text-xs text-bad">{t('room.status.error')}</p>
               )}
-            </div>
+            </form>
 
             <div className="flex justify-end border-t border-line pt-3">
               <Button variant="ghost" onClick={onClose}>

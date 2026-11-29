@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -165,15 +166,19 @@ export async function createPlanSpace(
     return true;
   });
   if (!created) return 'exists';
-  // `initializedAt` is written last. If seeding fails, the non-ready root remains
-  // a claim rather than being mistaken for a complete cloud plan.
-  await applyPlanDiff(paths, diffPlan(migrate({}), seed));
-  await setDoc(
-    paths.root,
-    { initializedAt: serverTimestamp(), updatedAt: serverTimestamp() },
-    { merge: true },
-  );
-  return 'created';
+  try {
+    await applyPlanDiff(paths, diffPlan(migrate({}), seed));
+    await setDoc(
+      paths.root,
+      { initializedAt: serverTimestamp(), updatedAt: serverTimestamp() },
+      { merge: true },
+    );
+    return 'created';
+  } catch (err) {
+    // Clean up unclaimed root if seeding failed so subsequent sign-ins can retry cleanly.
+    await deleteDoc(paths.root).catch(() => {});
+    throw err;
+  }
 }
 
 /**
@@ -249,17 +254,44 @@ export async function connectPlanSpace(
   let hydrated = false;
   let docSeen = false;
   const seenCollections = new Set<SyncCollectionKey>();
+  let writeChain: Promise<void> = Promise.resolve();
+  // Preserve oversized local-only attachment/image payloads stripped from Firestore writes
+  // so the subsequent `onSnapshot` echo does not wipe them from this device.
+  const localOnlyPayloads = new Map<string, unknown>();
+
+  const overlayLocalOnly = (coll: SyncCollectionKey, docs: unknown[]): unknown[] => {
+    const field = ATTACHMENT_FIELD[coll];
+    if (!field) return docs;
+    return docs.map((entry) => {
+      if (!entry || typeof entry !== 'object') return entry;
+      const obj = entry as Record<string, unknown>;
+      const id = typeof obj.id === 'string' ? obj.id : '';
+      const key = `${coll}:${id}`;
+      if (!localOnlyPayloads.has(key)) return entry;
+      const remoteVal = obj[field];
+      if (remoteVal) {
+        localOnlyPayloads.delete(key);
+        return entry;
+      }
+      return { ...obj, [field]: localOnlyPayloads.get(key) };
+    });
+  };
 
   const emit = () => {
     if (!docSeen || seenCollections.size !== PLAN_COLLECTIONS.length) return;
-    const assembled = migrate({
+    const hydratedLocal = migrate({
       settings: cache.settings,
       wedding: cache.wedding,
-      ...cache.collections,
+      ...Object.fromEntries(
+        PLAN_COLLECTIONS.map((coll) => [
+          coll,
+          overlayLocalOnly(coll, cache.collections[coll]),
+        ]),
+      ),
     });
-    baseline = assembled;
+    baseline = hydratedLocal;
     hydrated = true;
-    handlers.onState(assembled);
+    handlers.onState(hydratedLocal);
   };
 
   const unsubs: Array<() => void> = [];
@@ -297,8 +329,26 @@ export async function connectPlanSpace(
       if (!hydrated || !baseline) return;
       const diff = diffPlan(baseline, next);
       if (diff.isEmpty) return;
+      for (const coll of PLAN_COLLECTIONS) {
+        const field = ATTACHMENT_FIELD[coll];
+        if (!field) continue;
+        for (const item of diff.collections[coll].upserts) {
+          const obj = item as Record<string, unknown>;
+          const key = `${coll}:${item.id}`;
+          if (byteLength(item) > HARD_DOC_BYTES && obj[field]) {
+            localOnlyPayloads.set(key, obj[field]);
+          } else {
+            localOnlyPayloads.delete(key);
+          }
+        }
+        for (const id of diff.collections[coll].deletes) {
+          localOnlyPayloads.delete(`${coll}:${id}`);
+        }
+      }
       baseline = next;
-      void applyPlanDiff(paths, diff, handlers.onAttachmentTooLarge).catch(handlers.onError);
+      writeChain = writeChain
+        .then(() => applyPlanDiff(paths, diff, handlers.onAttachmentTooLarge))
+        .catch(handlers.onError);
       handlers.onLocalWrite?.(diff, next);
     },
     disconnect() {

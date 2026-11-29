@@ -63,13 +63,18 @@ export async function handleRecordLoginRequest(
     );
     const now = new Date().toISOString();
 
+    const authRecord = await lookupAuthUser(creds, accessToken, claims.uid, fetchImpl);
+    if (
+      !authRecord ||
+      authRecord.disabled ||
+      (authRecord.validSinceSec > 0 && claims.authTime > 0 && claims.authTime < authRecord.validSinceSec)
+    ) {
+      return jsonResponse({ ok: false, error: 'Account is disabled or revoked' }, 403);
+    }
+
     // Legacy Firebase Auth user (e.g., previously created via Google Sign-In)
     // signing in with Email/Password for the first time without custom claims.
     if (claims.status === null) {
-      const authRecord = await lookupAuthUser(creds, accessToken, claims.uid, fetchImpl);
-      if (authRecord?.disabled) {
-        return jsonResponse({ ok: false, error: 'Account is disabled' }, 403);
-      }
 
       const bootstrapAdmins = parseBootstrapAdminEmails(env.BOOTSTRAP_ADMIN_EMAILS);
       const isBootstrapAdmin = bootstrapAdmins.has(claims.email);
@@ -136,8 +141,15 @@ export async function handleRecordLoginRequest(
       return jsonResponse({ ok: true, role, status, claimsUpdated: true });
     }
 
-    const role: UserRole = claims.role ?? 'user';
-    const status: UserStatus = claims.status;
+    if (!existing || existing.status !== 'active') {
+      return jsonResponse({ ok: false, error: 'Approved account required' }, 403);
+    }
+
+    const role: UserRole =
+      existing.role === 'admin' || existing.role === 'user'
+        ? existing.role
+        : (claims.role ?? 'user');
+    const status: UserStatus = 'active';
 
     await setFirestoreDoc(
       creds,
@@ -146,31 +158,22 @@ export async function handleRecordLoginRequest(
       {
         uid: claims.uid,
         email:
-          typeof existing?.email === 'string' && existing.email
+          typeof existing.email === 'string' && existing.email
             ? existing.email
             : claims.email,
         displayName:
-          typeof existing?.displayName === 'string' ? existing.displayName : '',
-        role: existing?.role === 'admin' || existing?.role === 'user' ? existing.role : role,
-        status:
-          existing?.status === 'pending' ||
-          existing?.status === 'active' ||
-          existing?.status === 'rejected' ||
-          existing?.status === 'disabled'
-            ? existing.status
-            : status,
-        ...(typeof existing?.rejectionReason === 'string' && existing.rejectionReason
-          ? { rejectionReason: existing.rejectionReason }
-          : {}),
+          typeof existing.displayName === 'string' ? existing.displayName : '',
+        role,
+        status,
         createdAt:
-          typeof existing?.createdAt === 'string' && existing.createdAt
+          typeof existing.createdAt === 'string' && existing.createdAt
             ? existing.createdAt
             : now,
         updatedAt: now,
-        ...(typeof existing?.approvedAt === 'string' && existing.approvedAt
+        ...(typeof existing.approvedAt === 'string' && existing.approvedAt
           ? { approvedAt: existing.approvedAt }
           : {}),
-        ...(typeof existing?.approvedBy === 'string' && existing.approvedBy
+        ...(typeof existing.approvedBy === 'string' && existing.approvedBy
           ? { approvedBy: existing.approvedBy }
           : {}),
         lastLoginAt: now,

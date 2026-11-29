@@ -185,7 +185,30 @@ interface JwkKey extends JsonWebKey {
   kid?: string;
 }
 
-let cachedJwks: { keys: JwkKey[]; expiresAt: number } | null = null;
+let cachedJwks: { keys: JwkKey[]; expiresAt: number; fetchedAt: number } | null = null;
+
+async function fetchJwks(
+  fetchImpl: typeof fetch,
+  nowSec: number,
+  force = false,
+): Promise<JwkKey[] | null> {
+  if (!force && cachedJwks && cachedJwks.expiresAt > nowSec && cachedJwks.keys.length > 0) {
+    return cachedJwks.keys;
+  }
+  if (force && cachedJwks && nowSec - cachedJwks.fetchedAt < 30) {
+    return cachedJwks.keys;
+  }
+  const res = await fetchImpl(
+    'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com',
+  );
+  if (!res.ok) return null;
+  const body = (await res.json()) as { keys?: JwkKey[] };
+  const keys = Array.isArray(body.keys) ? body.keys : [];
+  if (keys.length > 0) {
+    cachedJwks = { keys, expiresAt: nowSec + 3600, fetchedAt: nowSec };
+  }
+  return keys;
+}
 
 function asUserRole(val: unknown): UserRole | null {
   return val === 'admin' || val === 'user' ? val : null;
@@ -237,16 +260,16 @@ export async function verifyFirebaseIdTokenClaims(
       return null;
     }
 
-    if (!cachedJwks || cachedJwks.expiresAt <= nowSec) {
-      const res = await fetchImpl(
-        'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com',
-      );
-      if (!res.ok) return null;
-      const body = (await res.json()) as { keys?: JwkKey[] };
-      cachedJwks = { keys: body.keys ?? [], expiresAt: nowSec + 3600 };
-    }
+    const initialKeys = await fetchJwks(fetchImpl, nowSec);
+    if (!initialKeys) return null;
 
-    const jwk = cachedJwks.keys.find((k) => k.kid === header.kid);
+    let jwk = initialKeys.find((k) => k.kid === header.kid);
+    if (!jwk) {
+      const refreshedKeys = await fetchJwks(fetchImpl, nowSec, true);
+      if (refreshedKeys) {
+        jwk = refreshedKeys.find((k) => k.kid === header.kid);
+      }
+    }
     if (!jwk) return null;
 
     const cryptoKey = await crypto.subtle.importKey(
@@ -738,33 +761,23 @@ export async function listRoomPushTokens(
   roomId: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<StoredPushToken[]> {
-  const url = `https://firestore.googleapis.com/v1/projects/${creds.project_id}/databases/(default)/documents/rooms/${encodeURIComponent(roomId)}/pushTokens`;
-  const res = await fetchImpl(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  if (!res.ok) return [];
-  const data = (await res.json()) as { documents?: FirestoreDocument[] };
+  const collectionPath = `rooms/${encodeURIComponent(roomId)}/pushTokens`;
+  const docs = await listFirestoreDocs(creds, accessToken, collectionPath, fetchImpl);
   const out: StoredPushToken[] = [];
-  for (const docObj of data.documents ?? []) {
-    const parsed = parsePushTokenDoc(docObj);
-    if (parsed) out.push(parsed);
+  for (const entry of docs) {
+    if (typeof entry.data.token !== 'string' || !entry.data.token) continue;
+    out.push({
+      docPath: `${collectionPath}/${entry.id}`,
+      spacePath: `rooms/${encodeURIComponent(roomId)}`,
+      docId: entry.id,
+      token: entry.data.token,
+      lang: entry.data.lang === 'id' ? 'id' : 'en',
+      currency:
+        typeof entry.data.currency === 'string' && entry.data.currency ? entry.data.currency : 'USD',
+      tzOffsetMin: typeof entry.data.tzOffsetMin === 'number' ? entry.data.tzOffsetMin : 0,
+    });
   }
   return out;
-}
-
-async function listCollectionDocs(
-  creds: ServiceAccountCredentials,
-  accessToken: string,
-  collectionPath: string,
-  fetchImpl: typeof fetch,
-): Promise<Record<string, unknown>[]> {
-  const url = `https://firestore.googleapis.com/v1/projects/${creds.project_id}/databases/(default)/documents/${collectionPath}?pageSize=300`;
-  const res = await fetchImpl(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  if (!res.ok) return [];
-  const data = (await res.json()) as { documents?: FirestoreDocument[] };
-  return (data.documents ?? []).map((d) => unwrapFirestoreFields(d.fields));
 }
 
 /** Fetch `tasks` and `budget` for a plan space (`users/{uid}` or `rooms/{roomId}`). */
@@ -774,10 +787,12 @@ export async function fetchPlanNotificationState(
   spacePath: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ tasks: Task[]; budget: BudgetItem[] }> {
-  const [rawTasks, rawBudget] = await Promise.all([
-    listCollectionDocs(creds, accessToken, `${spacePath}/tasks`, fetchImpl),
-    listCollectionDocs(creds, accessToken, `${spacePath}/budget`, fetchImpl),
+  const [rawTasksDocs, rawBudgetDocs] = await Promise.all([
+    listFirestoreDocs(creds, accessToken, `${spacePath}/tasks`, fetchImpl),
+    listFirestoreDocs(creds, accessToken, `${spacePath}/budget`, fetchImpl),
   ]);
+  const rawTasks = rawTasksDocs.map((d) => d.data);
+  const rawBudget = rawBudgetDocs.map((d) => d.data);
 
   const tasks: Task[] = rawTasks.map((t) => ({
     id: String(t.id ?? ''),

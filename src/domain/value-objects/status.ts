@@ -158,7 +158,7 @@ export const CAT_ICON: Record<string, string> = {
 
 /** Resolve an icon for a category, falling back to a generic flag. */
 export function iconForCategory(category?: string): string {
-  return (category && CAT_ICON[category]) || 'flag';
+  return category && Object.hasOwn(CAT_ICON, category) ? CAT_ICON[category] : 'flag';
 }
 
 /**

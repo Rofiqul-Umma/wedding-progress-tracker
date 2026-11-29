@@ -18,8 +18,8 @@
 
   --color-ink: #17181a;
   --color-ink-2: #2c2e31;
-  --color-muted: #8b8e88;
-  --color-faint: #b2b5ae;
+  --color-muted: #5c605a;
+  --color-faint: #6d716b;
 
   /* `ink` is both "primary text" and "the dark emphasis fill" (toast, primary
      button, selected row). In dark mode it inverts, so anything painted ON an
@@ -35,6 +35,8 @@
   --color-lime-soft: #eaf9c0;
   /* Accent text on a normal (app/panel/lime-soft) surface — flips with theme. */
   --color-lime-ink: #3c4a0c;
+  /* Accent icon painted ON a dark `bg-ink` surface (e.g., Toast icon). */
+  --color-lime-on-ink: #c7f23f;
   /* Text on a lime FILL. Lime is identical in both themes, so this never flips. */
   --color-on-lime: #2b350a;
 
@@ -45,6 +47,7 @@
   --color-warn: #c98a2c;
   --color-warn-soft: #faf0d9;
   --color-bad: #d9564f;
+  --color-bad-fill: #c53932;
   --color-bad-soft: #fbe8e7;
 
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
@@ -115,7 +118,7 @@
     --color-ink: #f0f1ee;
     --color-ink-2: #d6d8d3;
     --color-muted: #9a9e97;
-    --color-faint: #70746e;
+    --color-faint: #8b9088;
 
     --color-on-ink: #17191a;
     --color-ink-hover: #ffffff;
@@ -126,6 +129,7 @@
        fill is the one surface that shouldn't change between themes. */
     --color-lime-soft: #2c3712;
     --color-lime-ink: #cbf055;
+    --color-lime-on-ink: #3c4a0c;
 
     --color-ok: #4ac66a;
     --color-ok-soft: #16301c;
@@ -134,6 +138,7 @@
     --color-warn: #e0a84a;
     --color-warn-soft: #33270f;
     --color-bad: #ef7a72;
+    --color-bad-fill: #c53932;
     --color-bad-soft: #37191a;
 
     --color-cat-1: #5fd07d;
@@ -419,7 +424,7 @@ dialog::backdrop {
     flex: 1 1 100%;
     width: 100%;
   }
-  .admin-toolbar-controls > select {
+  .admin-toolbar-controls > .admin-toolbar-select {
     flex: 1 1 auto;
     min-inline-size: 0;
   }
@@ -460,6 +465,12 @@ dialog::backdrop {
 .admin-table thead th.admin-actions-col {
   text-align: right;
 }
+.admin-table thead th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 3;
+  background: var(--color-panel);
+}
 .admin-table tbody th,
 .admin-table tbody td {
   padding: 12px 14px;
@@ -486,6 +497,7 @@ dialog::backdrop {
 }
 .admin-ellipsis {
   display: block;
+  max-inline-size: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -629,7 +641,7 @@ dialog::backdrop {
 @media (pointer: coarse) {
   .admin-actions-group > button,
   .admin-toolbar-controls > button,
-  .admin-toolbar-controls > select {
+  .admin-toolbar-controls select {
     min-block-size: 44px;
     min-inline-size: 44px;
   }
@@ -652,6 +664,36 @@ dialog::backdrop {
 
 .settings-card-desc {
   text-wrap: pretty;
+}
+
+/* Keep interactive controls inside a sibling-overlay Row clickable above the overlay button */
+[data-row-interactive] :is(a, button, input, select, textarea, label):not([data-row-overlay]) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Container-aware Settings radio pill grids so narrow 2-col cards don't crush labels */
+.settings-card-body {
+  container: settings-card / inline-size;
+}
+
+.settings-radio-grid-2,
+.settings-radio-grid-3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+@container settings-card (inline-size >= 340px) {
+  .settings-radio-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container settings-card (inline-size >= 460px) {
+  .settings-radio-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 /* Safe stacked default for narrow and curved-edge viewports, plus fallback before @container */

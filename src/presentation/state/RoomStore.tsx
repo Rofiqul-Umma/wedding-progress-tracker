@@ -16,7 +16,7 @@ import type {
 } from '@domain/repositories/RoomRepository';
 import { firebaseEnabled } from '@infrastructure/firebase/env';
 import { setCanonicalUrl } from '@presentation/lib/backDismiss';
-import { shareOrCopyRoomLink } from '@presentation/lib/share';
+import { copyRoomLink } from '@presentation/lib/share';
 
 export type RoomStatus = 'idle' | 'connecting' | 'connected' | 'error';
 export type RoomError = 'notFound' | 'generic';
@@ -100,6 +100,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   const connectionRef = useRef<RoomConnection | null>(null);
   const currentUidRef = useRef<string | null>(null);
   const preferredNameRef = useRef<string | undefined>(undefined);
+  const generationRef = useRef(0);
   const busyRef = useRef(false);
 
   const updateCollaboratorName = useCallback((name: string) => {
@@ -115,13 +116,22 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const handlers = useCallback(
-    (): RoomHandlers => ({
+    (gen: number): RoomHandlers => ({
       onState: (s) => {
+        if (gen !== generationRef.current) return;
         lastRemoteRef.current = s;
         remoteHandlerRef.current?.(s);
       },
-      onPeers: setPeers,
-      onError: (e) => console.error('[room]', e),
+      onPeers: (nextPeers) => {
+        if (gen !== generationRef.current) return;
+        setPeers(nextPeers);
+      },
+      onError: (e) => {
+        console.error('[room]', e);
+        if (gen !== generationRef.current) return;
+        setError('generic');
+        setStatus('error');
+      },
       onAttachmentTooLarge: () => setAttachmentNotice((n) => n + 1),
     }),
     [],
@@ -147,22 +157,32 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     ): Promise<string | null> => {
       if (!firebaseEnabled || busyRef.current) return null;
       busyRef.current = true;
-      if (preferredName) preferredNameRef.current = preferredName;
+      const gen = ++generationRef.current;
+      lastRemoteRef.current = null;
+      preferredNameRef.current = preferredName;
       beforeConnect?.();
       setStatus('connecting');
       setError(null);
       try {
         const { requireAuthenticatedUid, repo } = await loadRoom();
         const uid = await requireAuthenticatedUid();
+        if (gen !== generationRef.current) return null;
         currentUidRef.current = uid;
         const id = await repo.create(seed);
-        const conn = await repo.connect(id, handlers(), identity(uid, preferredNameRef.current));
+        if (gen !== generationRef.current) return null;
+        const conn = await repo.connect(id, handlers(gen), identity(uid, preferredNameRef.current));
+        if (gen !== generationRef.current) {
+          conn.disconnect();
+          return null;
+        }
         beginConnection(conn, id);
         return id;
       } catch (e) {
         console.error('[room] create failed', e);
-        setStatus('error');
-        setError('generic');
+        if (gen === generationRef.current) {
+          setStatus('error');
+          setError('generic');
+        }
         return null;
       } finally {
         busyRef.current = false;
@@ -179,27 +199,39 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     ): Promise<boolean> => {
       if (!firebaseEnabled || busyRef.current) return false;
       busyRef.current = true;
-      if (preferredName) preferredNameRef.current = preferredName;
+      const gen = ++generationRef.current;
+      lastRemoteRef.current = null;
+      preferredNameRef.current = preferredName;
       beforeConnect?.();
       setStatus('connecting');
       setError(null);
       try {
         const { requireAuthenticatedUid, repo } = await loadRoom();
         const uid = await requireAuthenticatedUid();
+        if (gen !== generationRef.current) return false;
         currentUidRef.current = uid;
         if (!(await repo.exists(id))) {
-          setStatus('error');
-          setError('notFound');
-          setRoomParam(null);
+          if (gen === generationRef.current) {
+            setStatus('error');
+            setError('notFound');
+            setRoomParam(null);
+          }
           return false;
         }
-        const conn = await repo.connect(id, handlers(), identity(uid, preferredNameRef.current));
+        if (gen !== generationRef.current) return false;
+        const conn = await repo.connect(id, handlers(gen), identity(uid, preferredNameRef.current));
+        if (gen !== generationRef.current) {
+          conn.disconnect();
+          return false;
+        }
         beginConnection(conn, id);
         return true;
       } catch (e) {
         console.error('[room] join failed', e);
-        setStatus('error');
-        setError('generic');
+        if (gen === generationRef.current) {
+          setStatus('error');
+          setError('generic');
+        }
         return false;
       } finally {
         busyRef.current = false;
@@ -209,9 +241,12 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   );
 
   const leave = useCallback(() => {
+    ++generationRef.current;
     connectionRef.current?.disconnect();
     connectionRef.current = null;
     currentUidRef.current = null;
+    lastRemoteRef.current = null;
+    preferredNameRef.current = undefined;
     setConnection(null);
     setRoomId(null);
     setPeers([]);
@@ -222,12 +257,18 @@ export function RoomProvider({ children }: { children: ReactNode }) {
 
   const copyLink = useCallback(async (): Promise<boolean> => {
     if (!roomId) return false;
-    const res = await shareOrCopyRoomLink({ roomId });
+    const res = await copyRoomLink(roomId);
     return res.ok;
   }, [roomId]);
 
   // Disconnect on unmount.
-  useEffect(() => () => connectionRef.current?.disconnect(), []);
+  useEffect(() => {
+    const gen = generationRef;
+    return () => {
+      ++gen.current;
+      connectionRef.current?.disconnect();
+    };
+  }, []);
 
   return (
     <RoomContext.Provider

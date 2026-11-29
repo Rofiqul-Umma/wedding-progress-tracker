@@ -211,4 +211,29 @@ describe('AuthGate & AuthPage', () => {
     );
     expect(screen.getByText('Planner Content')).toBeInTheDocument();
   });
+
+  it('applies user-invalid-fallback immediately on invalid submit and clears without a 1-keystroke lag when fixed', async () => {
+    const user = userEvent.setup();
+    const signIn = vi.fn().mockResolvedValue(undefined);
+
+    renderWithProviders(<AuthGate>Planner Content</AuthGate>, {
+      accountOverride: { enabled: true, status: 'signedOut', signIn },
+    });
+
+    const emailInput = screen.getByLabelText('Email address');
+    expect(emailInput).toHaveAttribute('aria-invalid', 'false');
+    expect(emailInput).not.toHaveClass('user-invalid-fallback');
+
+    // Submit while empty -> invalid styling applies immediately, signIn is not called
+    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+    expect(signIn).not.toHaveBeenCalled();
+    expect(emailInput).toHaveAttribute('aria-invalid', 'true');
+    expect(emailInput).toHaveClass('user-invalid-fallback');
+
+    // Type a valid email -> error clears cleanly on that final keystroke without lagging
+    await user.type(emailInput, 'amara@example.com');
+    expect(emailInput).toHaveAttribute('aria-invalid', 'false');
+    expect(emailInput).not.toHaveClass('user-invalid-fallback');
+    expect(emailInput).toHaveClass('user-valid-fallback');
+  });
 });

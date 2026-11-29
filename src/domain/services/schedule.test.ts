@@ -24,8 +24,12 @@ const task = (over: Partial<Task> = {}): Task => ({
 });
 
 describe('daysUntil', () => {
-  it('returns null for an empty date', () => {
+  it('returns null for an empty or invalid calendar date', () => {
     expect(daysUntil('', NOW)).toBeNull();
+    expect(daysUntil('2026-02-30', NOW)).toBeNull();
+    expect(daysUntil('2026-13-01', NOW)).toBeNull();
+    expect(daysUntil('not-a-date', NOW)).toBeNull();
+    expect(daysUntil('2026/06/15', NOW)).toBeNull();
   });
   it('returns 0 for today', () => {
     expect(daysUntil('2026-06-15', NOW)).toBe(0);

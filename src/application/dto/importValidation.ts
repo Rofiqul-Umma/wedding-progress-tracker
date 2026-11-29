@@ -17,11 +17,19 @@ const ARRAY_KEYS = [
  * any present collection key must be an array.
  */
 export function isValidImport(data: unknown): data is Partial<PlanState> {
-  if (!data || typeof data !== 'object') return false;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
   const d = data as Record<string, unknown>;
-  if (typeof d.wedding !== 'object' || d.wedding === null) return false;
+  if (typeof d.wedding !== 'object' || d.wedding === null || Array.isArray(d.wedding)) {
+    return false;
+  }
   for (const k of ARRAY_KEYS) {
-    if (k in d && !Array.isArray(d[k])) return false;
+    if (k in d) {
+      const col = d[k];
+      if (!Array.isArray(col)) return false;
+      if (col.some((item) => !item || typeof item !== 'object' || Array.isArray(item))) {
+        return false;
+      }
+    }
   }
   return true;
 }

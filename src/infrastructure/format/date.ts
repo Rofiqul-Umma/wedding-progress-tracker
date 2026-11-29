@@ -12,7 +12,20 @@ export function formatDate(
   },
 ): string {
   if (!dateStr) return '';
-  return new Date(dateStr + 'T00:00:00').toLocaleDateString(localeFor(lang), opts);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  const d = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date(dateStr + 'T00:00:00');
+  if (Number.isNaN(d.getTime())) return '';
+  if (
+    match &&
+    (d.getFullYear() !== Number(match[1]) ||
+      d.getMonth() !== Number(match[2]) - 1 ||
+      d.getDate() !== Number(match[3]))
+  ) {
+    return '';
+  }
+  return d.toLocaleDateString(localeFor(lang), opts);
 }
 
 /** Current wall-clock time, used to stamp newly created tasks. */

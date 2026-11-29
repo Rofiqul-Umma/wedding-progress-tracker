@@ -2,6 +2,7 @@ import {
   deletePushTokenDoc,
   fetchPlanNotificationState,
   getAccessToken,
+  getFirestoreDoc,
   getServerEnv,
   listAllPushTokens,
   parseServiceAccount,
@@ -26,13 +27,6 @@ export async function handleCronRequest(
   }
 
   const env = getServerEnv();
-  if (env.CRON_SECRET) {
-    const authHeader = request.headers.get('authorization') ?? '';
-    if (authHeader !== `Bearer ${env.CRON_SECRET}`) {
-      return jsonResponse({ ok: false, error: 'Unauthorized' }, 401);
-    }
-  }
-
   const creds = parseServiceAccount(env.FIREBASE_SERVICE_ACCOUNT_JSON);
   if (!creds) {
     return jsonResponse(
@@ -41,9 +35,30 @@ export async function handleCronRequest(
     );
   }
 
+  if (!env.CRON_SECRET) {
+    return jsonResponse(
+      { ok: false, error: 'CRON_SECRET is not configured' },
+      503,
+    );
+  }
+
+  const authHeader = request.headers.get('authorization') ?? '';
+  if (authHeader !== `Bearer ${env.CRON_SECRET}`) {
+    return jsonResponse({ ok: false, error: 'Unauthorized' }, 401);
+  }
+
   try {
     const accessToken = await getAccessToken(creds, fetchImpl);
     const allTokens = await listAllPushTokens(creds, accessToken, fetchImpl);
+
+    const activeUserCache = new Map<string, boolean>();
+    async function isUserActive(uid: string): Promise<boolean> {
+      if (activeUserCache.has(uid)) return activeUserCache.get(uid) === true;
+      const profile = await getFirestoreDoc(creds!, accessToken, `userProfiles/${uid}`, fetchImpl);
+      const active = profile?.status === 'active';
+      activeUserCache.set(uid, active);
+      return active;
+    }
 
     const bySpace = new Map<string, StoredPushToken[]>();
     for (const entry of allTokens) {
@@ -56,57 +71,67 @@ export async function handleCronRequest(
     let staleTokensRemoved = 0;
 
     for (const [spacePath, subscribers] of bySpace.entries()) {
-      const planState = await fetchPlanNotificationState(
-        creds,
-        accessToken,
-        spacePath,
-        fetchImpl,
-      );
+      try {
+        const isRoom = spacePath.startsWith('rooms/');
+        const ownerUid = isRoom ? null : spacePath.slice('users/'.length);
+        if (ownerUid && !(await isUserActive(ownerUid))) {
+          continue;
+        }
 
-      const isRoom = spacePath.startsWith('rooms/');
-      const roomId = isRoom ? spacePath.slice('rooms/'.length) : null;
-
-      // De-duplicate by FCM token within the same plan space so a device isn't notified twice.
-      const seenTokens = new Set<string>();
-      for (const sub of subscribers) {
-        if (seenTokens.has(sub.token)) continue;
-        seenTokens.add(sub.token);
-
-        const content = buildReminderPush(
-          planState,
-          sub.lang,
-          sub.currency,
-          sub.tzOffsetMin,
-        );
-        if (!content) continue;
-
-        const queryParams = new URLSearchParams();
-        if (roomId) queryParams.set('room', roomId);
-        queryParams.set('page', content.page);
-        const link = `/?${queryParams.toString()}`;
-
-        const result = await sendFcmNotification(
+        const planState = await fetchPlanNotificationState(
           creds,
           accessToken,
-          {
-            token: sub.token,
-            title: content.title,
-            body: content.body,
-            link,
-            data: {
-              page: content.page,
-              tag: `evermore-daily-${spacePath}`,
-            },
-          },
+          spacePath,
           fetchImpl,
         );
 
-        if (result === 'sent') {
-          notificationsSent++;
-        } else if (result === 'unregistered') {
-          await deletePushTokenDoc(creds, accessToken, sub.docPath, fetchImpl);
-          staleTokensRemoved++;
+        const roomId = isRoom ? spacePath.slice('rooms/'.length) : null;
+
+        // De-duplicate by FCM token within the same plan space so a device isn't notified twice.
+        const seenTokens = new Set<string>();
+        for (const sub of subscribers) {
+          if (isRoom && !(await isUserActive(sub.docId))) continue;
+          if (seenTokens.has(sub.token)) continue;
+          seenTokens.add(sub.token);
+
+          const content = buildReminderPush(
+            planState,
+            sub.lang,
+            sub.currency,
+            sub.tzOffsetMin,
+          );
+          if (!content) continue;
+
+          const queryParams = new URLSearchParams();
+          if (roomId) queryParams.set('room', roomId);
+          queryParams.set('page', content.page);
+          const link = `/?${queryParams.toString()}`;
+
+          const result = await sendFcmNotification(
+            creds,
+            accessToken,
+            {
+              token: sub.token,
+              title: content.title,
+              body: content.body,
+              link,
+              data: {
+                page: content.page,
+                tag: `evermore-daily-${spacePath}`,
+              },
+            },
+            fetchImpl,
+          );
+
+          if (result === 'sent') {
+            notificationsSent++;
+          } else if (result === 'unregistered') {
+            await deletePushTokenDoc(creds, accessToken, sub.docPath, fetchImpl);
+            staleTokensRemoved++;
+          }
         }
+      } catch (spaceErr) {
+        console.error(`[cron-notifications] space failed (${spacePath}):`, spaceErr);
       }
     }
 

@@ -76,9 +76,10 @@ describe('budget service', () => {
     expect(paidTotal(budget)).toBe(150);
   });
 
-  it('caps budget-used percentage at 100 and returns 0 without a target', () => {
+  it('caps budget-used percentage at 100, clamps negatives to 0, and returns 0 without a target', () => {
     expect(budgetUsedPct(wedding, [item({ actual: 250 })])).toBe(25);
     expect(budgetUsedPct(wedding, [item({ actual: 5000 })])).toBe(100);
+    expect(budgetUsedPct(wedding, [item({ actual: -250 })])).toBe(0);
     expect(budgetUsedPct({ ...wedding, budget: 0 }, [item({ actual: 250 })])).toBe(0);
   });
 
@@ -348,5 +349,15 @@ describe('budget service', () => {
     expect(maxCategoryValue([])).toBe(1);
     const roll = categoryRollup([item({ category: 'A', actual: 50, estimated: 80 })]);
     expect(maxCategoryValue(roll)).toBe(80);
+  });
+
+  it('handles prototype-property category names safely in categoryRollup', () => {
+    const roll = categoryRollup([
+      item({ category: '__proto__', estimated: 100, actual: 120 }),
+      item({ category: 'constructor', estimated: 200, actual: 50 }),
+    ]);
+    expect(roll.map((c) => c.name)).toEqual(['__proto__', 'constructor']);
+    expect(roll[0]).toMatchObject({ actual: 120, estimated: 100, over: true });
+    expect(roll[1]).toMatchObject({ actual: 50, estimated: 200, over: false });
   });
 });

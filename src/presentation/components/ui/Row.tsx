@@ -1,4 +1,4 @@
-import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { cn } from '@presentation/lib/cn';
 
 // 560px is the app-wide compact breakpoint (dashboard cards, stat strip, filter
@@ -26,34 +26,26 @@ export function Row({
     return <div className={cn(BASE, className)}>{children}</div>;
   }
 
-  const handleClick = (e: MouseEvent<HTMLDivElement>) => {
-    // Let checkboxes, links and action buttons behave as their own targets.
-    if ((e.target as HTMLElement).closest(INTERACTIVE)) return;
+  const handleContainerClick = (e: MouseEvent<HTMLDivElement>) => {
+    // Support jsdom/synthetic clicks on non-interactive row text without double-firing
+    // when clicking the overlay button or sibling row controls.
+    if ((e.target as HTMLElement).closest(`${INTERACTIVE},[data-row-overlay]`)) return;
     onActivate();
-  };
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    // Only activate when the row itself is focused, not a child control.
-    if (e.target !== e.currentTarget) return;
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      onActivate();
-    }
   };
 
   return (
     <div
-      role="button"
-      tabIndex={0}
-      aria-label={activateLabel}
-      onClick={handleClick}
-      onKeyDown={handleKeyDown}
-      className={cn(
-        BASE,
-        'cursor-pointer transition-colors hover:bg-panel/60 focus-visible:bg-panel/60 focus-visible:outline-none',
-        className,
-      )}
+      data-row-interactive=""
+      onClick={handleContainerClick}
+      className={cn(BASE, 'relative cursor-pointer transition-colors hover:bg-panel/60', className)}
     >
+      <button
+        type="button"
+        data-row-overlay=""
+        aria-label={activateLabel}
+        onClick={onActivate}
+        className="absolute inset-0 z-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
+      />
       {children}
     </div>
   );

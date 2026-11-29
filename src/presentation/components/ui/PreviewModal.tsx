@@ -50,7 +50,7 @@ const SES_CHIP: Record<SeserahanStatus, ChipVariant> = {
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="mb-4 grid gap-1.5">
+    <div className="mb-4 grid min-w-0 gap-1.5">
       <span className="text-xs font-semibold text-muted">{label}</span>
       {children}
     </div>
@@ -76,7 +76,7 @@ function Header({
         <div className="text-[11px] font-bold uppercase tracking-wide text-muted">
           {eyebrow}
         </div>
-        <h3 className="text-lg font-bold leading-tight">{title}</h3>
+        <h3 className="break-words text-lg font-bold leading-tight">{title}</h3>
       </div>
     </div>
   );
@@ -86,7 +86,7 @@ function Notes({ label, value }: { label: string; value: string }) {
   if (!value) return null;
   return (
     <Field label={label}>
-      <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed">{value}</p>
+      <p className="whitespace-pre-wrap break-words text-[13.5px] leading-relaxed">{value}</p>
     </Field>
   );
 }
@@ -438,7 +438,7 @@ function GuestBody({
           <div className="text-[11px] font-bold uppercase tracking-wide text-muted">
             {categoryLabel(g.category, t) || t('guests.guest')}
           </div>
-          <h3 className="text-lg font-bold leading-tight">{g.name}</h3>
+          <h3 className="break-words text-lg font-bold leading-tight">{g.name}</h3>
         </div>
       </div>
 

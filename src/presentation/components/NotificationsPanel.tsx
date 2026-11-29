@@ -23,6 +23,7 @@ export function NotificationsPanel() {
   const { money } = useFormat();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const list = getNotifications(state);
 
@@ -35,8 +36,19 @@ export function NotificationsPanel() {
         setOpen(false);
       }
     }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
     document.addEventListener('click', onDocClick);
-    return () => document.removeEventListener('click', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('click', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, [open]);
 
   function messageFor(m: { key: string; count?: number; amount?: number }) {
@@ -48,9 +60,12 @@ export function NotificationsPanel() {
   return (
     <div ref={wrapRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         title={t('notif.title')}
         aria-label={t('notif.title')}
+        aria-expanded={open}
+        aria-haspopup="dialog"
         onClick={(e) => {
           e.stopPropagation();
           setOpen((v) => !v);
@@ -59,7 +74,7 @@ export function NotificationsPanel() {
       >
         <Icon name="notifications" />
         {list.length > 0 && (
-          <span className="absolute right-2.5 top-[9px] h-2 w-2 rounded-full border-2 border-white bg-bad" />
+          <span className="absolute right-2.5 top-[9px] h-2 w-2 rounded-full border-2 border-app bg-bad" />
         )}
       </button>
 
@@ -73,10 +88,12 @@ export function NotificationsPanel() {
           />
 
           <div
+            role="dialog"
+            aria-label={t('notif.title')}
             className={cn(
               'popover-in z-[70] flex flex-col overflow-hidden rounded-card border border-line bg-app shadow-xl',
-              // Mobile: centered and bounded within the viewport with safe areas
-              'fixed left-[calc(0.75rem+var(--sa-left))] right-[calc(0.75rem+var(--sa-right))] top-[calc(var(--sa-top)+4.25rem)] mx-auto max-h-[calc(100dvh-5.5rem-var(--sa-top)-var(--sa-bottom))] w-auto max-w-[360px]',
+              // Mobile: positioned clearly beneath Topbar across both 421–639px and ≤420px
+              'fixed left-[calc(0.75rem+var(--sa-left))] right-[calc(0.75rem+var(--sa-right))] top-[calc(var(--sa-top)+4.75rem)] mx-auto max-h-[calc(100dvh-6rem-var(--sa-top)-var(--sa-bottom))] w-auto max-w-[360px] max-[420px]:top-[calc(var(--sa-top)+4rem)]',
               // Desktop: anchored dropdown to the bell icon button
               'sm:absolute sm:inset-auto sm:right-0 sm:top-[50px] sm:max-h-[min(540px,calc(100vh-6rem))] sm:w-[340px] sm:max-w-none',
             )}
@@ -91,9 +108,12 @@ export function NotificationsPanel() {
               </div>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  setOpen(false);
+                  triggerRef.current?.focus();
+                }}
                 aria-label={t('common.close')}
-                className="grid h-7 w-7 place-items-center rounded-lg text-muted hover:bg-panel hover:text-ink sm:hidden"
+                className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-panel hover:text-ink sm:hidden"
               >
                 <Icon name="close" size={16} />
               </button>
@@ -183,7 +203,7 @@ export function NotificationsPanel() {
                 </div>
               ) : (
                 <div className="grid gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-muted">
                       {t('notif.pushLabel')}
                     </span>

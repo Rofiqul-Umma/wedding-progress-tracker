@@ -76,6 +76,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         role="status"
         aria-live="polite"
         aria-atomic="true"
+        aria-hidden={!data.show || undefined}
         onMouseEnter={pauseTimer}
         onMouseLeave={resumeTimer}
         onFocus={pauseTimer}
@@ -83,17 +84,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         className={cn(
           // Lifted above the home indicator, and width-capped so a long
           // message wraps instead of running under the curved edges.
-          'fixed bottom-[calc(1.5rem+var(--sa-bottom))] left-1/2 z-[200] flex max-w-[calc(100vw-2.5rem-var(--sa-left)-var(--sa-right))] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-on-ink shadow-lg transition-all duration-300',
+          'fixed bottom-[calc(1.5rem+var(--sa-bottom))] left-1/2 z-[200] flex w-max max-w-[calc(100vw-2.5rem-var(--sa-left)-var(--sa-right))] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-on-ink shadow-lg transition-all duration-300',
           data.show
             ? 'translate-y-0 opacity-100'
             : 'pointer-events-none translate-y-5 opacity-0',
         )}
       >
-        <Icon name={data.icon} size={18} className="text-lime" />
+        <Icon name={data.icon} size={18} className="text-lime-on-ink" />
         <span className="min-w-0">{data.msg}</span>
         {data.action && (
           <button
             type="button"
+            tabIndex={data.show ? 0 : -1}
             onClick={runAction}
             className="ml-1.5 flex-none rounded-[9px] bg-lime px-3 py-1.5 text-[13px] font-bold text-on-lime transition-colors hover:bg-lime-2"
           >

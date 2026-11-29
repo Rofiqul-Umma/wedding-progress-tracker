@@ -102,8 +102,16 @@ export async function requireActiveAuth(
     };
   }
 
-  const accessToken = await getAccessToken(creds, fetchImpl);
-  return { ok: true, ctx: { creds, accessToken, claims } };
+  try {
+    const accessToken = await getAccessToken(creds, fetchImpl);
+    return { ok: true, ctx: { creds, accessToken, claims } };
+  } catch (err) {
+    console.error('[auth/requireActiveAuth]', err);
+    return {
+      ok: false,
+      response: jsonResponse({ ok: false, error: 'Authentication verification failed' }, 500),
+    };
+  }
 }
 
 /**
@@ -125,26 +133,34 @@ export async function requireAdminAuth(
     };
   }
 
-  const [liveProfile, authRecord] = await Promise.all([
-    getFirestoreDoc(creds, accessToken, `userProfiles/${claims.uid}`, fetchImpl),
-    lookupAuthUser(creds, accessToken, claims.uid, fetchImpl),
-  ]);
+  try {
+    const [liveProfile, authRecord] = await Promise.all([
+      getFirestoreDoc(creds, accessToken, `userProfiles/${claims.uid}`, fetchImpl),
+      lookupAuthUser(creds, accessToken, claims.uid, fetchImpl),
+    ]);
 
-  if (
-    !liveProfile ||
-    liveProfile.role !== 'admin' ||
-    liveProfile.status !== 'active' ||
-    !authRecord ||
-    authRecord.disabled ||
-    (authRecord.validSinceSec > 0 && claims.authTime > 0 && claims.authTime < authRecord.validSinceSec)
-  ) {
+    if (
+      !liveProfile ||
+      liveProfile.role !== 'admin' ||
+      liveProfile.status !== 'active' ||
+      !authRecord ||
+      authRecord.disabled ||
+      (authRecord.validSinceSec > 0 && claims.authTime > 0 && claims.authTime < authRecord.validSinceSec)
+    ) {
+      return {
+        ok: false,
+        response: jsonResponse({ ok: false, error: 'Admin privileges are no longer active' }, 403),
+      };
+    }
+
+    return active;
+  } catch (err) {
+    console.error('[auth/requireAdminAuth]', err);
     return {
       ok: false,
-      response: jsonResponse({ ok: false, error: 'Admin privileges are no longer active' }, 403),
+      response: jsonResponse({ ok: false, error: 'Admin authorization check failed' }, 500),
     };
   }
-
-  return active;
 }
 
 export async function writeAuditLog(

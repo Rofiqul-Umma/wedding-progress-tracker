@@ -123,6 +123,9 @@ describe('Role-gated Admin User Management', () => {
       expect(screen.getByText('New Partner')).toBeInTheDocument();
     });
 
+    const roleFilter = screen.getByRole('combobox', { name: /account role/i });
+    expect(roleFilter).toHaveClass('appearance-none', 'pr-10');
+
     // Self-delete button on own row is disabled and secondary actions keep accessible labels
     const selfDeleteBtn = screen.getByRole('button', { name: /delete admin@evermore\.app/i });
     expect(selfDeleteBtn).toBeDisabled();
@@ -173,6 +176,8 @@ describe('Role-gated Admin User Management', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.closest('[inert]')).toBeNull();
     expect(document.getElementById('app-shell')).toHaveAttribute('inert');
+    const modalRole = screen.getByLabelText(/account role/i, { selector: '#admin-create-role' });
+    expect(modalRole).toHaveClass('appearance-none', 'pr-10');
     await user.type(screen.getByLabelText(/full name/i), 'Wedding Planner');
     await user.type(screen.getByLabelText(/email address/i), 'planner@evermore.app');
     await user.type(screen.getByLabelText(/initial password/i), 'planner-pass-1');

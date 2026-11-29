@@ -26,9 +26,14 @@ const VALID_COLLECTIONS = new Set<PlanCollectionKey>([
 ]);
 
 type Obj = Record<string, unknown>;
-const asObj = (v: unknown): Obj => (v && typeof v === 'object' ? (v as Obj) : {});
+const isPlainObj = (v: unknown): v is Obj => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const asObj = (v: unknown): Obj => (isPlainObj(v) ? v : {});
+const asObjArray = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isPlainObj) : []);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
-const num = (v: unknown): number => +(v as number) || 0;
+const num = (v: unknown): number => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
 
 /** Coerce arbitrary parsed data into well-formed vendor quote line items. */
 function vendorItems(v: unknown): VendorItem[] {
@@ -85,92 +90,95 @@ export function migrate(input: unknown): PlanState {
       avatar1: str(wedding.avatar1),
       avatar2: str(wedding.avatar2),
     },
-    vendors: Array.isArray(s.vendors)
-      ? (s.vendors as Obj[]).map((v) => ({
-          ...(v as unknown as Vendor),
-          // Field renamed email → social; carry legacy backups forward.
-          social: str(v.social) || str(v.email),
-          // Quote line items, added later. Legacy vendors get an empty list,
-          // which keeps them behaving as flat-cost vendors.
-          items: vendorItems(v.items),
-          // Per-item icon, added later. '' means "use the category default".
-          icon: str(v.icon),
-        }))
-      : [],
-    budget: Array.isArray(s.budget) ? (s.budget as BudgetItem[]) : [],
-    tasks: Array.isArray(s.tasks)
-      ? (s.tasks as Obj[]).map((t) => ({
-          ...(t as unknown as Task),
-          icon: str(t.icon),
-        }))
-      : [],
-    seserahan: Array.isArray(s.seserahan)
-      ? (s.seserahan as Obj[]).map((i) => ({
-          ...(i as unknown as SeserahanItem),
-          // `url` / `image` were added after launch; legacy items lack them and
-          // the form/preview code reads them as plain strings.
-          url: str(i.url),
-          image: str(i.image),
-          // Bundle contents, added later still. Legacy items get an empty list,
-          // which keeps them behaving as plain single-status trays.
-          contents: seserahanContents(i.contents),
-          icon: str(i.icon),
-        }))
-      : [],
-    shopping: Array.isArray(s.shopping)
-      ? (s.shopping as Obj[]).map((i) => ({
-          ...(i as unknown as ShoppingItem),
-          icon: str(i.icon),
-        }))
-      : [],
-    contacts: Array.isArray(s.contacts)
-      ? (s.contacts as Obj[]).map((c) => ({
-          ...(c as unknown as Contact),
-          // Field renamed email → social; carry legacy backups forward.
-          social: str(c.social) || str(c.email),
-        }))
-      : [],
-    guests: Array.isArray(s.guests)
-      ? (s.guests as Obj[]).map((g) => {
-          const rsvpRaw = str(g.rsvp);
-          const rsvp = rsvpRaw === 'attending' ? 'attending' : 'declined';
-          const sideRaw = str(g.side);
-          const side =
-            sideRaw === 'p1' || sideRaw === 'p2' ? sideRaw : 'both';
-          const invRaw = str(g.invitationType);
-          const invitationType = invRaw === 'physical' ? 'physical' : 'digital';
+    vendors: asObjArray(s.vendors).map((v) => ({
+      ...(v as unknown as Vendor),
+      id: str(v.id) || uid(),
+      name: str(v.name),
+      // Field renamed email → social; carry legacy backups forward.
+      social: str(v.social) || str(v.email),
+      // Quote line items, added later. Legacy vendors get an empty list,
+      // which keeps them behaving as flat-cost vendors.
+      items: vendorItems(v.items),
+      // Per-item icon, added later. '' means "use the category default".
+      icon: str(v.icon),
+    })),
+    budget: asObjArray(s.budget).map((b) => ({
+      id: str(b.id) || uid(),
+      item: str(b.item),
+      category: str(b.category),
+      estimated: num(b.estimated),
+      actual: num(b.actual),
+      paid: b.paid === true,
+    })) as BudgetItem[],
+    tasks: asObjArray(s.tasks).map((t) => ({
+      ...(t as unknown as Task),
+      id: str(t.id) || uid(),
+      title: str(t.title),
+      icon: str(t.icon),
+    })),
+    seserahan: asObjArray(s.seserahan).map((i) => ({
+      ...(i as unknown as SeserahanItem),
+      id: str(i.id) || uid(),
+      name: str(i.name),
+      // `url` / `image` were added after launch; legacy items lack them and
+      // the form/preview code reads them as plain strings.
+      url: str(i.url),
+      image: str(i.image),
+      // Bundle contents, added later still. Legacy items get an empty list,
+      // which keeps them behaving as plain single-status trays.
+      contents: seserahanContents(i.contents),
+      icon: str(i.icon),
+    })),
+    shopping: asObjArray(s.shopping).map((i) => ({
+      ...(i as unknown as ShoppingItem),
+      id: str(i.id) || uid(),
+      name: str(i.name),
+      icon: str(i.icon),
+    })),
+    contacts: asObjArray(s.contacts).map((c) => ({
+      ...(c as unknown as Contact),
+      id: str(c.id) || uid(),
+      name: str(c.name),
+      // Field renamed email → social; carry legacy backups forward.
+      social: str(c.social) || str(c.email),
+    })),
+    guests: asObjArray(s.guests).map((g) => {
+      const rsvpRaw = str(g.rsvp);
+      const rsvp = rsvpRaw === 'attending' ? 'attending' : 'declined';
+      const sideRaw = str(g.side);
+      const side =
+        sideRaw === 'p1' || sideRaw === 'p2' ? sideRaw : 'both';
+      const invRaw = str(g.invitationType);
+      const invitationType = invRaw === 'physical' ? 'physical' : 'digital';
+      return {
+        id: str(g.id) || uid(),
+        name: str(g.name),
+        side,
+        invitationType,
+        category: str(g.category),
+        rsvp,
+        pax: Math.max(1, Math.round(num(g.pax)) || 1),
+        table: str(g.table),
+        phone: str(g.phone),
+        dietary: str(g.dietary),
+        notes: str(g.notes),
+      };
+    }),
+    trash: pruneExpiredTrash(
+      asObjArray(s.trash)
+        .map((entry): TrashItem | null => {
+          const coll = str(entry.collection) as PlanCollectionKey;
+          if (!VALID_COLLECTIONS.has(coll)) return null;
+          if (!isPlainObj(entry.data)) return null;
           return {
-            id: str(g.id) || uid(),
-            name: str(g.name),
-            side,
-            invitationType,
-            category: str(g.category),
-            rsvp,
-            pax: Math.max(1, Math.round(num(g.pax)) || 1),
-            table: str(g.table),
-            phone: str(g.phone),
-            dietary: str(g.dietary),
-            notes: str(g.notes),
+            id: str(entry.id) || uid(),
+            collection: coll,
+            label: str(entry.label),
+            deletedAt: num(entry.deletedAt),
+            data: entry.data,
           };
         })
-      : [],
-    trash: Array.isArray(s.trash)
-      ? pruneExpiredTrash(
-          (s.trash as Obj[])
-            .map((entry): TrashItem | null => {
-              const coll = str(entry.collection) as PlanCollectionKey;
-              if (!VALID_COLLECTIONS.has(coll)) return null;
-              if (!entry.data || typeof entry.data !== 'object') return null;
-              return {
-                id: str(entry.id) || uid(),
-                collection: coll,
-                label: str(entry.label),
-                deletedAt: num(entry.deletedAt),
-                data: entry.data as Record<string, unknown>,
-              };
-            })
-            .filter((entry): entry is TrashItem => entry !== null),
-        )
-      : [],
+        .filter((entry): entry is TrashItem => entry !== null),
+    ),
   };
 }

@@ -75,7 +75,7 @@ function Shell() {
           <div className="flex min-h-0 flex-1">
             <section
               key={effectivePage}
-              className="fade-in min-w-0 flex-1 overflow-auto pt-6 pl-[calc(1.625rem+var(--sa-left))] pr-[calc(1.625rem+var(--sa-right))] pb-[calc(2.5rem+var(--sa-bottom))] max-[860px]:pt-[18px] max-[860px]:pl-[calc(1rem+var(--sa-left))] max-[860px]:pr-[calc(1rem+var(--sa-right))]"
+              className="fade-in min-w-0 flex-1 overflow-auto pt-6 pl-[1.625rem] pr-[calc(1.625rem+var(--sa-right))] pb-[calc(2.5rem+var(--sa-bottom))] max-[860px]:pt-[18px] max-[860px]:pl-[calc(1rem+var(--sa-left))] max-[860px]:pr-[calc(1rem+var(--sa-right))]"
             >
               {effectivePage === 'users' && isAdmin ? (
                 <Suspense fallback={<div className="py-12 text-center text-sm text-muted">…</div>}>

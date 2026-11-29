@@ -29,6 +29,7 @@ export function SegmentedFilter<T extends string>({
           <button
             key={o.value}
             type="button"
+            aria-pressed={on}
             onClick={() => onChange(o.value)}
             className={cn(
               'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] px-[13px] py-[7px] text-[13px] font-semibold transition-all duration-150 ease-planner max-[560px]:gap-1 max-[560px]:px-2.5 max-[560px]:py-1.5 max-[560px]:text-[12.5px]',

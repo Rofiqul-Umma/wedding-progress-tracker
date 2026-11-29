@@ -8,6 +8,7 @@ import { useFormat } from '@presentation/hooks/useFormat';
 import { useCategoryLabel } from '@presentation/hooks/useCategoryLabel';
 import { isImageAttachment } from '@presentation/lib/attachments';
 import { downloadAttachment } from '@presentation/lib/dataUrl';
+import { safeExternalUrl } from '@presentation/lib/safeUrl';
 import { taskCountdown } from '@domain/services/schedule';
 import type { Task } from '@domain/entities/types';
 
@@ -45,6 +46,7 @@ export function TaskDetail({ task, onEdit }: TaskDetailProps) {
 
   const info = taskCountdown(task, state.wedding);
   const attachment = task.attachment;
+  const safeUrl = safeExternalUrl(task.url);
 
   let big: string;
   let label: string;
@@ -101,7 +103,7 @@ export function TaskDetail({ task, onEdit }: TaskDetailProps) {
             type="button"
             onClick={() => onEdit(task)}
             aria-label={t('detail.editAria', { name: task.title })}
-            title={t('common.save')}
+            title={t('common.edit')}
             className="grid h-8 w-8 place-items-center rounded-[9px] border border-line-2 bg-app text-muted transition-colors hover:bg-panel hover:text-ink"
           >
             <Icon name="edit" size={18} />
@@ -110,7 +112,7 @@ export function TaskDetail({ task, onEdit }: TaskDetailProps) {
       </div>
 
       <Field label={t('detail.goalName')}>
-        <span className="text-[15px] font-bold">{task.title}</span>
+        <span className="break-words text-[15px] font-bold">{task.title}</span>
       </Field>
 
       <Field label={t('detail.status')}>
@@ -138,13 +140,13 @@ export function TaskDetail({ task, onEdit }: TaskDetailProps) {
         </span>
       </Field>
 
-      {task.url && (
+      {safeUrl && (
         <Field label={t('detail.link')}>
           <a
-            href={task.url}
+            href={safeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 truncate text-[13.5px] font-semibold text-info hover:underline"
+            className="flex min-w-0 items-center gap-1.5 truncate text-[13.5px] font-semibold text-info hover:underline"
           >
             <Icon name="link" size={16} />
             <span className="truncate">{task.url}</span>
@@ -170,7 +172,7 @@ export function TaskDetail({ task, onEdit }: TaskDetailProps) {
             <button
               type="button"
               onClick={() => downloadAttachment(attachment)}
-              className="flex items-center gap-1.5 self-start truncate text-[13.5px] font-semibold text-info hover:underline"
+              className="flex min-h-8 min-w-0 max-w-full items-center gap-1.5 self-start py-1 text-[13.5px] font-semibold text-info hover:underline"
             >
               <Icon name="description" size={16} />
               <span className="truncate">{attachment.name}</span>
@@ -196,7 +198,7 @@ export function TaskDetail({ task, onEdit }: TaskDetailProps) {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="mb-4 grid gap-1.5">
+    <div className="mb-4 grid min-w-0 gap-1.5">
       <span className="text-xs font-semibold text-muted">{label}</span>
       {children}
     </div>

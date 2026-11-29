@@ -59,6 +59,9 @@ export async function readImageCompressed(file: File): Promise<string> {
     canvas.height = h;
     const ctx = canvas.getContext('2d');
     if (!ctx) return raw;
+    // Fill opaque white before encoding to JPEG so transparent PNGs don't turn black.
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
     ctx.drawImage(img, 0, 0, w, h);
     return canvas.toDataURL('image/jpeg', JPEG_QUALITY);
   } catch {
@@ -69,16 +72,20 @@ export async function readImageCompressed(file: File): Promise<string> {
 /**
  * Turn a picked file into an {@link Attachment}. Images are compressed; other
  * files are stored as-is. Throws {@link FileTooLargeError} when the raw file is
- * larger than {@link MAX_ATTACHMENT_BYTES}.
+ * larger than the per-type limit.
  */
 export async function readFileAttachment(file: File): Promise<Attachment> {
   const isImage = file.type.startsWith('image/');
   const maxBytes = isImage ? MAX_ATTACHMENT_BYTES : MAX_NON_IMAGE_BYTES;
   if (file.size > maxBytes) throw new FileTooLargeError();
   const data = isImage ? await readImageCompressed(file) : await readAsDataUrl(file);
+  const actualType =
+    isImage && data.startsWith('data:image/jpeg')
+      ? 'image/jpeg'
+      : file.type || 'application/octet-stream';
   return {
     name: file.name,
-    type: isImage ? 'image/jpeg' : file.type || 'application/octet-stream',
+    type: actualType,
     data,
   };
 }

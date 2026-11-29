@@ -1,6 +1,7 @@
 import {
   createAuthUser,
   deleteAuthUser,
+  deleteFirestoreDoc,
   IdentityToolkitError,
   listFirestoreDocs,
   sendAdminPasswordReset,
@@ -81,7 +82,7 @@ export async function handleAdminUsersRequest(
 
   const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
   const email = typeof body.email === 'string' ? normalizeEmail(body.email) : '';
-  const sendResetEmail = Boolean(body.sendResetEmail);
+  const sendResetEmail = body.sendResetEmail === true;
   const role: UserRole = body.role === 'admin' ? 'admin' : 'user';
   const rawPassword = typeof body.password === 'string' ? body.password : '';
 
@@ -102,6 +103,7 @@ export async function handleAdminUsersRequest(
 
   const effectivePassword = rawPassword || generateRandomPassword();
   let createdUid: string | null = null;
+  let profileCreated = false;
 
   try {
     const created = await createAuthUser(
@@ -139,11 +141,12 @@ export async function handleAdminUsersRequest(
       userDoc as unknown as Record<string, unknown>,
       fetchImpl,
     );
+    profileCreated = true;
 
+    let resetEmailSent = false;
     if (sendResetEmail) {
-      await sendAdminPasswordReset(creds, accessToken, created.email, fetchImpl).catch((err) => {
-        console.warn('[admin/users POST] reset email skipped:', err);
-      });
+      await sendAdminPasswordReset(creds, accessToken, created.email, fetchImpl);
+      resetEmailSent = true;
     }
 
     await writeAuditLog(
@@ -160,8 +163,13 @@ export async function handleAdminUsersRequest(
       fetchImpl,
     );
 
-    return jsonResponse({ ok: true, user: userDoc }, 201);
+    return jsonResponse({ ok: true, user: userDoc, resetEmailSent }, 201);
   } catch (err) {
+    if (profileCreated && createdUid) {
+      await deleteFirestoreDoc(creds, accessToken, `userProfiles/${createdUid}`, fetchImpl).catch(
+        () => {},
+      );
+    }
     if (createdUid) {
       await deleteAuthUser(creds, accessToken, createdUid, fetchImpl).catch(() => {});
     }

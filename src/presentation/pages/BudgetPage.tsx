@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatStrip } from '@presentation/components/ui/StatStrip';
-import { EmptyRow } from '@presentation/components/ui/EmptyState';
+import { EmptyState, EmptyRow } from '@presentation/components/ui/EmptyState';
 import { SegmentedFilter, type Segment } from '@presentation/components/ui/SegmentedFilter';
 import { SortSelect } from '@presentation/components/ui/SortSelect';
 import { Select } from '@presentation/components/ui/Select';
@@ -254,7 +254,13 @@ export function BudgetPage() {
             </span>
           </div>
           {!anyRows ? (
-            <EmptyRow>{t('budget.emptyItems')}</EmptyRow>
+            <EmptyState
+              icon="account_balance_wallet"
+              title={t('budget.lineItems')}
+              text={t('budget.emptyItems')}
+              actionLabel={t('topbar.addExpense')}
+              onAction={() => openForm(budgetForm())}
+            />
           ) : visible.length ? (
             visible.map((b) => (
               <Row
@@ -274,7 +280,9 @@ export function BudgetPage() {
                     {b.estimated ? ` · ${t('budget.est', { amount: money(b.estimated) })}` : ''}
                   </div>
                 </div>
-                <div className="text-[15px] font-extrabold tnum">{money(b.actual || 0)}</div>
+                <div className="flex-none text-right text-[15px] font-extrabold tnum">
+                  {money(b.actual || 0)}
+                </div>
                 <RowActions
                   onEdit={() => openForm(budgetForm(b))}
                   onDelete={() => deleteBudget(b.id)}
@@ -315,14 +323,16 @@ export function BudgetPage() {
                   : (c.actual / maxCat) * 100;
               return (
                 <div key={c.name} className="mb-[15px]">
-                  <div className="mb-[7px] flex items-baseline gap-2">
-                    <span
-                      className="inline-block h-[9px] w-[9px] rounded-[3px]"
-                      style={{ background: categoryColor(c.name) }}
-                    />
-                    {/* The bucket key stays raw — only its label is translated,
-                        so the groupings and colors never shift with language. */}
-                    <span className="text-[13.5px] font-bold">{catLabel(c.name)}</span>
+                  <div className="mb-[7px] flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                    <div className="flex min-w-0 items-baseline gap-2">
+                      <span
+                        className="inline-block h-[9px] w-[9px] flex-none rounded-[3px]"
+                        style={{ background: categoryColor(c.name) }}
+                      />
+                      {/* The bucket key stays raw — only its label is translated,
+                          so the groupings and colors never shift with language. */}
+                      <span className="min-w-0 truncate text-[13.5px] font-bold">{catLabel(c.name)}</span>
+                    </div>
                     <span className="ml-auto text-[13px] font-semibold text-muted tnum">
                       {money(c.actual)}
                       {c.estimated > 0 && (
@@ -395,7 +405,9 @@ function DerivedGroup({
             <div className="truncate text-[14.5px] font-bold">{r.name}</div>
             <div className="mt-0.5 truncate text-[12.5px] text-muted">{r.meta}</div>
           </div>
-          <div className="text-[15px] font-extrabold tnum">{money(r.amount)}</div>
+          <div className="flex-none text-right text-[15px] font-extrabold tnum">
+            {money(r.amount)}
+          </div>
         </Row>
       ))}
     </>

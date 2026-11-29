@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { SidebarContent } from './Sidebar';
 import { useUi } from '@presentation/state/UiStore';
 import { useBackDismiss } from '@presentation/hooks/useBackDismiss';
+import { acquireOverlayLayer } from '@presentation/lib/overlayStack';
 
 const FOCUSABLE = 'a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
@@ -13,6 +14,7 @@ const FOCUSABLE = 'a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"]
 export function MobileDrawer() {
   const { t } = useTranslation();
   const { navOpen, closeNav } = useUi();
+  const backdropRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
   useBackDismiss(navOpen, closeNav);
@@ -20,13 +22,12 @@ export function MobileDrawer() {
   useEffect(() => {
     if (!navOpen) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
-    const shell = document.getElementById('app-shell');
-    shell?.setAttribute('inert', '');
+    const releaseLayer = acquireOverlayLayer(backdropRef.current);
     const first = panelRef.current?.querySelector<HTMLElement>(FOCUSABLE);
     const timer = window.setTimeout(() => first?.focus(), 40);
     return () => {
       window.clearTimeout(timer);
-      shell?.removeAttribute('inert');
+      releaseLayer();
       previouslyFocused?.focus?.();
     };
   }, [navOpen]);
@@ -35,12 +36,32 @@ export function MobileDrawer() {
 
   return (
     <div
+      ref={backdropRef}
       className="backdrop-fade-in fixed inset-0 z-[95] hidden bg-scrim backdrop-blur-[3px] max-[860px]:flex print:hidden"
       onClick={(e) => {
         if (e.target === e.currentTarget) closeNav();
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') closeNav();
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          closeNav();
+          return;
+        }
+        if (e.key !== 'Tab' || !panelRef.current) return;
+        const items = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+        if (!items.length) return;
+        const firstEl = items[0];
+        const lastEl = items[items.length - 1];
+        if (!panelRef.current.contains(document.activeElement)) {
+          e.preventDefault();
+          (e.shiftKey ? lastEl : firstEl).focus();
+        } else if (e.shiftKey && document.activeElement === firstEl) {
+          e.preventDefault();
+          lastEl.focus();
+        } else if (!e.shiftKey && document.activeElement === lastEl) {
+          e.preventDefault();
+          firstEl.focus();
+        }
       }}
       role="presentation"
     >

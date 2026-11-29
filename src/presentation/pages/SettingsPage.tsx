@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmModal } from '@presentation/components/ui/ConfirmModal';
 import { Button } from '@presentation/components/ui/Button';
@@ -18,6 +18,7 @@ import { usePlanActions } from '@presentation/hooks/usePlanActions';
 import { saveSettings } from '@application/use-cases/settings';
 import { validateChangePasswordInput } from '@application/use-cases/authValidation';
 import { CURRENCIES } from '@infrastructure/format/money';
+import { localeFor } from '@infrastructure/format/locale';
 import { downloadBlob, planFileSlug } from '@presentation/lib/download';
 import { serializePlan } from '@application/use-cases/data';
 import type { Lang, PlanCollectionKey, PlanState } from '@domain/entities/types';
@@ -112,6 +113,8 @@ export function SettingsPage() {
   };
 
   const [joinInput, setJoinInput] = useState('');
+  const [leavingPrompt, setLeavingPrompt] = useState(false);
+  const [leavingBusy, setLeavingBusy] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -143,10 +146,25 @@ export function SettingsPage() {
   const isDirty = !sameDraft(draft, committed);
   const trashItems = state.trash ?? [];
   const inRoom = room.enabled && room.status === 'connected';
+  const locale = localeFor(state.settings.lang);
   const accountBusy =
     account.status === 'loading' ||
     account.status === 'signingIn' ||
     account.status === 'migrating';
+
+  useEffect(() => {
+    if (!inRoom) setLeavingPrompt(false);
+  }, [inRoom]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
 
   const showWedding = match(
     [
@@ -158,9 +176,9 @@ export function SettingsPage() {
       t('settings.totalBudget'),
       t('settings.venue'),
       t('settings.avatars'),
-      draft.p1,
-      draft.p2,
-      draft.venue,
+      committed.p1,
+      committed.p2,
+      committed.venue,
     ].join(' '),
   );
   const showPreferences = match(
@@ -292,23 +310,29 @@ export function SettingsPage() {
     });
   }
 
-  function onJoinRoom() {
+  async function onJoinRoom() {
     const raw = joinInput.trim();
     if (!raw) return;
     let id = raw;
     try {
       const url = new URL(raw);
-      id = url.searchParams.get('room') ?? raw;
+      const param = url.searchParams.get('room')?.trim();
+      if (!param) {
+        toast(t('room.invalidLink'));
+        return;
+      }
+      id = param;
     } catch {
       /* not a URL — treat as a bare id */
     }
     const preferredName = account.user?.displayName || undefined;
-    void room.join(id, account.pause, preferredName).then((ok) => {
-      if (ok && account.user) {
+    const ok = await room.join(id, account.pause, preferredName);
+    if (ok) {
+      if (account.user) {
         void account.setActiveRoom(id);
       }
-    });
-    setJoinInput('');
+      setJoinInput('');
+    }
   }
 
   async function onSaveToAccount() {
@@ -319,22 +343,39 @@ export function SettingsPage() {
 
   function onLeaveRoom() {
     if (account.user) {
-      setConfirmConfig({
-        open: true,
-        title: t('room.confirmLeaveSaveTitle'),
-        message: t('room.confirmLeaveSaveDesc'),
-        confirmLabel: t('room.saveAndLeave'),
-        variant: 'lime',
-        onConfirm: () => {
-          void account.saveToCloud(state).then(() => {
-            void account.setActiveRoom(null);
-            room.leave();
-            toast(t('room.savedToAccount'));
-          });
-        },
-      });
+      setLeavingPrompt(true);
     } else {
       room.leave();
+    }
+  }
+
+  async function onSaveAndLeaveRoom() {
+    setLeavingBusy(true);
+    try {
+      const saved = await account.saveToCloud(state);
+      if (!saved) {
+        toast(t('room.saveFailed'));
+        return;
+      }
+      await account.setActiveRoom(null);
+      room.leave();
+      setLeavingPrompt(false);
+      toast(t('room.savedToAccount'));
+    } finally {
+      setLeavingBusy(false);
+    }
+  }
+
+  async function onLeaveRoomWithoutSaving() {
+    setLeavingBusy(true);
+    try {
+      if (account.user) {
+        await account.setActiveRoom(null);
+      }
+      room.leave();
+      setLeavingPrompt(false);
+    } finally {
+      setLeavingBusy(false);
     }
   }
 
@@ -392,7 +433,10 @@ export function SettingsPage() {
       variant: 'lime',
       onConfirm: () => {
         const restored = account.restoreBackup(backup.key);
-        if (!restored) return;
+        if (!restored) {
+          toast(t('account.restoreFailed'));
+          return;
+        }
         setState(restored);
         toast(t('account.restored'));
         go('dashboard');
@@ -402,7 +446,10 @@ export function SettingsPage() {
 
   function onDownloadBackup(backup: PlanBackupMeta) {
     const restored = account.restoreBackup(backup.key);
-    if (!restored) return;
+    if (!restored) {
+      toast(t('account.restoreFailed'));
+      return;
+    }
     downloadBlob(
       serializePlan(restored),
       `evermore-safety-${planFileSlug(restored)}-${backup.createdAt}.json`,
@@ -524,10 +571,10 @@ export function SettingsPage() {
                   subtitle={t('settings.preferencesSub')}
                 />
 
-                <div className="mt-4 grid gap-4">
+                <div className="settings-card-body mt-4 grid gap-4">
                   <fieldset className="grid gap-2 border-0 p-0">
                     <legend className={LABEL}>{t('lang.label')}</legend>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="settings-radio-grid-2">
                       {(['en', 'id'] as const).map((code) => (
                         <label key={code} className="settings-radio-pill">
                           <input
@@ -547,7 +594,7 @@ export function SettingsPage() {
 
                   <fieldset className="grid gap-2 border-0 p-0">
                     <legend className={LABEL}>{t('settings.theme')}</legend>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <div className="settings-radio-grid-3">
                       {THEME_MODES.map((mode) => (
                         <label key={mode} className="settings-radio-pill">
                           <input
@@ -643,7 +690,7 @@ export function SettingsPage() {
             className={cn(
               'flex flex-wrap items-center justify-between gap-3 rounded-card border bg-app/95 px-4 py-3 backdrop-blur-xs transition-shadow sm:px-5',
               isDirty
-                ? 'sticky bottom-2 z-10 border-lime shadow-md'
+                ? 'sticky bottom-[max(0.5rem,var(--sa-bottom))] z-10 border-lime shadow-md'
                 : 'border-line shadow-sm',
             )}
           >
@@ -709,20 +756,31 @@ export function SettingsPage() {
                         {account.user.displayName && (
                           <div className="break-all text-xs text-muted">{account.user.email}</div>
                         )}
-                        <div className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-lime-ink">
+                        <div
+                          className={cn(
+                            'mt-1 flex items-center gap-1.5 text-xs font-semibold',
+                            account.status === 'error' ? 'text-bad' : 'text-lime-ink',
+                          )}
+                        >
                           <span
                             className={cn(
-                              'h-1.5 w-1.5 rounded-full',
-                              account.status === 'connected' ? 'bg-lime' : 'bg-warn',
+                              'h-1.5 w-1.5 flex-none rounded-full',
+                              account.status === 'connected'
+                                ? 'bg-lime'
+                                : account.status === 'error'
+                                  ? 'bg-bad'
+                                  : 'bg-warn',
                             )}
                           />
-                          {t(
-                            account.status === 'paused'
-                              ? 'account.paused'
-                              : account.status === 'migrating'
-                                ? 'account.migrating'
-                                : 'account.connected',
-                          )}
+                          {account.status === 'error'
+                            ? t(`account.error.${account.error ?? 'generic'}`)
+                            : t(
+                                account.status === 'paused'
+                                  ? 'account.paused'
+                                  : account.status === 'migrating'
+                                    ? 'account.migrating'
+                                    : 'account.connected',
+                              )}
                         </div>
                       </div>
                     </div>
@@ -767,6 +825,7 @@ export function SettingsPage() {
                       <form
                         id={headingIds.password}
                         method="post"
+                        noValidate
                         aria-label={t('account.changePassword')}
                         onSubmit={(e) => void onUpdatePassword(e)}
                         className="grid gap-2.5 rounded-xl border border-line bg-panel/30 p-3.5"
@@ -802,6 +861,7 @@ export function SettingsPage() {
                               autoComplete="new-password"
                               enterKeyHint="done"
                               minLength={8}
+                              maxLength={128}
                               aria-describedby="settings-pw-rules"
                               required
                               value={newPassword}
@@ -829,7 +889,13 @@ export function SettingsPage() {
                             type="button"
                             size="sm"
                             variant="ghost"
-                            onClick={() => setPasswordOpen(false)}
+                            onClick={() => {
+                              setCurrentPassword('');
+                              setNewPassword('');
+                              setShowNewPassword(false);
+                              setPasswordError(null);
+                              setPasswordOpen(false);
+                            }}
                           >
                             {t('common.cancel')}
                           </Button>
@@ -872,41 +938,90 @@ export function SettingsPage() {
 
               <div className="mt-4 grid gap-3">
                 {inRoom ? (
-                  <>
-                    <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-ink">
-                      <span className="inline-block h-2 w-2 rounded-full bg-lime" />
-                      {t('room.status.connected')}
-                      <span className="text-faint">·</span>
-                      <span className="text-muted">
-                        {t('room.peers', { count: room.peers.length })}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Button type="button" size="sm" icon="link" onClick={onCopyLink}>
-                        {t('room.copyLink')}
-                      </Button>
-                      {account.user && (
+                  leavingPrompt ? (
+                    <div className="grid gap-3 rounded-xl border border-line bg-panel/35 p-3.5">
+                      <div className="flex items-start gap-2.5">
+                        <span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-warn-soft text-warn">
+                          <Icon name="warning" size={18} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[13px] font-bold text-ink">
+                            {t('room.confirmLeaveSaveTitle')}
+                          </div>
+                          <p className="mt-0.5 text-xs text-muted">
+                            {t('room.confirmLeaveSaveDesc')}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="lime"
+                          icon="cloud_upload"
+                          disabled={leavingBusy}
+                          onClick={() => void onSaveAndLeaveRoom()}
+                        >
+                          {t('room.saveAndLeave')}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="dangerGhost"
+                          icon="logout"
+                          disabled={leavingBusy}
+                          onClick={() => void onLeaveRoomWithoutSaving()}
+                        >
+                          {t('room.leaveWithoutSaving')}
+                        </Button>
                         <Button
                           type="button"
                           size="sm"
                           variant="ghost"
-                          icon="cloud_upload"
-                          onClick={() => void onSaveToAccount()}
+                          disabled={leavingBusy}
+                          onClick={() => setLeavingPrompt(false)}
                         >
-                          {t('room.saveToAccount')}
+                          {t('common.cancel')}
                         </Button>
-                      )}
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="dangerGhost"
-                        icon="logout"
-                        onClick={() => void onLeaveRoom()}
-                      >
-                        {t('room.leave')}
-                      </Button>
+                      </div>
                     </div>
-                  </>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-ink">
+                        <span className="inline-block h-2 w-2 rounded-full bg-lime" />
+                        {t('room.status.connected')}
+                        <span className="text-faint">·</span>
+                        <span className="text-muted">
+                          {t('room.peers', { count: room.peers.length })}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" size="sm" icon="link" onClick={onCopyLink}>
+                          {t('room.copyLink')}
+                        </Button>
+                        {account.user && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            icon="cloud_upload"
+                            onClick={() => void onSaveToAccount()}
+                          >
+                            {t('room.saveToAccount')}
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="dangerGhost"
+                          icon="logout"
+                          onClick={() => void onLeaveRoom()}
+                        >
+                          {t('room.leave')}
+                        </Button>
+                      </div>
+                    </>
+                  )
                 ) : (
                   <>
                     <div className="flex flex-wrap gap-2">
@@ -1050,7 +1165,7 @@ export function SettingsPage() {
                             </div>
                             <div className="mt-0.5 text-[11px] text-faint">
                               {t('trash.deletedAt', {
-                                date: new Intl.DateTimeFormat(undefined, {
+                                date: new Intl.DateTimeFormat(locale, {
                                   dateStyle: 'medium',
                                   timeStyle: 'short',
                                 }).format(entry.deletedAt),
@@ -1062,6 +1177,9 @@ export function SettingsPage() {
                               type="button"
                               size="sm"
                               icon="restore"
+                              aria-label={t('trash.restoreAria', {
+                                name: entry.label || t('trash.untitled'),
+                              })}
                               onClick={() => restoreTrashItem(entry.id)}
                             >
                               {t('trash.restore')}
@@ -1071,8 +1189,20 @@ export function SettingsPage() {
                               size="sm"
                               variant="dangerGhost"
                               icon="delete_forever"
-                              aria-label={t('trash.deleteForever')}
-                              onClick={() => purgeTrashItem(entry.id)}
+                              aria-label={t('trash.deleteForeverAria', {
+                                name: entry.label || t('trash.untitled'),
+                              })}
+                              onClick={() => {
+                                const name = entry.label || t('trash.untitled');
+                                setConfirmConfig({
+                                  open: true,
+                                  title: t('trash.deleteForever'),
+                                  message: t('trash.confirmDeleteForever', { name }),
+                                  confirmLabel: t('trash.deleteForever'),
+                                  variant: 'danger',
+                                  onConfirm: () => purgeTrashItem(entry.id),
+                                });
+                              }}
                             />
                           </div>
                         </div>
@@ -1128,7 +1258,7 @@ export function SettingsPage() {
                         >
                           <span className="text-xs font-semibold text-muted">
                             {t('account.backupDate', {
-                              date: new Intl.DateTimeFormat(undefined, {
+                              date: new Intl.DateTimeFormat(locale, {
                                 dateStyle: 'medium',
                                 timeStyle: 'short',
                               }).format(backup.createdAt),

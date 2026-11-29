@@ -87,27 +87,32 @@ export class FirestoreRoomRepository implements RoomRepository {
     beat();
     const heartbeat = window.setInterval(beat, HEARTBEAT_MS);
 
+    let latestPeers: Peer[] = [];
+    const emitFreshPeers = () => {
+      const now = Date.now();
+      handlers.onPeers(latestPeers.filter((peer) => now - peer.lastSeen < STALE_MS));
+    };
+
     const unsubscribePresence = onSnapshot(
       collection(db, 'rooms', roomId, 'presence'),
       (snapshot) => {
         const now = Date.now();
-        const peers: Peer[] = snapshot.docs
-          .map((entry) => {
-            const data = entry.data();
-            const ts = data.lastSeen as { toMillis?: () => number } | null;
-            const lastSeen = ts?.toMillis ? ts.toMillis() : now;
-            return {
-              clientId: entry.id,
-              name: typeof data.name === 'string' ? data.name : 'Guest',
-              color: typeof data.color === 'string' ? data.color : '#888',
-              lastSeen,
-            };
-          })
-          .filter((peer) => now - peer.lastSeen < STALE_MS);
-        handlers.onPeers(peers);
+        latestPeers = snapshot.docs.map((entry) => {
+          const data = entry.data();
+          const ts = data.lastSeen as { toMillis?: () => number } | null;
+          const lastSeen = ts?.toMillis ? ts.toMillis() : now;
+          return {
+            clientId: entry.id,
+            name: typeof data.name === 'string' ? data.name : 'Guest',
+            color: typeof data.color === 'string' ? data.color : '#888',
+            lastSeen,
+          };
+        });
+        emitFreshPeers();
       },
       handlers.onError,
     );
+    const expiryTimer = window.setInterval(emitFreshPeers, HEARTBEAT_MS);
 
     const onUnload = () => void deleteDoc(presenceRef).catch(() => {});
     const onVisibility = () => {
@@ -131,6 +136,7 @@ export class FirestoreRoomRepository implements RoomRepository {
         plan.disconnect();
         unsubscribePresence();
         window.clearInterval(heartbeat);
+        window.clearInterval(expiryTimer);
         if (pushTimer !== undefined) window.clearTimeout(pushTimer);
         window.removeEventListener('beforeunload', onUnload);
         window.removeEventListener('pagehide', onUnload);

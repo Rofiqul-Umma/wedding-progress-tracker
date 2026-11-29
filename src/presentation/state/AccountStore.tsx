@@ -131,6 +131,26 @@ function mapAuthError(error: unknown): AccountError {
   return configuration ? 'configuration' : 'generic';
 }
 
+function hasAnyPlanContent(state: PlanState): boolean {
+  return (
+    state.vendors.length > 0 ||
+    state.budget.length > 0 ||
+    state.tasks.length > 0 ||
+    state.seserahan.length > 0 ||
+    state.shopping.length > 0 ||
+    state.contacts.length > 0 ||
+    (state.guests ?? []).length > 0 ||
+    (state.trash ?? []).length > 0 ||
+    Boolean(state.wedding.date) ||
+    Boolean(state.wedding.venue) ||
+    Number(state.wedding.budget) > 0 ||
+    Boolean(state.wedding.avatar1) ||
+    Boolean(state.wedding.avatar2) ||
+    (state.wedding.p1 !== '' && state.wedding.p1 !== 'Partner 1') ||
+    (state.wedding.p2 !== '' && state.wedding.p2 !== 'Partner 2')
+  );
+}
+
 export function AccountProvider({
   children,
   override,
@@ -197,7 +217,7 @@ export function AccountProvider({
         if (isFirst) {
           firstSnapshot = false;
           if (!backups.setProvenance(account.uid, state)) {
-            connected?.disconnect();
+            disconnect();
             setError('backupFailed');
             setStatus('error');
             return;
@@ -236,7 +256,7 @@ export function AccountProvider({
         applySnapshot(state);
       }
     },
-    [],
+    [disconnect],
   );
 
   const initialize = useCallback(
@@ -307,7 +327,7 @@ export function AccountProvider({
           return;
         }
 
-        if (decision === 'backupThenHydrate') {
+        if (decision === 'backupThenHydrate' && hasAnyPlanContent(local)) {
           const result = backups.saveBeforeCloud(account.uid, local);
           setBackupList(backups.list());
           if (!result.ok) {
@@ -324,7 +344,9 @@ export function AccountProvider({
         setError(mapAuthError(reason));
         setStatus('error');
       } finally {
-        if (initializingRef.current === account.uid) initializingRef.current = null;
+        if (generation === generationRef.current && initializingRef.current === account.uid) {
+          initializingRef.current = null;
+        }
       }
     },
     [connect, disconnect],
@@ -391,11 +413,45 @@ export function AccountProvider({
       unsubProfile = firebase.subscribeUserProfile(activeUid, (profile) => {
         if (!alive || !profile) return;
         if (profile.status !== currentStatus || profile.role !== currentRole) {
-          void firebase.refreshCurrentAccountUser().then((refreshed) => {
-            if (!alive) return;
-            const resolvedStatus = profile.status !== 'active' ? profile.status : refreshed?.status;
-            const blocked = resolvedStatus ? blockedStatusFromUserStatus(resolvedStatus) : null;
-            if (blocked) {
+          const immediateBlocked = blockedStatusFromUserStatus(profile.status);
+          if (immediateBlocked) {
+            ++generationRef.current;
+            initializingRef.current = null;
+            disconnect();
+            clearLocalSessionPlan();
+            userRef.current = null;
+            setUser(null);
+            setActiveRoomId(null);
+            setPendingUsersCount(0);
+            setStatus(immediateBlocked);
+            void firebase.signOutUser().catch(() => {});
+            return;
+          }
+          void firebase
+            .refreshCurrentAccountUser()
+            .then((refreshed) => {
+              if (!alive) return;
+              const blocked = refreshed ? blockedStatusFromUserStatus(refreshed.status) : null;
+              if (blocked) {
+                ++generationRef.current;
+                initializingRef.current = null;
+                disconnect();
+                clearLocalSessionPlan();
+                userRef.current = null;
+                setUser(null);
+                setActiveRoomId(null);
+                setPendingUsersCount(0);
+                setStatus(blocked);
+                void firebase.signOutUser().catch(() => {});
+                return;
+              }
+              if (refreshed) {
+                userRef.current = refreshed;
+                setUser(refreshed);
+              }
+            })
+            .catch(() => {
+              if (!alive) return;
               ++generationRef.current;
               initializingRef.current = null;
               disconnect();
@@ -404,15 +460,9 @@ export function AccountProvider({
               setUser(null);
               setActiveRoomId(null);
               setPendingUsersCount(0);
-              setStatus(blocked);
+              setStatus('signedOut');
               void firebase.signOutUser().catch(() => {});
-              return;
-            }
-            if (refreshed) {
-              userRef.current = refreshed;
-              setUser(refreshed);
-            }
-          });
+            });
         }
       });
     });
@@ -481,7 +531,7 @@ export function AccountProvider({
     async (displayName: string, email: string, password: string): Promise<RegisterResponse> => {
       return registerUser({ displayName, email, password });
     },
-    [],
+    [disconnect],
   );
 
   const sendPasswordReset = useCallback(async (email: string): Promise<void> => {
@@ -496,15 +546,30 @@ export function AccountProvider({
       const { firebase } = await loadAccount();
       await firebase.changeUserPassword(currentPassword, newPassword);
     },
-    [],
+    [disconnect],
   );
 
   const signOutAccount = useCallback(async () => {
+    const signingOutUid = userRef.current?.uid ?? null;
     ++generationRef.current;
     initializingRef.current = null;
     disconnect();
     clearLocalSessionPlan();
     try {
+      if (signingOutUid) {
+        let pushToken: string | null = null;
+        try {
+          pushToken = localStorage.getItem('evermore.v2.pushToken');
+        } catch {
+          pushToken = null;
+        }
+        const { unregisterPushToken } = await import('@infrastructure/firebase/messaging');
+        await unregisterPushToken(
+          pushToken,
+          { accountUid: signingOutUid, roomId: null },
+          false,
+        ).catch(() => {});
+      }
       const { firebase } = await loadAccount();
       await firebase.signOutUser();
     } finally {

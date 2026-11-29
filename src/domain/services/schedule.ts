@@ -6,10 +6,25 @@ import type { BudgetItem, Task, Wedding } from '@domain/entities/types';
  *
  * `now` is injectable so the logic stays pure and testable.
  */
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
 export function daysUntil(dateStr: string, now: Date = new Date()): number | null {
-  if (!dateStr) return null;
-  const t = new Date(dateStr + 'T00:00:00');
+  if (typeof dateStr !== 'string') return null;
+  const match = ISO_DATE_RE.exec(dateStr.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const t = new Date(year, month - 1, day);
+  if (
+    t.getFullYear() !== year ||
+    t.getMonth() !== month - 1 ||
+    t.getDate() !== day
+  ) {
+    return null;
+  }
   const n = new Date(now);
+  if (Number.isNaN(n.getTime())) return null;
   n.setHours(0, 0, 0, 0);
   return Math.round((t.getTime() - n.getTime()) / 86400000);
 }

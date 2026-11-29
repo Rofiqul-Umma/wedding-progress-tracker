@@ -84,8 +84,10 @@ export function parseAvatar(raw: string | undefined): AvatarChoice | null {
   const [id] = trimmed.split(':').map((p) => p.trim());
   if (!id) return null;
   if (isFace(id)) return { face: id };
-  const legacy = LEGACY_FACES[id];
-  return legacy ? { face: legacy } : null;
+  if (Object.hasOwn(LEGACY_FACES, id)) {
+    return { face: LEGACY_FACES[id] };
+  }
+  return null;
 }
 
 export function serializeAvatar(choice: AvatarChoice): string {

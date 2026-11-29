@@ -533,4 +533,68 @@ describe('Auth & Admin API handlers', () => {
     );
     expect(blockedRes.status).toBe(403);
   });
+
+  it('rejects deleted or disabled accounts with active claims on /api/auth/record-login', async () => {
+    const store: FakeStore = {
+      authUsers: new Map([
+        [
+          'disabled-user',
+          {
+            uid: 'disabled-user',
+            email: 'disabled@example.com',
+            displayName: 'Disabled',
+            disabled: true,
+            claims: JSON.stringify({ role: 'user', status: 'active' }),
+          },
+        ],
+        [
+          'deleted-profile-user',
+          {
+            uid: 'deleted-profile-user',
+            email: 'deleted@example.com',
+            displayName: 'Deleted',
+            disabled: false,
+            claims: JSON.stringify({ role: 'user', status: 'active' }),
+          },
+        ],
+      ]),
+      profiles: new Map(),
+      auditLogs: [],
+    };
+    const fakeFetch = createFakeFetch(store);
+
+    const disabledToken = await signIdToken({
+      sub: 'disabled-user',
+      email: 'disabled@example.com',
+      provider: 'password',
+      role: 'user',
+      status: 'active',
+    });
+    const disabledRes = await handleRecordLoginRequest(
+      new Request('https://localhost/api/auth/record-login', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${disabledToken}` },
+      }),
+      fakeFetch,
+    );
+    expect(disabledRes.status).toBe(403);
+    expect(store.profiles.has('disabled-user')).toBe(false);
+
+    const deletedProfileToken = await signIdToken({
+      sub: 'deleted-profile-user',
+      email: 'deleted@example.com',
+      provider: 'password',
+      role: 'user',
+      status: 'active',
+    });
+    const deletedRes = await handleRecordLoginRequest(
+      new Request('https://localhost/api/auth/record-login', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${deletedProfileToken}` },
+      }),
+      fakeFetch,
+    );
+    expect(deletedRes.status).toBe(403);
+    expect(store.profiles.has('deleted-profile-user')).toBe(false);
+  });
 });

@@ -286,4 +286,25 @@ describe('migrate', () => {
       'digital',
     ]);
   });
+
+  it('strips null and malformed non-object items from collections without throwing', () => {
+    const s = migrate({
+      vendors: [null, 'bad', 42, { id: 'v1', name: 'Valid Vendor' }],
+      budget: [null, [], { id: 'b1', item: 'Deposit', actual: 100 }],
+      tasks: [undefined, false, { id: 't1', title: 'Valid Task' }],
+      seserahan: [null, { id: 'e1', name: 'Tray' }],
+      shopping: [null, { id: 's1', name: 'Ring' }],
+      contacts: [null, { id: 'c1', name: 'Coordinator' }],
+      guests: [null, { id: 'g1', name: 'Guest' }],
+      trash: [null, { id: 'tr1', collection: 'tasks', item: null }],
+    });
+    expect(s.vendors.map((v) => v.name)).toEqual(['Valid Vendor']);
+    expect(s.budget.map((b) => b.item)).toEqual(['Deposit']);
+    expect(s.tasks.map((t) => t.title)).toEqual(['Valid Task']);
+    expect(s.seserahan.map((e) => e.name)).toEqual(['Tray']);
+    expect(s.shopping.map((i) => i.name)).toEqual(['Ring']);
+    expect(s.contacts.map((c) => c.name)).toEqual(['Coordinator']);
+    expect(s.guests.map((g) => g.name)).toEqual(['Guest']);
+    expect(s.trash).toEqual([]);
+  });
 });

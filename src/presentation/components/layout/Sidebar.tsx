@@ -61,7 +61,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   return (
-    <div className="flex h-full flex-col px-[18px] pb-5 pt-[26px]">
+    <div className="flex min-h-full flex-col px-[18px] pb-5 pt-[26px]">
       <div className="flex px-2 pb-[26px]">
         <BrandLockup />
       </div>
@@ -74,6 +74,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               key={p.id}
               type="button"
               onClick={() => navTo(p.id)}
+              aria-current={active ? 'page' : undefined}
               className={cn(
                 'flex w-full items-center gap-3 rounded-xl px-3.5 py-[11px] text-left text-sm font-semibold transition-colors duration-150 ease-planner',
                 active
@@ -154,7 +155,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 /** Fixed navigation rail shown on wide viewports. */
 export function Sidebar() {
   return (
-    <aside className="w-[232px] flex-none border-r border-line max-[860px]:hidden print:hidden">
+    <aside className="w-[232px] flex-none overflow-y-auto border-r border-line pl-[var(--sa-left)] pt-[var(--sa-top)] pb-[var(--sa-bottom)] max-[860px]:hidden print:hidden">
       <SidebarContent />
     </aside>
   );

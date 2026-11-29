@@ -7,16 +7,21 @@ import type {
 } from '@domain/entities/types';
 import { effectiveSeserahanStatus } from '@domain/services/progress';
 
+function finite(val: unknown): number {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : 0;
+}
+
 /** Total actually spent across all budget items. */
 export function spent(budget: BudgetItem[]): number {
-  return budget.reduce((a, b) => a + (+b.actual || 0), 0);
+  return budget.reduce((a, b) => a + finite(b.actual), 0);
 }
 
 /** Sum of a vendor's quote line items, or null when it has none. */
 export function vendorItemsTotal(v: Vendor): number | null {
   const items = v.items ?? [];
   if (!items.length) return null;
-  return items.reduce((a, i) => a + (+i.price || 0) * Math.max(1, +i.qty || 1), 0);
+  return items.reduce((a, i) => a + finite(i.price) * Math.max(1, finite(i.qty) || 1), 0);
 }
 
 /**
@@ -25,7 +30,7 @@ export function vendorItemsTotal(v: Vendor): number | null {
  * keeps the hand-entered value.
  */
 export function effectiveVendorCost(v: Vendor): number {
-  return vendorItemsTotal(v) ?? (+v.cost || 0);
+  return vendorItemsTotal(v) ?? finite(v.cost);
 }
 
 /** One vendor with money already paid, and how much. */
@@ -151,9 +156,10 @@ export function budgetUsedPct(
   seserahan: SeserahanItem[] = [],
 ): number {
   const tb = totalBudget(wedding);
-  return tb > 0
-    ? Math.min(100, Math.round((totalSpent(budget, vendors, shopping, seserahan) / tb) * 100))
-    : 0;
+  if (tb <= 0) return 0;
+  const pct = Math.round((totalSpent(budget, vendors, shopping, seserahan) / tb) * 100);
+  if (!Number.isFinite(pct)) return 0;
+  return Math.max(0, Math.min(100, pct));
 }
 
 /** Sum of all vendor costs (money committed). */
@@ -181,15 +187,19 @@ export function categoryRollup(
   shopping: ShoppingItem[] = [],
   seserahan: SeserahanItem[] = [],
 ): CategoryRollup[] {
-  const cats: Record<string, { act: number; est: number }> = {};
+  const cats = new Map<string, { act: number; est: number }>();
   const bump = (category: string, actual: number, estimated = 0) => {
     const k = category || 'Other';
-    cats[k] = cats[k] || { act: 0, est: 0 };
-    cats[k].act += actual;
-    cats[k].est += estimated;
+    let entry = cats.get(k);
+    if (!entry) {
+      entry = { act: 0, est: 0 };
+      cats.set(k, entry);
+    }
+    entry.act += finite(actual);
+    entry.est += finite(estimated);
   };
   for (const b of budget) {
-    bump(b.category, +b.actual || 0, +b.estimated || 0);
+    bump(b.category, finite(b.actual), finite(b.estimated));
   }
   for (const e of paidVendorEntries(vendors)) {
     bump(e.vendor.category, e.amount);
@@ -200,7 +210,7 @@ export function categoryRollup(
   for (const s of paidSeserahanItems(seserahan)) {
     bump(s.category, seserahanCost(s));
   }
-  return Object.entries(cats)
+  return Array.from(cats.entries())
     .map(([name, c]) => ({
       name,
       actual: c.act,

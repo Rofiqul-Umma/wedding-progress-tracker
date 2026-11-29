@@ -24,7 +24,7 @@ const VARIANTS: Record<Variant, string> = {
   dangerGhost:
     'border-bad/25 bg-transparent text-bad hover:bg-bad-soft',
   danger:
-    'border-bad bg-bad text-white hover:opacity-90 hover:-translate-y-px hover:shadow-md',
+    'border-bad-fill bg-bad-fill text-white hover:opacity-90 hover:-translate-y-px hover:shadow-md',
 };
 
 export function Button({

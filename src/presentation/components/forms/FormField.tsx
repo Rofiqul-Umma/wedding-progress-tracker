@@ -132,46 +132,57 @@ function ImageField({ field, value, onValue }: SubFieldProps) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   async function pick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setError('');
     setBusy(true);
     try {
       const dataUrl = await readImageCompressed(file);
       onValue(field.name, dataUrl);
+    } catch {
+      setError(t('forms.common.readFail'));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="flex items-center gap-3">
-      {value && (
-        <img
-          src={value}
-          alt=""
-          className="h-14 w-14 flex-none rounded-xl border border-line-2 object-cover"
-        />
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={ATTACH_BTN} onClick={() => inputRef.current?.click()}>
-          <Icon name={value ? 'image' : 'add_photo_alternate'} size={17} />
-          {busy ? t('forms.common.working') : value ? t('forms.common.replaceImage') : t('forms.common.addImage')}
-        </button>
+    <div className="grid gap-1.5">
+      <div className="flex items-center gap-3">
         {value && (
-          <button
-            type="button"
-            className={cn(ATTACH_BTN, 'text-bad')}
-            onClick={() => onValue(field.name, '')}
-          >
-            <Icon name="close" size={17} />
-            {t('forms.common.remove')}
-          </button>
+          <img
+            src={value}
+            alt=""
+            className="h-14 w-14 flex-none rounded-xl border border-line-2 object-cover"
+          />
         )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={ATTACH_BTN} onClick={() => inputRef.current?.click()}>
+            <Icon name={value ? 'image' : 'add_photo_alternate'} size={17} />
+            {busy ? t('forms.common.working') : value ? t('forms.common.replaceImage') : t('forms.common.addImage')}
+          </button>
+          {value && (
+            <button
+              type="button"
+              className={cn(ATTACH_BTN, 'text-bad')}
+              onClick={() => onValue(field.name, '')}
+            >
+              <Icon name="close" size={17} />
+              {t('forms.common.remove')}
+            </button>
+          )}
+        </div>
+        <input ref={inputRef} type="file" accept="image/*" hidden onChange={pick} />
       </div>
-      <input ref={inputRef} type="file" accept="image/*" hidden onChange={pick} />
+      {error && (
+        <span className="text-xs font-medium text-bad" role="alert">
+          {error}
+        </span>
+      )}
     </div>
   );
 }
@@ -224,7 +235,7 @@ function ChecklistField({ field, value, onValue }: SubFieldProps) {
             aria-label={t('forms.seserahan.contentsRemove', { name: row.name })}
             title={t('forms.common.remove')}
             onClick={() => write(rows.filter((r) => r.id !== row.id))}
-            className="grid h-[42px] w-[42px] flex-none place-items-center rounded-xl border border-line-2 bg-panel text-muted transition-colors hover:bg-white hover:text-bad"
+            className="grid h-[42px] w-[42px] flex-none place-items-center rounded-xl border border-line-2 bg-panel text-muted transition-colors hover:bg-bad-soft hover:text-bad"
           >
             <Icon name="close" size={17} />
           </button>
@@ -308,7 +319,7 @@ function LineItemsField({ field, value, onValue }: SubFieldProps) {
             aria-label={t('forms.vendor.itemsRemove', { name: row.name })}
             title={t('forms.common.remove')}
             onClick={() => write(rows.filter((r) => r.id !== row.id))}
-            className="grid h-[42px] w-[42px] flex-none place-items-center rounded-xl border border-line-2 bg-panel text-muted transition-colors hover:bg-white hover:text-bad"
+            className="grid h-[42px] w-[42px] flex-none place-items-center rounded-xl border border-line-2 bg-panel text-muted transition-colors hover:bg-bad-soft hover:text-bad"
           >
             <Icon name="close" size={17} />
           </button>
@@ -381,7 +392,7 @@ function IconField({
       className={cn(
         'grid h-[42px] w-[42px] place-items-center rounded-xl border-2 transition-colors',
         selected
-          ? 'border-lime bg-lime text-ink'
+          ? 'border-lime bg-lime text-on-lime'
           : 'border-line-2 bg-panel text-muted hover:border-ink hover:text-ink',
       )}
     >
@@ -457,7 +468,7 @@ function IconField({
 }
 
 /** Sentinel option value that swaps the dropdown for a free-text box. */
-const CAT_NEW = ' new';
+const CAT_NEW = '__evermore_new_cat__';
 
 /**
  * Category picker: a dropdown of suggestions with an "add new" escape hatch.

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '@presentation/components/ui/Icon';
 import { ProgressBar } from '@presentation/components/ui/ProgressBar';
 import { usePlan } from '@presentation/state/PlanStore';
+import { useNav } from '@presentation/state/NavStore';
 import { useFormat } from '@presentation/hooks/useFormat';
 import { daysUntil } from '@domain/services/schedule';
 import {
@@ -28,31 +29,26 @@ interface CardProps {
   value: string;
   bar?: { value: number; color: string };
   sub: string;
+  onClick?: () => void;
 }
 
-function OverviewCard({ hero, icon, label, value, bar, sub }: CardProps) {
-  return (
-    <div
-      className={cn(
-        'flex min-w-0 flex-col gap-[9px] rounded-card border p-4 shadow-sm',
-        hero ? 'border-lime bg-lime' : 'border-line bg-app',
-        // Compact mode: the four metric cards pair up two-across, so only the
-        // hero still spans the full width.
-        'max-[560px]:gap-1.5 max-[560px]:p-3',
-        hero && 'max-[560px]:col-span-2',
-      )}
-    >
+function OverviewCard({ hero, icon, label, value, bar, sub, onClick }: CardProps) {
+  const classes = cn(
+    'flex min-w-0 flex-col gap-[9px] rounded-card border p-4 text-left shadow-sm',
+    hero ? 'border-lime bg-lime' : 'border-line bg-app',
+    onClick && 'transition-transform hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink',
+    'max-[560px]:gap-1.5 max-[560px]:p-3',
+    hero && 'max-[560px]:col-span-2',
+  );
+  const content = (
+    <>
       <div className="flex items-center gap-[9px] max-[560px]:gap-2">
         <span
           className={cn(
             'grid h-[30px] w-[30px] place-items-center rounded-[9px] max-[560px]:h-6 max-[560px]:w-6 max-[560px]:rounded-lg',
-            // The hero badge sits on the lime fill, which is identical in both
-            // themes — so both the black wash and its ink stay put.
             hero ? 'bg-black/10 text-on-lime' : 'bg-panel text-ink',
           )}
         >
-          {/* Lucide writes width/height as attributes, which CSS overrides —
-              so the glyph can shrink with the badge without a second size. */}
           <Icon
             name={icon}
             size={18}
@@ -74,8 +70,6 @@ function OverviewCard({ hero, icon, label, value, bar, sub }: CardProps) {
           hero
             ? 'max-[560px]:text-[25px] max-[360px]:text-[22px]'
             : 'max-[560px]:text-[21px] max-[360px]:text-[17px]',
-          // Otherwise the hero number inherits `ink`, which inverts to near-white
-          // in dark mode and vanishes against the (unchanged) lime fill.
           hero && 'text-on-lime',
         )}
       >
@@ -90,13 +84,22 @@ function OverviewCard({ hero, icon, label, value, bar, sub }: CardProps) {
       >
         {sub}
       </div>
-    </div>
+    </>
   );
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={classes}>
+        {content}
+      </button>
+    );
+  }
+  return <div className={classes}>{content}</div>;
 }
 
 export function OverviewCards() {
   const { t } = useTranslation();
   const { state } = usePlan();
+  const { go } = useNav();
   const { money, date } = useFormat();
   const { wedding, budget, vendors, tasks, seserahan, shopping } = state;
 
@@ -129,6 +132,7 @@ export function OverviewCards() {
       label={t('overview.countdown')}
       value={countdown}
       sub={wedding.date ? date(wedding.date) : t('overview.addDate')}
+      onClick={() => go('settings')}
     />,
     <OverviewCard
       key="budget"

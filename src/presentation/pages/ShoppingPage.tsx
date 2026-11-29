@@ -22,9 +22,10 @@ import {
   useCategoryFilterOptions,
 } from '@presentation/hooks/useCategoryLabel';
 import { shopBought, shopPct } from '@domain/services/progress';
-import { shoppingPaid } from '@domain/services/budget';
+import { shoppingLineTotal, shoppingPaid } from '@domain/services/budget';
 import { SHOP_ORDER, categoryColor } from '@domain/value-objects/status';
 import { itemIcon } from '@domain/value-objects/icons';
+import { safeExternalUrl } from '@presentation/lib/safeUrl';
 import type { ShoppingStatus } from '@domain/value-objects/status';
 import type { ShoppingItem } from '@domain/entities/types';
 
@@ -112,14 +113,14 @@ export function ShoppingPage() {
 
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5 max-[560px]:mb-2 max-[560px]:flex-col max-[560px]:items-stretch max-[560px]:gap-2">
         <SegmentedFilter options={segments} value={filter} onChange={setFilter} />
-        <div className="flex flex-1 items-center justify-end gap-3 max-[560px]:w-full max-[560px]:justify-between max-[560px]:gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-3 max-[560px]:w-full max-[560px]:justify-between max-[560px]:gap-2.5">
           <Select
             id="shoppingCategoryFilter"
             variant="compact"
             value={categoryFilter}
             aria-label={t('common.filterCategoryAria')}
             options={categoryOptions}
-            containerClassName="max-[560px]:flex-1"
+            containerClassName="max-[560px]:flex-1 max-[560px]:min-w-0"
             onChange={(e) => setCategoryFilter(e.target.value)}
           />
           <div className="flex min-w-[140px] flex-[0_1_220px] items-center gap-2.5 max-[560px]:min-w-[84px] max-[560px]:flex-[0_0_96px] max-[560px]:gap-2">
@@ -129,32 +130,36 @@ export function ShoppingPage() {
         </div>
       </div>
 
-      {groups.map((g) => (
-        <div key={g.key}>
-          <h3 className="mb-1 mt-5 text-base font-bold">
-            {g.label}
-            <span className="ml-1 inline-grid h-5 min-w-[20px] place-items-center rounded-full bg-panel px-1.5 align-middle text-[11px] font-bold text-muted">
-              {g.rows.length}
-            </span>
-          </h3>
-          {g.rows.length ? (
-            <Card>
-              {g.rows.map((item) => (
-                <ShoppingRow
-                  key={item.id}
-                  item={item}
-                  onCycle={() => cycleShopping(item.id)}
-                  onOpen={() => openPreview({ kind: 'shopping', id: item.id })}
-                  onEdit={() => openForm(shoppingForm(item))}
-                  onDelete={() => deleteShopping(item.id)}
-                />
-              ))}
-            </Card>
-          ) : (
-            <EmptyRow>{t('shopping.nothingStage')}</EmptyRow>
-          )}
-        </div>
-      ))}
+      {filter === 'all' && groups.every((g) => g.rows.length === 0) ? (
+        <EmptyRow>{t('shopping.nothingStage')}</EmptyRow>
+      ) : (
+        groups.map((g) => (
+          <div key={g.key}>
+            <h3 className="mb-1 mt-5 text-base font-bold">
+              {g.label}
+              <span className="ml-1 inline-grid h-5 min-w-[20px] place-items-center rounded-full bg-panel px-1.5 align-middle text-[11px] font-bold text-muted">
+                {g.rows.length}
+              </span>
+            </h3>
+            {g.rows.length ? (
+              <Card>
+                {g.rows.map((item) => (
+                  <ShoppingRow
+                    key={item.id}
+                    item={item}
+                    onCycle={() => cycleShopping(item.id)}
+                    onOpen={() => openPreview({ kind: 'shopping', id: item.id })}
+                    onEdit={() => openForm(shoppingForm(item))}
+                    onDelete={() => deleteShopping(item.id)}
+                  />
+                ))}
+              </Card>
+            ) : (
+              <EmptyRow>{t('shopping.nothingStage')}</EmptyRow>
+            )}
+          </div>
+        ))
+      )}
     </>
   );
 }
@@ -172,13 +177,24 @@ function ShoppingRow({ item, onCycle, onOpen, onEdit, onDelete }: ShoppingRowPro
   const { money } = useFormat();
   const catLabel = useCategoryLabel();
   const color = categoryColor(item.category);
-  const meta = [catLabel(item.category) || t('shopping.item'), item.store, item.notes]
+  const qty = Math.max(1, +item.qty || 1);
+  const meta = [
+    qty > 1 ? `×${qty}` : '',
+    catLabel(item.category) || t('shopping.item'),
+    item.store,
+    item.notes,
+  ]
     .filter(Boolean)
     .join(' · ');
-  const lineTotal = (+item.price || 0) * (+item.qty || 1);
+  const lineTotal = shoppingLineTotal(item);
+  const safeUrl = safeExternalUrl(item.url);
 
   return (
-    <Row onActivate={onOpen} activateLabel={t('preview.viewAria', { name: item.name })}>
+    <Row
+      onActivate={onOpen}
+      activateLabel={t('preview.viewAria', { name: item.name })}
+      className="max-[380px]:flex-wrap"
+    >
       {item.image ? (
         <img
           src={item.image}
@@ -191,13 +207,17 @@ function ShoppingRow({ item, onCycle, onOpen, onEdit, onDelete }: ShoppingRowPro
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5 truncate text-[14.5px] font-bold">
           <span className="truncate">{item.name}</span>
-          {(+item.qty || 1) > 1 && <Chip variant="gray">×{+item.qty}</Chip>}
+          {qty > 1 && (
+            <Chip variant="gray" className="max-[420px]:hidden">
+              ×{qty}
+            </Chip>
+          )}
         </div>
         <div className="mt-0.5 truncate text-[12.5px] text-muted">{meta}</div>
       </div>
-      {item.url && (
+      {safeUrl && (
         <a
-          href={item.url}
+          href={safeUrl}
           target="_blank"
           rel="noopener noreferrer"
           title={t('shopping.openLink')}
@@ -207,9 +227,9 @@ function ShoppingRow({ item, onCycle, onOpen, onEdit, onDelete }: ShoppingRowPro
           <Icon name="link" size={17} />
         </a>
       )}
-      <div className="flex-none text-right">
+      <div className="flex-none text-right max-[380px]:flex max-[380px]:basis-full max-[380px]:flex-wrap max-[380px]:items-center max-[380px]:justify-between max-[380px]:gap-1.5 max-[380px]:pl-[50px] max-[380px]:text-left">
         {lineTotal > 0 && (
-          <div className="mb-1 text-[14.5px] font-extrabold leading-none tnum">
+          <div className="mb-1 text-[14.5px] font-extrabold leading-none tnum max-[380px]:mb-0">
             {money(lineTotal)}
           </div>
         )}

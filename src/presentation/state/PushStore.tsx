@@ -122,10 +122,15 @@ export function PushProvider({ children }: { children: ReactNode }) {
   const accountUid = account.status === 'connected' ? account.user?.uid ?? null : null;
   const activeRoomId = room.status === 'connected' ? room.roomId : null;
   const prevRoomIdRef = useRef<string | null>(null);
+  const skipNextTokenRefreshRef = useRef(false);
 
   // Refresh FCM token on cold load if the user previously enabled push notifications.
   useEffect(() => {
     if (status !== 'enabled' || !pushEnabled) return;
+    if (skipNextTokenRefreshRef.current) {
+      skipNextTokenRefreshRef.current = false;
+      return;
+    }
     let alive = true;
     void import('@infrastructure/firebase/messaging')
       .then(({ requestPushToken }) => requestPushToken())
@@ -238,6 +243,9 @@ export function PushProvider({ children }: { children: ReactNode }) {
     function onSwMessage(event: MessageEvent) {
       const data = event.data as Record<string, unknown> | null;
       if (!data) return;
+      if (data.type !== 'evermore:navigate' && data.messageType !== 'notification-clicked') {
+        return;
+      }
       const targetPage =
         data.page ??
         (data.data && typeof data.data === 'object'
@@ -252,10 +260,12 @@ export function PushProvider({ children }: { children: ReactNode }) {
     return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
   }, [go]);
 
-  // Local daily browser notification fallback when notifications are enabled.
+  // Local daily browser notification fallback when notifications are enabled and user is authorized.
   useEffect(() => {
+    if (account.enabled && account.status !== 'connected') return;
     if (status !== 'enabled' || !supported || Notification.permission !== 'granted') return;
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     if (readStorage(LOCAL_NOTIF_DATE_KEY) === todayIso) return;
 
     const list = getNotifications(state);
@@ -285,7 +295,7 @@ export function PushProvider({ children }: { children: ReactNode }) {
     } catch {
       // Some mobile browsers only allow showNotification on a ServiceWorkerRegistration.
     }
-  }, [go, money, state, status, supported, t]);
+  }, [account.enabled, account.status, go, money, state, status, supported, t]);
 
   const enable = useCallback(async (): Promise<boolean> => {
     if (!supported) return false;
@@ -334,6 +344,7 @@ export function PushProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      skipNextTokenRefreshRef.current = true;
       setStatus('enabled');
       toast(t('notif.pushEnabledToast'));
       return true;

@@ -100,29 +100,26 @@ export function usePlanActions() {
     remove: (s: PlanState, id: string) => { state: PlanState; removed: T | null; index: number },
     id: string,
   ) {
-    let removedItem: T | null = null;
-    let removedIndex = -1;
+    const pre = remove(state, id);
+    if (!pre.removed) return;
+    const itemToRestore = pre.removed;
+    const indexToRestore = pre.index;
+
     setState((s) => {
       const r = remove(s, id);
       if (!r.removed) return s;
-      removedItem = r.removed;
-      removedIndex = r.index;
       return moveToTrash(r.state, collection, r.removed);
     });
 
-    if (removedItem) {
-      const itemToRestore = removedItem;
-      const indexToRestore = removedIndex;
-      const label = t(ENTITY_LABEL_KEY[collection]);
-      toast(t('toast.removed', { label }), {
-        icon: 'delete',
-        action: t('toast.undo'),
-        onAction: () => {
-          setState((s) => insertAndUntrash(s, collection, itemToRestore, indexToRestore));
-          toast(t('toast.restoredItem', { label }));
-        },
-      });
-    }
+    const label = t(ENTITY_LABEL_KEY[collection]);
+    toast(t('toast.removed', { label }), {
+      icon: 'delete',
+      action: t('toast.undo'),
+      onAction: () => {
+        setState((s) => insertAndUntrash(s, collection, itemToRestore, indexToRestore));
+        toast(t('toast.restoredItem', { label }));
+      },
+    });
   }
 
   function deleteShoppingAction(id: string) {

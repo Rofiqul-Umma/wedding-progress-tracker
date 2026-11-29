@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { cn } from '@presentation/lib/cn';
 import { Icon } from '@presentation/components/ui/Icon';
 import { Button } from '@presentation/components/ui/Button';
 import { BrandLockup } from '@presentation/components/ui/BrandLockup';
@@ -53,6 +54,7 @@ export function AuthPage() {
   const [resetEmail, setResetEmail] = useState('');
   const [resetBusy, setResetBusy] = useState(false);
   const [resetSent, setResetSent] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
 
   // Validation hooks (validate-after-interaction)
   const signInEmailError = validateEmail(signInEmail);
@@ -192,11 +194,29 @@ export function AuthPage() {
 
   async function handleForgotSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (validateEmail(resetEmail)) return;
+    setResetError(null);
+    setResetSent(false);
+    const err = validateEmail(resetEmail);
+    if (err) {
+      setResetError(t(err === 'required' ? 'auth.validation.emailRequired' : 'auth.validation.emailInvalid'));
+      return;
+    }
     setResetBusy(true);
     try {
-      await account.sendPasswordReset(resetEmail).catch(() => {});
+      await account.sendPasswordReset(resetEmail.trim());
       setResetSent(true);
+    } catch (err) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code.includes('user-not-found')) {
+        // Avoid email enumeration on missing accounts.
+        setResetSent(true);
+      } else {
+        const mapped = mapAuthErrorCode(err);
+        setResetError(t(`account.error.${mapped}`));
+      }
     } finally {
       setResetBusy(false);
     }
@@ -509,7 +529,7 @@ export function AuthPage() {
           )}
 
           {forgotMode ? (
-            <form onSubmit={(e) => void handleForgotSubmit(e)} className="grid gap-4">
+            <form onSubmit={(e) => void handleForgotSubmit(e)} noValidate className="grid gap-4">
               <div className="grid gap-1.5">
                 <label htmlFor="reset-email" className={LABEL}>
                   {t('auth.email')}
@@ -523,13 +543,22 @@ export function AuthPage() {
                   enterKeyHint="done"
                   required
                   value={resetEmail}
-                  onChange={(e) => setResetEmail(e.target.value)}
-                  className={CONTROL}
-                  aria-describedby="reset-email-hint"
+                  onChange={(e) => {
+                    setResetEmail(e.target.value);
+                    if (resetError) setResetError(null);
+                  }}
+                  aria-invalid={resetError ? 'true' : 'false'}
+                  className={cn(CONTROL, resetError && 'user-invalid-fallback')}
+                  aria-describedby={resetError ? 'reset-email-hint reset-email-err' : 'reset-email-hint'}
                 />
                 <span id="reset-email-hint" className="text-xs text-muted">
                   {t('auth.emailHint')}
                 </span>
+                {resetError && (
+                  <p id="reset-email-err" role="alert" className="text-xs font-medium text-bad">
+                    {resetError}
+                  </p>
+                )}
               </div>
               {resetSent && (
                 <div

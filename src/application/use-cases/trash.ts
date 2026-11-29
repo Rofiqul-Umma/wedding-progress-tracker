@@ -53,11 +53,21 @@ export function restoreFromTrash(
   const entry = trash.find((t) => t.id === trashId);
   if (!entry) return { state, restored: null };
 
+  const rawData = entry.data as unknown;
+  if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
+    return { state, restored: null };
+  }
+  const item = rawData as { id?: unknown };
+  if (typeof item.id !== 'string' || !item.id.trim()) {
+    return { state, restored: null };
+  }
+
   const nextTrash = trash.filter((t) => t.id !== trashId);
   const currentList = (state[entry.collection] ?? []) as unknown as Array<{ id: string }>;
-  const item = entry.data as unknown as { id: string };
   const alreadyPresent = currentList.some((x) => x.id === item.id);
-  const nextList = alreadyPresent ? currentList : [...currentList, item];
+  const nextList = alreadyPresent
+    ? currentList
+    : [...currentList, item as { id: string }];
 
   return {
     state: {

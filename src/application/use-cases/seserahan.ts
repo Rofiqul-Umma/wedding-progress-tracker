@@ -54,7 +54,7 @@ export function cycleSeserahanStatus(state: PlanState, id: string): PlanState {
   return {
     ...state,
     seserahan: state.seserahan.map((i) =>
-      i.id === id && !i.contents.length
+      i.id === id && !(i.contents ?? []).length
         ? { ...i, status: nextSeserahanStatus(i.status) }
         : i,
     ),
@@ -73,7 +73,7 @@ export function toggleSeserahanContent(
       i.id === itemId
         ? {
             ...i,
-            contents: i.contents.map((c) =>
+            contents: (i.contents ?? []).map((c) =>
               c.id === contentId ? { ...c, done: !c.done } : c,
             ),
           }

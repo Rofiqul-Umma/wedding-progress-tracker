@@ -22,8 +22,8 @@ let pushedDepth = 0;
 let nextId = 1;
 let listening = false;
 let reconcileQueued = false;
-/** Set while we are the ones calling `history.go` — that popstate isn't a user Back. */
-let selfPop = false;
+/** Count of pending self-initiated `history.go(-n)` pops awaiting `popstate`. */
+let pendingSelfPops = 0;
 /** The URL the app considers real, independent of our throwaway entries. */
 let canonicalUrl: string | null = null;
 
@@ -44,9 +44,8 @@ function restoreUrl(): void {
 }
 
 function onPopState(): void {
-  if (selfPop) {
-    // Our own `go(-n)` landing. The entries are already gone from the stack.
-    selfPop = false;
+  if (pendingSelfPops > 0) {
+    pendingSelfPops = Math.max(0, pendingSelfPops - 1);
     restoreUrl();
     return;
   }
@@ -89,7 +88,7 @@ function scheduleReconcile(): void {
     } else if (want < pushedDepth) {
       const drop = pushedDepth - want;
       pushedDepth = want;
-      selfPop = true;
+      pendingSelfPops += 1;
       window.history.go(-drop);
     }
   });
@@ -127,7 +126,7 @@ export function resetBackDismiss(): void {
   entries = [];
   pushedDepth = 0;
   reconcileQueued = false;
-  selfPop = false;
+  pendingSelfPops = 0;
   canonicalUrl = null;
   if (listening && browser()) {
     window.removeEventListener('popstate', onPopState);

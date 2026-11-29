@@ -3,20 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from './Icon';
 import { useUi } from '@presentation/state/UiStore';
 import { useBackDismiss } from '@presentation/hooks/useBackDismiss';
+import { acquireOverlayLayer } from '@presentation/lib/overlayStack';
 import { dataUrlToBlob } from '@presentation/lib/dataUrl';
 import { downloadBlob } from '@presentation/lib/download';
 
-/**
- * Full-screen viewer for an inline image (task attachment, reference photo).
- *
- * Images are stored as `data:` URLs, which browsers refuse to open as a
- * top-level navigation — an `<a href="data:…" target="_blank">` yields a blank
- * tab. Showing the image in-app avoids navigation entirely, and the download
- * button routes through a Blob URL, which is not subject to that block.
- */
 export function ImageViewer() {
   const { image, closeImage } = useUi();
   const { t } = useTranslation();
+  const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   // Above the early return: the viewer opens on top of the preview dialog, so
@@ -25,17 +19,23 @@ export function ImageViewer() {
 
   useEffect(() => {
     if (!image) return;
-    const shell = document.getElementById('app-shell');
-    shell?.setAttribute('inert', '');
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const releaseLayer = acquireOverlayLayer(dialogRef.current);
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeImage();
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        closeImage();
+      }
     };
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
     const timer = window.setTimeout(() => closeRef.current?.focus(), 40);
     return () => {
       window.clearTimeout(timer);
-      document.removeEventListener('keydown', onKey);
-      shell?.removeAttribute('inert');
+      document.removeEventListener('keydown', onKey, true);
+      releaseLayer();
+      previouslyFocused?.focus?.();
     };
   }, [image, closeImage]);
 
@@ -46,12 +46,35 @@ export function ImageViewer() {
     if (blob) downloadBlob(blob, `${image.alt || 'image'}.jpg`, blob.type);
   };
 
+  const trapTab = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Tab' || !dialogRef.current) return;
+    const buttons = Array.from(
+      dialogRef.current.querySelectorAll<HTMLButtonElement>('button:not([disabled])'),
+    );
+    if (!buttons.length) return;
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    if (!dialogRef.current.contains(document.activeElement)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    } else if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label={image.alt}
-      className="backdrop-fade-in fixed inset-0 z-[110] grid place-items-center bg-scrim-strong backdrop-blur-[3px] pt-[calc(4.5rem+var(--sa-top))] pb-[calc(1.25rem+var(--sa-bottom))] pl-[calc(1.25rem+var(--sa-left))] pr-[calc(1.25rem+var(--sa-right))]"
+      tabIndex={-1}
+      onKeyDown={trapTab}
+      className="backdrop-fade-in fixed inset-0 z-[110] grid place-items-center bg-scrim-strong backdrop-blur-[3px] pt-[calc(4.5rem+var(--sa-top))] pb-[calc(1.25rem+var(--sa-bottom))] pl-[calc(1.25rem+var(--sa-left))] pr-[calc(1.25rem+var(--sa-right))] focus:outline-none"
       onClick={(e) => {
         if (e.target === e.currentTarget) closeImage();
       }}

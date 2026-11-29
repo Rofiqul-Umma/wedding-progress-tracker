@@ -13,6 +13,7 @@ import { useUi } from '@presentation/state/UiStore';
 import { useForms } from '@presentation/hooks/useForms';
 import { usePlanActions } from '@presentation/hooks/usePlanActions';
 import { categoryColor } from '@domain/value-objects/status';
+import { safeExternalUrl } from '@presentation/lib/safeUrl';
 import { cn } from '@presentation/lib/cn';
 
 export function ContactsPage() {
@@ -73,7 +74,7 @@ export function ContactsPage() {
 
   const visible = state.contacts
     .filter((c) => roleFilter === 'all' || (c.role?.trim() || '') === roleFilter)
-    .filter((c) => matches(`${c.name} ${c.role || ''}`));
+    .filter((c) => matches(`${c.name} ${c.role || ''} ${c.phone || ''} ${c.social || ''} ${c.notes || ''}`));
 
   return (
     <>
@@ -124,7 +125,7 @@ export function ContactsPage() {
                   deleteLabel={t('contacts.deleteAria', { name: c.name })}
                 />
               </div>
-              {(c.phone || c.social) && (
+              {(c.phone || safeExternalUrl(c.social)) && (
                 <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[12.5px] text-muted">
                   {c.phone && (
                     <a
@@ -135,21 +136,25 @@ export function ContactsPage() {
                       {c.phone}
                     </a>
                   )}
-                  {c.social && (
-                    <a
-                      href={/^https?:\/\//i.test(c.social) ? c.social : `https://${c.social}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-w-0 items-center gap-1.5 truncate hover:text-ink"
-                    >
-                      <Icon name="public" size={14} className="flex-none text-faint" />
-                      <span className="truncate">{c.social}</span>
-                    </a>
-                  )}
+                  {(() => {
+                    const safeSocial = safeExternalUrl(c.social);
+                    if (!safeSocial) return null;
+                    return (
+                      <a
+                        href={safeSocial}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-w-0 items-center gap-1.5 truncate hover:text-ink"
+                      >
+                        <Icon name="public" size={14} className="flex-none text-faint" />
+                        <span className="truncate">{c.social}</span>
+                      </a>
+                    );
+                  })()}
                 </div>
               )}
               {c.notes && (
-                <div className="mt-2 border-t border-line pt-2 text-[12px] text-faint line-clamp-1">
+                <div className="mt-2 break-words border-t border-line pt-2 text-[12px] text-faint">
                   {c.notes}
                 </div>
               )}

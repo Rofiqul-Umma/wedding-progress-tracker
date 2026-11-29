@@ -112,7 +112,8 @@ export function mapAuthErrorCode(error: unknown): MappedAuthError {
     code.includes('invalid-credential') ||
     code.includes('wrong-password') ||
     code.includes('user-not-found') ||
-    code.includes('invalid-email')
+    code.includes('invalid-email') ||
+    code.includes('invalid_email')
   ) {
     return 'invalidCredentials';
   }

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export interface FieldValidationOptions {
   hintId?: string;
@@ -11,7 +11,7 @@ export interface FieldValidationOptions {
  * - Tracks blur & submit attempts so errors stay hidden while typing initially.
  * - Starts every field with `aria-invalid="false"`.
  * - Links `errorId` into `aria-describedby` ONLY while invalid & visible.
- * - Applies `.user-invalid-fallback` / `.user-valid-fallback` when `:user-invalid` is unsupported.
+ * - Applies `.user-invalid-fallback` / `.user-valid-fallback` whenever validation feedback is shown.
  */
 export function useFieldValidation({ hintId, errorId, customError }: FieldValidationOptions) {
   const [interacted, setInteracted] = useState(false);
@@ -19,26 +19,20 @@ export function useFieldValidation({ hintId, errorId, customError }: FieldValida
   const [nativeInvalid, setNativeInvalid] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const supportsUserInvalid = useMemo(
-    () =>
-      typeof CSS !== 'undefined' &&
-      typeof CSS.supports === 'function' &&
-      CSS.supports('selector(:user-invalid)'),
-    [],
-  );
-
-  const evaluate = useCallback(
+  const syncValidity = useCallback(
     (el: HTMLInputElement | null) => {
       if (!el) return;
-      if (customError) {
-        el.setCustomValidity(customError);
-      } else {
-        el.setCustomValidity('');
-      }
+      el.setCustomValidity(customError || '');
       setNativeInvalid(!el.validity.valid);
     },
     [customError],
   );
+
+  // Re-sync ValidityState after every render where `customError` changes so fixes,
+  // language switches, or programmatic fills never lag by one keystroke.
+  useEffect(() => {
+    syncValidity(inputRef.current);
+  }, [syncValidity]);
 
   const showInvalid = (blurred || interacted) && (nativeInvalid || Boolean(customError));
   const showValid = (blurred || interacted) && !nativeInvalid && !customError;
@@ -57,26 +51,26 @@ export function useFieldValidation({ hintId, errorId, customError }: FieldValida
     'data-error': errorId,
     className: [
       'mwg-input',
-      !supportsUserInvalid && showInvalid ? 'user-invalid-fallback' : '',
-      !supportsUserInvalid && showValid ? 'user-valid-fallback' : '',
+      showInvalid ? 'user-invalid-fallback' : '',
+      showValid ? 'user-valid-fallback' : '',
     ]
       .filter(Boolean)
       .join(' '),
     onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
       setBlurred(true);
       setInteracted(true);
-      evaluate(e.currentTarget);
+      syncValidity(e.currentTarget);
     },
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
       setInteracted(true);
       if (blurred) {
-        evaluate(e.currentTarget);
+        syncValidity(e.currentTarget);
       }
     },
     onInvalid: (e: React.FormEvent<HTMLInputElement>) => {
       setBlurred(true);
       setInteracted(true);
-      evaluate(e.currentTarget);
+      syncValidity(e.currentTarget);
     },
   };
 
@@ -92,8 +86,8 @@ export function useFieldValidation({ hintId, errorId, customError }: FieldValida
   const markSubmitted = useCallback(() => {
     setBlurred(true);
     setInteracted(true);
-    evaluate(inputRef.current);
-  }, [evaluate]);
+    syncValidity(inputRef.current);
+  }, [syncValidity]);
 
   return {
     inputRef,

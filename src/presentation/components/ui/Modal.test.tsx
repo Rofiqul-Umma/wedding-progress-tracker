@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../../test/renderWithProviders';
 import { Modal } from './Modal';
@@ -93,5 +93,59 @@ describe('Modal with unsaved changes guard', () => {
 
     expect(submit).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps #app-shell inert when closing the stacked ConfirmModal over Modal', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const form = createMockForm();
+
+    renderWithProviders(
+      <>
+        <div id="app-shell">Background Shell</div>
+        <Modal form={form} onClose={onClose} />
+      </>,
+    );
+
+    const appShell = document.getElementById('app-shell') as HTMLElement;
+    expect(appShell).toHaveAttribute('inert');
+
+    await user.type(screen.getByLabelText(/name/i), ' Edited');
+    await user.click(screen.getByRole('button', { name: /cancel/i }));
+
+    const discardHeading = screen.getByText(/discard unsaved changes\?/i);
+    const confirmDialog = discardHeading.closest('[role="dialog"]') as HTMLElement;
+    expect(appShell).toHaveAttribute('inert');
+
+    // Keep editing: closes ConfirmModal, keeps Modal open and #app-shell still inert
+    await user.click(within(confirmDialog).getByRole('button', { name: /cancel/i }));
+    expect(screen.queryByText(/discard unsaved changes\?/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(appShell).toHaveAttribute('inert');
+  });
+
+  it('does not submit the modal form when pressing Enter on a button inside the form body', () => {
+    const onClose = vi.fn();
+    const submit = vi.fn((): true | string => true);
+    const form = createMockForm({
+      fields: [
+        { name: 'name', label: 'Name', type: 'text', value: 'Grand Ballroom' },
+        { name: 'icon', label: 'Icon', type: 'icon', value: 'church' },
+      ],
+      submit,
+    });
+
+    renderWithProviders(<Modal form={form} onClose={onClose} />);
+
+    const dialog = screen.getByRole('dialog');
+    const iconToggle = within(dialog)
+      .getAllByRole('button')
+      .find((b) => b.getAttribute('type') === 'button' && !/cancel/i.test(b.textContent ?? ''));
+    expect(iconToggle).toBeDefined();
+    iconToggle!.focus();
+    fireEvent.keyDown(iconToggle!, { key: 'Enter', bubbles: true });
+
+    expect(submit).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
