@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackDismiss } from '@presentation/hooks/useBackDismiss';
+import { useBottomSheetDrag } from '@presentation/hooks/useBottomSheetDrag';
 import { acquireOverlayLayer } from '@presentation/lib/overlayStack';
 import { cn } from '@presentation/lib/cn';
 
@@ -30,9 +31,16 @@ export function ModalShell({
 }: ModalShellProps) {
   const layerRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const handleRef = useRef<HTMLDivElement>(null);
   const pointerDownOnBackdrop = useRef(false);
 
   useBackDismiss(backDismissActive, onClose);
+  useBottomSheetDrag({
+    sheetRef: dialogRef,
+    backdropRef: layerRef,
+    handleRef,
+    onDismiss: onClose,
+  });
 
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null;
@@ -113,9 +121,13 @@ export function ModalShell({
         )}
       >
         <div
+          ref={handleRef}
+          data-sheet-handle=""
           aria-hidden="true"
-          className="mx-auto mt-2.5 hidden h-1 w-9 rounded-full bg-line-2 max-[560px]:block"
-        />
+          className="hidden max-[560px]:sticky max-[560px]:top-0 max-[560px]:z-20 max-[560px]:flex max-[560px]:cursor-grab max-[560px]:touch-none max-[560px]:justify-center max-[560px]:bg-app max-[560px]:pb-1.5 max-[560px]:pt-2.5 max-[560px]:active:cursor-grabbing"
+        >
+          <div className="h-1 w-9 rounded-full bg-line-2" />
+        </div>
         {children}
       </div>
     </div>
