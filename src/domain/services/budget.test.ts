@@ -17,8 +17,10 @@ import {
   vendorItemsTotal,
   effectiveVendorCost,
   shoppingPaid,
+  shoppingTotal,
   seserahanCost,
   seserahanPaid,
+  seserahanTotal,
   totalSpent,
   categoryRollup,
   maxCategoryValue,
@@ -359,5 +361,23 @@ describe('budget service', () => {
     expect(roll.map((c) => c.name)).toEqual(['__proto__', 'constructor']);
     expect(roll[0]).toMatchObject({ actual: 120, estimated: 100, over: true });
     expect(roll[1]).toMatchObject({ actual: 50, estimated: 200, over: false });
+  });
+
+  it('sums all shopping line totals and all gift tray costs regardless of status', () => {
+    const shopping = [
+      { price: 45, qty: 6, status: 'purchased' },
+      { price: 4, qty: 80, status: 'ordered' },
+      { price: 28, qty: 0, status: 'toBuy' },
+    ] as unknown as ShoppingItem[];
+    expect(shoppingTotal(shopping)).toBe(45 * 6 + 4 * 80 + 28 * 1);
+    expect(shoppingTotal([])).toBe(0);
+
+    const seserahan = [
+      { cost: 140, qty: 3, status: 'finished', contents: [] },
+      { cost: 320, qty: 1, status: 'onProgress', contents: [] },
+      { cost: NaN, qty: 1, status: 'pending', contents: [] },
+    ] as unknown as SeserahanItem[];
+    expect(seserahanTotal(seserahan)).toBe(460);
+    expect(seserahanTotal([])).toBe(0);
   });
 });

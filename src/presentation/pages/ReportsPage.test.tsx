@@ -57,4 +57,54 @@ describe('ReportsPage (integration)', () => {
       document.title = prevTitle;
     }
   });
+
+  it('shows Gift trays total and Shopping total in the stat strip and Total footer rows in tables', () => {
+    const plan = migrate({
+      settings: { currency: '$', lang: 'en' },
+      wedding: { p1: 'Ayu', p2: 'Budi', date: '', venue: '', budget: 2000, avatar1: '', avatar2: '' },
+      budget: [
+        { id: 'b1', category: 'Venue', item: 'Hall', estimated: 500, actual: 450, paid: true },
+      ],
+      vendors: [
+        { id: 'v1', name: 'Photo Co', category: 'Photo', contact: '', phone: '', social: '', cost: 600, items: [], status: 'deposit', deposit: 200, notes: '' },
+      ],
+      seserahan: [
+        { id: 't1', name: 'Tray 1', category: 'Busana', qty: 2, cost: 150, status: 'finished', contents: [], url: '', image: '', notes: '' },
+        { id: 't2', name: 'Tray 2', category: 'Busana', qty: 1, cost: 250, status: 'pending', contents: [], url: '', image: '', notes: '' },
+      ],
+      shopping: [
+        { id: 's1', name: 'Lights', category: 'Decor', store: 'Shop', price: 40, qty: 3, status: 'purchased', url: '', image: '', notes: '' },
+        { id: 's2', name: 'Ribbon', category: 'Decor', store: 'Shop', price: 15, qty: 2, status: 'ordered', url: '', image: '', notes: '' },
+      ],
+      guests: [
+        { id: 'g1', name: 'Guest 1', side: 'p1', invitationType: 'digital', category: 'Family', rsvp: 'attending', pax: 4, phone: '', notes: '' },
+      ],
+    });
+    localStorage.setItem(STORE_KEY, JSON.stringify(plan));
+
+    render(
+      <Providers>
+        <ReportsPage />
+      </Providers>,
+    );
+
+    const statText = (label: string): string => {
+      const cell = screen.getByText(label, { selector: 'span' }).parentElement!;
+      return cell.querySelector('span:last-child')!.textContent ?? '';
+    };
+
+    expect(statText('Gift trays total')).toBe('$400');
+    expect(statText('Shopping total')).toBe('$150');
+
+    const footers = document.querySelectorAll('tfoot tr');
+    expect(footers.length).toBe(6);
+
+    const sesSection = document.getElementById('report-section-seserahan')?.closest('section');
+    const sesFooterCells = Array.from(sesSection!.querySelectorAll('tfoot td')).map((td) => td.textContent);
+    expect(sesFooterCells).toEqual(['Total', '', '3', '', '$400', '']);
+
+    const shopSection = document.getElementById('report-section-shopping')?.closest('section');
+    const shopFooterCells = Array.from(shopSection!.querySelectorAll('tfoot td')).map((td) => td.textContent);
+    expect(shopFooterCells).toEqual(['Total', '', '', '', '5', '$150', '']);
+  });
 });

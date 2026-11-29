@@ -198,6 +198,37 @@ function SectionTable({
                   </tr>
                 ))}
               </tbody>
+              {section.totals && (
+                <tfoot>
+                  <tr className="border-t-2 border-line bg-panel font-bold break-inside-avoid">
+                    {section.columns.map((col, idx) => {
+                      const raw = section.totals?.[col.key];
+                      const cellText =
+                        raw === null || raw === undefined || raw === ''
+                          ? ''
+                          : formatCell(raw, col.type, fmt);
+                      return (
+                        <td
+                          key={col.key}
+                          className={`whitespace-nowrap px-3.5 py-2.5 print:whitespace-normal ${
+                            idx === 0
+                              ? 'sticky left-0 z-10 border-r border-line bg-panel print:static print:border-r-0'
+                              : ''
+                          } ${numeric(col.type) ? 'text-right tnum' : ''}`}
+                        >
+                          {idx === 0 ? (
+                            <span className="block max-[560px]:max-w-[140px] max-[560px]:truncate print:max-w-none print:whitespace-normal">
+                              {cellText}
+                            </span>
+                          ) : (
+                            cellText
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
         )}

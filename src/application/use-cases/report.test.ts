@@ -53,7 +53,10 @@ describe('buildReportModel', () => {
     const empty = migrate({});
     const model = buildReportModel(empty);
     expect(model.sections).toHaveLength(9);
-    for (const s of model.sections) expect(s.rows).toHaveLength(0);
+    for (const s of model.sections) {
+      expect(s.rows).toHaveLength(0);
+      expect(s.totals).toBeUndefined();
+    }
   });
 
   it('includes vendor, shopping, and finished seserahan spend in budgetByCategory', () => {
@@ -85,6 +88,92 @@ describe('buildReportModel', () => {
     expect(stats['report.stat.budgetUsed']).toBe('$650 / $2000');
     expect(stats['report.stat.remaining']).toBe('$1350');
     expect(stats['report.stat.paid']).toBe('$650');
+    expect(stats['report.stat.seserahanTotal']).toBe('$480');
+    expect(stats['report.stat.shoppingTotal']).toBe('$120');
+  });
+
+  it('populates totals on numeric sections and shopping line totals', () => {
+    const state = migrate({
+      wedding: { p1: '', p2: '', date: '', venue: '', budget: 5000, avatar1: '', avatar2: '' },
+      budget: [
+        { id: 'b1', category: 'Venue', item: 'Hall', estimated: 1000, actual: 900, paid: true },
+        { id: 'b2', category: 'Food', item: 'Snacks', estimated: 200, actual: 250, paid: false },
+      ],
+      vendors: [
+        { id: 'v1', name: 'Florist', category: 'Decor', contact: '', phone: '', social: '', cost: 600, items: [], status: 'deposit', deposit: 200, notes: '' },
+        { id: 'v2', name: 'Photo', category: 'Photo', contact: '', phone: '', social: '', cost: 900, items: [], status: 'paid', deposit: 0, notes: '' },
+      ],
+      seserahan: [
+        { id: 't1', name: 'Tray 1', category: 'Busana', qty: 2, cost: 180, status: 'finished', contents: [], url: '', image: '', notes: '' },
+        { id: 't2', name: 'Tray 2', category: 'Busana', qty: 1, cost: 300, status: 'pending', contents: [], url: '', image: '', notes: '' },
+      ],
+      shopping: [
+        { id: 's1', name: 'Lights', category: 'Decor', store: 'Shop A', price: 40, qty: 3, status: 'purchased', url: '', image: '', notes: '' },
+        { id: 's2', name: 'Ribbon', category: 'Decor', store: 'Shop B', price: 15, qty: 2, status: 'ordered', url: '', image: '', notes: '' },
+      ],
+      guests: [
+        { id: 'g1', name: 'Alice', side: 'p1', invitationType: 'digital', category: 'Family', rsvp: 'attending', pax: 2, phone: '', notes: '' },
+        { id: 'g2', name: 'Bob', side: 'p2', invitationType: 'physical', category: 'Friend', rsvp: 'declined', pax: 3, phone: '', notes: '' },
+      ],
+    });
+    const model = buildReportModel(state);
+    const byId = Object.fromEntries(model.sections.map((s) => [s.id, s]));
+
+    expect(byId.budgetByCategory.totals).toEqual({
+      name: 'report.total',
+      estimated: 1200,
+      actual: 2550,
+      over: null,
+    });
+    expect(byId.budgetItems.totals).toEqual({
+      item: 'report.total',
+      category: null,
+      estimated: 1200,
+      actual: 1150,
+      paid: null,
+    });
+    expect(byId.vendors.totals).toEqual({
+      name: 'report.total',
+      category: null,
+      items: null,
+      cost: 1500,
+      deposit: 200,
+      status: null,
+      contact: null,
+      phone: null,
+    });
+    expect(byId.seserahan.totals).toEqual({
+      name: 'report.total',
+      category: null,
+      qty: 3,
+      contents: null,
+      cost: 480,
+      status: null,
+    });
+    expect(byId.shopping.rows[0]).toMatchObject({ total: 120 });
+    expect(byId.shopping.rows[1]).toMatchObject({ total: 30 });
+    expect(byId.shopping.totals).toEqual({
+      name: 'report.total',
+      category: null,
+      store: null,
+      price: null,
+      qty: 5,
+      total: 150,
+      status: null,
+    });
+    expect(byId.guests.totals).toEqual({
+      name: 'report.total',
+      side: null,
+      invitationType: null,
+      category: null,
+      rsvp: null,
+      pax: 5,
+      phone: null,
+      notes: null,
+    });
+    expect(byId.tasks.totals).toBeUndefined();
+    expect(byId.contacts.totals).toBeUndefined();
+    expect(byId.actionItems.totals).toBeUndefined();
   });
 
   it('resolves linked vendor contacts from state.contacts', () => {
@@ -207,5 +296,20 @@ describe('reportModelToCsv', () => {
     );
     expect(csv).not.toContain('NaN');
     expect(csv).toContain('Broken,,');
+  });
+
+  it('includes section total rows with raw numbers in CSV export', () => {
+    const state = migrate({
+      seserahan: [
+        { id: 't1', name: 'Tray 1', category: 'Busana', qty: 2, cost: 150, status: 'finished', contents: [], url: '', image: '', notes: '' },
+        { id: 't2', name: 'Tray 2', category: 'Busana', qty: 1, cost: 250, status: 'pending', contents: [], url: '', image: '', notes: '' },
+      ],
+      shopping: [
+        { id: 's1', name: 'Lights', category: 'Decor', store: 'Shop A', price: 40, qty: 3, status: 'purchased', url: '', image: '', notes: '' },
+      ],
+    });
+    const csv = reportModelToCsv(buildReportModel(state), fmt);
+    expect(csv).toContain('report.total,,3,,400,');
+    expect(csv).toContain('report.total,,,,3,120,');
   });
 });

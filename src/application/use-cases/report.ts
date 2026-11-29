@@ -4,7 +4,12 @@ import {
   totalBudget,
   remaining,
   paidTotal,
+  spent,
   vendorsTotal,
+  shoppingLineTotal,
+  shoppingTotal,
+  seserahanCost,
+  seserahanTotal,
   categoryRollup,
   effectiveVendorCost,
 } from '@domain/services/budget';
@@ -39,6 +44,8 @@ export interface ReportSection {
   columns: ReportColumn[];
   /** Raw values keyed by column key (numbers for money/number, ISO for date). */
   rows: Record<string, string | number | null>[];
+  /** Optional footer totals row, keyed by column key. */
+  totals?: Record<string, string | number | null>;
 }
 
 export interface ReportStat {
@@ -72,6 +79,17 @@ export function buildReportModel(
   const sections: ReportSection[] = [];
 
   // Budget by category
+  const catRows = categoryRollup(
+    state.budget,
+    state.vendors,
+    state.shopping,
+    state.seserahan,
+  ).map((c) => ({
+    name: categoryCell(c.name),
+    estimated: c.estimated,
+    actual: c.actual,
+    over: c.over ? 'report.overTarget' : 'report.onTarget',
+  }));
   sections.push({
     id: 'budgetByCategory',
     titleKey: 'report.sec.budgetByCategory',
@@ -81,20 +99,25 @@ export function buildReportModel(
       { key: 'actual', labelKey: 'report.col.actual', type: 'money' },
       { key: 'over', labelKey: 'report.col.status', type: 'text' },
     ],
-    rows: categoryRollup(
-      state.budget,
-      state.vendors,
-      state.shopping,
-      state.seserahan,
-    ).map((c) => ({
-      name: categoryCell(c.name),
-      estimated: c.estimated,
-      actual: c.actual,
-      over: c.over ? 'report.overTarget' : 'report.onTarget',
-    })),
+    rows: catRows,
+    totals: catRows.length
+      ? {
+          name: 'report.total',
+          estimated: catRows.reduce((a, r) => a + r.estimated, 0),
+          actual: catRows.reduce((a, r) => a + r.actual, 0),
+          over: null,
+        }
+      : undefined,
   });
 
   // Budget line items
+  const budgetRows = state.budget.map((b) => ({
+    item: b.item,
+    category: categoryCell(b.category),
+    estimated: b.estimated,
+    actual: b.actual,
+    paid: b.paid ? 'report.yes' : 'report.no',
+  }));
   sections.push({
     id: 'budgetItems',
     titleKey: 'report.sec.budgetItems',
@@ -105,16 +128,39 @@ export function buildReportModel(
       { key: 'actual', labelKey: 'report.col.actual', type: 'money' },
       { key: 'paid', labelKey: 'report.col.paid', type: 'text' },
     ],
-    rows: state.budget.map((b) => ({
-      item: b.item,
-      category: categoryCell(b.category),
-      estimated: b.estimated,
-      actual: b.actual,
-      paid: b.paid ? 'report.yes' : 'report.no',
-    })),
+    rows: budgetRows,
+    totals: budgetRows.length
+      ? {
+          item: 'report.total',
+          category: null,
+          estimated: state.budget.reduce((a, b) => a + (+b.estimated || 0), 0),
+          actual: spent(state.budget),
+          paid: null,
+        }
+      : undefined,
   });
 
   // Vendors
+  const vendorRows = state.vendors.map((v) => {
+    const linked = v.contactId
+      ? state.contacts.find((c) => c.id === v.contactId)
+      : undefined;
+    return {
+      name: v.name,
+      category: categoryCell(v.category),
+      // A count only — the full breakdown lives in the vendor preview. Emitted
+      // as the JSON descriptor `resolveText` decodes, so it localizes in both
+      // the on-screen table and the CSV.
+      items: v.items?.length
+        ? JSON.stringify({ key: 'vendors.itemCount', count: v.items.length })
+        : '',
+      cost: effectiveVendorCost(v),
+      deposit: v.status === 'deposit' ? v.deposit ?? 0 : null,
+      status: `status.vendor.${v.status}`,
+      contact: linked ? linked.name : v.contact,
+      phone: linked ? linked.phone : v.phone,
+    };
+  });
   sections.push({
     id: 'vendors',
     titleKey: 'report.sec.vendors',
@@ -128,26 +174,22 @@ export function buildReportModel(
       { key: 'contact', labelKey: 'report.col.contact', type: 'text' },
       { key: 'phone', labelKey: 'report.col.phone', type: 'text' },
     ],
-    rows: state.vendors.map((v) => {
-      const linked = v.contactId
-        ? state.contacts.find((c) => c.id === v.contactId)
-        : undefined;
-      return {
-        name: v.name,
-        category: categoryCell(v.category),
-        // A count only — the full breakdown lives in the vendor preview. Emitted
-        // as the JSON descriptor `resolveText` decodes, so it localizes in both
-        // the on-screen table and the CSV.
-        items: v.items?.length
-          ? JSON.stringify({ key: 'vendors.itemCount', count: v.items.length })
-          : '',
-        cost: effectiveVendorCost(v),
-        deposit: v.status === 'deposit' ? v.deposit ?? 0 : null,
-        status: `status.vendor.${v.status}`,
-        contact: linked ? linked.name : v.contact,
-        phone: linked ? linked.phone : v.phone,
-      };
-    }),
+    rows: vendorRows,
+    totals: vendorRows.length
+      ? {
+          name: 'report.total',
+          category: null,
+          items: null,
+          cost: vendorsTotal(state.vendors),
+          deposit: state.vendors.reduce(
+            (a, v) => a + (v.status === 'deposit' ? +(v.deposit ?? 0) || 0 : 0),
+            0,
+          ),
+          status: null,
+          contact: null,
+          phone: null,
+        }
+      : undefined,
   });
 
   // Tasks
@@ -169,6 +211,17 @@ export function buildReportModel(
   });
 
   // Seserahan
+  const sesRows = state.seserahan.map((s) => {
+    const progress = contentsProgress(s);
+    return {
+      name: s.name,
+      category: categoryCell(s.category),
+      qty: s.qty,
+      contents: progress ? `${progress.done}/${progress.total}` : '',
+      cost: seserahanCost(s),
+      status: `status.ses.${effectiveSeserahanStatus(s)}`,
+    };
+  });
   sections.push({
     id: 'seserahan',
     titleKey: 'report.sec.seserahan',
@@ -180,20 +233,29 @@ export function buildReportModel(
       { key: 'cost', labelKey: 'report.col.cost', type: 'money' },
       { key: 'status', labelKey: 'report.col.status', type: 'text' },
     ],
-    rows: state.seserahan.map((s) => {
-      const progress = contentsProgress(s);
-      return {
-        name: s.name,
-        category: categoryCell(s.category),
-        qty: s.qty,
-        contents: progress ? `${progress.done}/${progress.total}` : '',
-        cost: s.cost,
-        status: `status.ses.${effectiveSeserahanStatus(s)}`,
-      };
-    }),
+    rows: sesRows,
+    totals: sesRows.length
+      ? {
+          name: 'report.total',
+          category: null,
+          qty: state.seserahan.reduce((a, s) => a + (+s.qty || 0), 0),
+          contents: null,
+          cost: seserahanTotal(state.seserahan),
+          status: null,
+        }
+      : undefined,
   });
 
   // Shopping
+  const shopRows = state.shopping.map((s) => ({
+    name: s.name,
+    category: categoryCell(s.category),
+    store: s.store,
+    price: s.price,
+    qty: s.qty,
+    total: shoppingLineTotal(s),
+    status: `status.shop.${s.status}`,
+  }));
   sections.push({
     id: 'shopping',
     titleKey: 'report.sec.shopping',
@@ -203,16 +265,21 @@ export function buildReportModel(
       { key: 'store', labelKey: 'report.col.store', type: 'text' },
       { key: 'price', labelKey: 'report.col.price', type: 'money' },
       { key: 'qty', labelKey: 'report.col.qty', type: 'number' },
+      { key: 'total', labelKey: 'report.col.total', type: 'money' },
       { key: 'status', labelKey: 'report.col.status', type: 'text' },
     ],
-    rows: state.shopping.map((s) => ({
-      name: s.name,
-      category: categoryCell(s.category),
-      store: s.store,
-      price: s.price,
-      qty: s.qty,
-      status: `status.shop.${s.status}`,
-    })),
+    rows: shopRows,
+    totals: shopRows.length
+      ? {
+          name: 'report.total',
+          category: null,
+          store: null,
+          price: null,
+          qty: state.shopping.reduce((a, s) => a + (+s.qty || 0), 0),
+          total: shoppingTotal(state.shopping),
+          status: null,
+        }
+      : undefined,
   });
 
   // Contacts
@@ -236,6 +303,24 @@ export function buildReportModel(
   // Guests
   const p1Name = state.wedding.p1.trim();
   const p2Name = state.wedding.p2.trim();
+  const guestRows = (state.guests ?? []).map((g) => ({
+    name: g.name,
+    side:
+      g.side === 'p1'
+        ? p1Name || 'guests.sideP1'
+        : g.side === 'p2'
+          ? p2Name || 'guests.sideP2'
+          : 'guests.sideBoth',
+    invitationType:
+      g.invitationType === 'physical'
+        ? 'guests.invPhysical'
+        : 'guests.invDigital',
+    category: categoryCell(g.category),
+    rsvp: `status.rsvp.${g.rsvp}`,
+    pax: g.pax,
+    phone: g.phone,
+    notes: g.notes,
+  }));
   sections.push({
     id: 'guests',
     titleKey: 'report.sec.guests',
@@ -249,24 +334,19 @@ export function buildReportModel(
       { key: 'phone', labelKey: 'report.col.phone', type: 'text' },
       { key: 'notes', labelKey: 'report.col.notes', type: 'text' },
     ],
-    rows: (state.guests ?? []).map((g) => ({
-      name: g.name,
-      side:
-        g.side === 'p1'
-          ? p1Name || 'guests.sideP1'
-          : g.side === 'p2'
-            ? p2Name || 'guests.sideP2'
-            : 'guests.sideBoth',
-      invitationType:
-        g.invitationType === 'physical'
-          ? 'guests.invPhysical'
-          : 'guests.invDigital',
-      category: categoryCell(g.category),
-      rsvp: `status.rsvp.${g.rsvp}`,
-      pax: g.pax,
-      phone: g.phone,
-      notes: g.notes,
-    })),
+    rows: guestRows,
+    totals: guestRows.length
+      ? {
+          name: 'report.total',
+          side: null,
+          invitationType: null,
+          category: null,
+          rsvp: null,
+          pax: guestsTotalPax(state.guests ?? []),
+          phone: null,
+          notes: null,
+        }
+      : undefined,
   });
 
   // Action items (overdue/soon tasks + outstanding payments)
@@ -319,6 +399,14 @@ export function buildReportStats(
     {
       labelKey: 'report.stat.vendorsCommitted',
       value: fmt.money(vendorsTotal(state.vendors)),
+    },
+    {
+      labelKey: 'report.stat.seserahanTotal',
+      value: fmt.money(seserahanTotal(state.seserahan)),
+    },
+    {
+      labelKey: 'report.stat.shoppingTotal',
+      value: fmt.money(shoppingTotal(state.shopping)),
     },
     {
       labelKey: 'report.stat.tasks',
@@ -385,6 +473,26 @@ function csvField(v: string): string {
   return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
+/** Serialize one report row to CSV using the section's column definitions. */
+function serializeCsvRow(
+  row: Record<string, string | number | null>,
+  columns: ReportColumn[],
+  fmt: ReportFmt,
+): string {
+  return columns
+    .map((col) => {
+      const value = row[col.key];
+      if (value === null || value === undefined || value === '') return '';
+      if (col.type === 'money' || col.type === 'number') {
+        const n = Number(value);
+        return Number.isFinite(n) ? String(n) : '';
+      }
+      if (col.type === 'date') return csvField(fmt.date(String(value)));
+      return csvField(resolveText(String(value), fmt));
+    })
+    .join(',');
+}
+
 /**
  * Serialize the model to a single stacked CSV (opens directly in Excel). Money
  * and number columns emit raw numeric values so Excel can sum them; dates and
@@ -399,20 +507,11 @@ export function reportModelToCsv(model: ReportModel, fmt: ReportFmt): string {
     lines.push(section.columns.map((c) => csvField(fmt.t(c.labelKey))).join(','));
 
     for (const row of section.rows) {
-      lines.push(
-        section.columns
-          .map((col) => {
-            const value = row[col.key];
-            if (value === null || value === undefined || value === '') return '';
-            if (col.type === 'money' || col.type === 'number') {
-              const n = Number(value);
-              return Number.isFinite(n) ? String(n) : '';
-            }
-            if (col.type === 'date') return csvField(fmt.date(String(value)));
-            return csvField(resolveText(String(value), fmt));
-          })
-          .join(','),
-      );
+      lines.push(serializeCsvRow(row, section.columns, fmt));
+    }
+
+    if (section.rows.length > 0 && section.totals) {
+      lines.push(serializeCsvRow(section.totals, section.columns, fmt));
     }
 
     lines.push('');

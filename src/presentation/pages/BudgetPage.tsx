@@ -22,6 +22,7 @@ import {
   useCategoryFilterOptions,
 } from '@presentation/hooks/useCategoryLabel';
 import {
+  spent,
   totalSpent,
   totalBudget,
   paidTotal,
@@ -191,6 +192,7 @@ export function BudgetPage() {
   const shoppingRows = derivedVisible(fromShopping);
   const vendorRows = derivedVisible(fromVendors);
   const seserahanRows = derivedVisible(fromSeserahan);
+  const manualSubtotal = spent(visible);
   const anyRows = state.budget.length + derivedCount > 0;
 
   return (
@@ -249,9 +251,12 @@ export function BudgetPage() {
         <Card>
           <div className="flex items-center gap-2.5 px-[18px] pb-2.5 pt-4">
             <h3 className="text-[15px] font-bold">{t('budget.lineItems')}</h3>
-            <span className="text-[13px] font-bold text-faint">
-              {visible.length + shoppingRows.length + vendorRows.length + seserahanRows.length}
-            </span>
+            <span className="text-[13px] font-bold text-faint">{visible.length}</span>
+            {visible.length > 0 && (
+              <span className="ml-auto text-[14px] font-extrabold tnum">
+                {money(manualSubtotal)}
+              </span>
+            )}
           </div>
           {!anyRows ? (
             <EmptyState
@@ -385,12 +390,15 @@ function DerivedGroup({
   const { money } = useFormat();
   if (!rows.length) return null;
 
+  const subtotal = rows.reduce((sum, r) => sum + r.amount, 0);
+
   return (
     <>
       <div className="border-t border-line px-[18px] pb-1.5 pt-4">
         <div className="flex items-center gap-2.5">
           <h3 className="text-[15px] font-bold">{title}</h3>
           <span className="text-[13px] font-bold text-faint">{rows.length}</span>
+          <span className="ml-auto text-[14px] font-extrabold tnum">{money(subtotal)}</span>
         </div>
         <p className="mt-0.5 text-[12px] text-faint">{t('budget.derivedNote')}</p>
       </div>

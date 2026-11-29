@@ -79,4 +79,44 @@ describe('BudgetPage (integration)', () => {
     expect(statText('Remaining')).toBe('$350');
     expect(statText('Paid off')).toBe('$650');
   });
+
+  it('displays per-type subtotals in Line Items, From Shopping, From Vendors, and From Gift Trays headers', () => {
+    const plan = migrate({
+      settings: { currency: '$', lang: 'en' },
+      wedding: { p1: '', p2: '', date: '', venue: '', budget: 5000, avatar1: '', avatar2: '' },
+      budget: [
+        { id: 'b1', category: 'Venue', item: 'Deposit', estimated: 200, actual: 200, paid: true },
+        { id: 'b2', category: 'Venue', item: 'Balance', estimated: 300, actual: 350, paid: false },
+      ],
+      vendors: [
+        { id: 'v1', name: 'Ivy Photo', category: 'Photo', contact: '', phone: '', social: '', cost: 300, items: [], status: 'paid', deposit: 0, notes: '' },
+        { id: 'v2', name: 'Bloom Floral', category: 'Decor', contact: '', phone: '', social: '', cost: 800, items: [], status: 'deposit', deposit: 150, notes: '' },
+      ],
+      shopping: [
+        { id: 's1', name: 'Candles', category: 'Decor', store: 'Home', price: 25, qty: 4, status: 'purchased', url: '', image: '', notes: '' },
+        { id: 's2', name: 'Vases', category: 'Decor', store: 'Home', price: 50, qty: 2, status: 'purchased', url: '', image: '', notes: '' },
+      ],
+      seserahan: [
+        { id: 't1', name: 'Tray A', category: 'Busana', qty: 1, cost: 120, status: 'finished', contents: [], url: '', image: '', notes: '' },
+        { id: 't2', name: 'Tray B', category: 'Busana', qty: 1, cost: 80, status: 'finished', contents: [], url: '', image: '', notes: '' },
+      ],
+    });
+    localStorage.setItem(STORE_KEY, JSON.stringify(plan));
+
+    render(
+      <Providers>
+        <BudgetPage />
+      </Providers>,
+    );
+
+    const headerTotal = (headingText: string): string => {
+      const heading = screen.getByRole('heading', { name: headingText });
+      return heading.parentElement?.querySelector('span:last-child')?.textContent ?? '';
+    };
+
+    expect(headerTotal('Line Items')).toBe('$550');
+    expect(headerTotal('From Shopping')).toBe('$200');
+    expect(headerTotal('From Vendors')).toBe('$450');
+    expect(headerTotal('From Gift Trays')).toBe('$200');
+  });
 });

@@ -167,6 +167,16 @@ export function vendorsTotal(vendors: Vendor[]): number {
   return vendors.reduce((a, v) => a + effectiveVendorCost(v), 0);
 }
 
+/** Sum of all shopping item line totals (all statuses). */
+export function shoppingTotal(shopping: ShoppingItem[]): number {
+  return shopping.reduce((a, i) => a + shoppingLineTotal(i), 0);
+}
+
+/** Sum of all gift tray costs (all statuses; qty is not a multiplier). */
+export function seserahanTotal(items: SeserahanItem[]): number {
+  return items.reduce((a, i) => a + seserahanCost(i), 0);
+}
+
 /** A per-category actual-vs-estimate rollup, sorted by actual descending. */
 export interface CategoryRollup {
   name: string;
