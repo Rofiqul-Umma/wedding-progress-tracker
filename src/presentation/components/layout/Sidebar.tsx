@@ -78,9 +78,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               className={cn(
                 'flex w-full items-center gap-3 rounded-xl px-3.5 py-[11px] text-left text-sm font-semibold transition-colors duration-150 ease-planner',
                 active
-                  ? p.id === 'dashboard'
-                    ? 'bg-lime-soft font-bold text-lime-ink'
-                    : 'bg-lime font-bold text-on-lime shadow-sm'
+                  ? 'bg-lime font-bold text-on-lime shadow-sm'
                   : 'text-muted hover:bg-panel hover:text-ink',
               )}
             >

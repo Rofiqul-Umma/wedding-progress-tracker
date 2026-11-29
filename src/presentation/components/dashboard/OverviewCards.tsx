@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@presentation/components/ui/Icon';
 import { ProgressBar } from '@presentation/components/ui/ProgressBar';
@@ -5,9 +6,95 @@ import { usePlan } from '@presentation/state/PlanStore';
 import { useNav } from '@presentation/state/NavStore';
 import { useFormat } from '@presentation/hooks/useFormat';
 import { daysUntil } from '@domain/services/schedule';
-import { totalSpent, totalBudget, budgetUsedPct } from '@domain/services/budget';
-import { tasksDone, openTasks, taskPct, sesDone, sesPct, shopBought, shopPct } from '@domain/services/progress';
-import { StationeryIllustration } from './StationeryIllustration';
+import {
+  totalSpent,
+  totalBudget,
+  budgetUsedPct,
+} from '@domain/services/budget';
+import {
+  tasksDone,
+  openTasks,
+  taskPct,
+  sesDone,
+  sesPct,
+  shopBought,
+  shopPct,
+} from '@domain/services/progress';
+import { cn } from '@presentation/lib/cn';
+
+interface CardProps {
+  hero?: boolean;
+  icon: string;
+  label: string;
+  value: string;
+  bar?: { value: number; color: string };
+  sub: string;
+  onClick?: () => void;
+}
+
+function OverviewCard({ hero, icon, label, value, bar, sub, onClick }: CardProps) {
+  const classes = cn(
+    'flex min-w-0 flex-col gap-[9px] rounded-card border p-4 text-left shadow-sm',
+    hero ? 'border-lime bg-lime' : 'border-line bg-app',
+    onClick && 'transition-transform hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink',
+    'max-[560px]:gap-1.5 max-[560px]:p-3',
+    hero && 'max-[560px]:col-span-2',
+  );
+  const content = (
+    <>
+      <div className="flex items-center gap-[9px] max-[560px]:gap-2">
+        <span
+          className={cn(
+            'grid h-[30px] w-[30px] place-items-center rounded-[9px] max-[560px]:h-6 max-[560px]:w-6 max-[560px]:rounded-lg',
+            hero ? 'bg-black/10 text-on-lime' : 'bg-panel text-ink',
+          )}
+        >
+          <Icon
+            name={icon}
+            size={18}
+            className="max-[560px]:h-[15px] max-[560px]:w-[15px]"
+          />
+        </span>
+        <span
+          className={cn(
+            'text-[12.5px] font-bold max-[560px]:text-[11.5px]',
+            hero ? 'text-on-lime' : 'text-muted',
+          )}
+        >
+          {label}
+        </span>
+      </div>
+      <div
+        className={cn(
+          'break-words text-[26px] font-extrabold leading-[1.1] tracking-tight tnum',
+          hero
+            ? 'max-[560px]:text-[25px] max-[360px]:text-[22px]'
+            : 'max-[560px]:text-[21px] max-[360px]:text-[17px]',
+          hero && 'text-on-lime',
+        )}
+      >
+        {value}
+      </div>
+      {bar && <ProgressBar value={bar.value} color={bar.color} height={7} />}
+      <div
+        className={cn(
+          'mt-auto text-xs font-semibold max-[560px]:text-[11px] max-[560px]:leading-snug',
+          hero ? 'text-on-lime' : 'text-faint',
+        )}
+      >
+        {sub}
+      </div>
+    </>
+  );
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={classes}>
+        {content}
+      </button>
+    );
+  }
+  return <div className={classes}>{content}</div>;
+}
 
 export function OverviewCards() {
   const { t } = useTranslation();
@@ -15,112 +102,78 @@ export function OverviewCards() {
   const { go } = useNav();
   const { money, date } = useFormat();
   const { wedding, budget, vendors, tasks, seserahan, shopping } = state;
-  const names = [wedding.p1.trim(), wedding.p2.trim()].filter(Boolean).join(' & ');
-  const formattedDate = date(wedding.date, { month: 'long', day: 'numeric', year: 'numeric' });
 
-  const daysLeft = daysUntil(wedding.date);
+  const dleft = daysUntil(wedding.date);
+  const sp = totalSpent(budget, vendors, shopping, seserahan);
+  const tb = totalBudget(wedding);
+  const rem = tb - sp;
+  const budPct = budgetUsedPct(wedding, budget, vendors, shopping, seserahan);
+
   const countdown =
-    daysLeft === null
+    dleft === null
       ? t('overview.setDate')
-      : daysLeft > 0
-        ? t('overview.daysToGo', { count: daysLeft })
-        : daysLeft === 0
+      : dleft > 0
+        ? t('overview.days', { count: dleft })
+        : dleft === 0
           ? t('overview.today')
           : t('overview.married');
 
-  const spent = totalSpent(budget, vendors, shopping, seserahan);
-  const target = totalBudget(wedding);
-  const overBudget = spent > target;
-  const budgetPct = budgetUsedPct(wedding, budget, vendors, shopping, seserahan);
-  const giftPct = sesPct(seserahan);
-  const shoppingPct = shopPct(shopping);
-  const metrics = [
-    {
-      key: 'budget',
-      label: t('overview.budgetUsed'),
-      value: `${budgetPct}%`,
-      progress: budgetPct,
-      caption: t('overview.budgetSub', { spent: money(spent), total: money(target) }),
-      warning: overBudget ? t('overview.over', { amount: money(spent - target) }) : '',
-    },
-    {
-      key: 'tasks',
-      label: t('overview.tasksDone'),
-      value: `${tasksDone(tasks)}/${tasks.length}`,
-      progress: taskPct(tasks),
-      caption: t('overview.stillOpen', { count: openTasks(tasks) }),
-    },
-    {
-      key: 'gifts',
-      label: t('overview.seserahan'),
-      value: `${sesDone(seserahan)}/${seserahan.length}`,
-      progress: giftPct,
-      caption: seserahan.length
-        ? t('overview.prepared', { pct: giftPct })
-        : t('overview.noItems'),
-    },
-    {
-      key: 'shopping',
-      label: t('overview.shopping'),
-      value: `${shopBought(shopping)}/${shopping.length}`,
-      progress: shoppingPct,
-      caption: shopping.length
-        ? t('overview.bought', { pct: shoppingPct })
-        : t('overview.noItems'),
-    },
+  const budgetSub =
+    t('overview.budgetSub', { spent: money(sp), total: money(tb) }) +
+    (rem < 0 ? ` · ${t('overview.over', { amount: money(-rem) })}` : '');
+
+  const sT = seserahan.length;
+  const shopT = shopping.length;
+  const cards: (ReactNode | null)[] = [
+    <OverviewCard
+      key="countdown"
+      hero
+      icon="favorite"
+      label={t('overview.countdown')}
+      value={countdown}
+      sub={wedding.date ? date(wedding.date) : t('overview.addDate')}
+      onClick={() => go('settings')}
+    />,
+    <OverviewCard
+      key="budget"
+      icon="account_balance_wallet"
+      label={t('overview.budgetUsed')}
+      value={`${budPct}%`}
+      bar={{ value: budPct, color: rem < 0 ? 'var(--color-bad)' : 'var(--color-lime-2)' }}
+      sub={budgetSub}
+    />,
+    <OverviewCard
+      key="tasks"
+      icon="checklist"
+      label={t('overview.tasksDone')}
+      value={`${tasksDone(tasks)}/${tasks.length}`}
+      bar={{ value: taskPct(tasks), color: 'var(--color-info)' }}
+      sub={t('overview.stillOpen', { count: openTasks(tasks) })}
+    />,
+    <OverviewCard
+      key="seserahan"
+      icon="redeem"
+      label={t('overview.seserahan')}
+      value={`${sesDone(seserahan)}/${sT}`}
+      bar={{ value: sesPct(seserahan), color: 'var(--color-warn)' }}
+      sub={sT ? t('overview.prepared', { pct: sesPct(seserahan) }) : t('overview.noItems')}
+    />,
+    <OverviewCard
+      key="shopping"
+      icon="shopping_bag"
+      label={t('overview.shopping')}
+      value={`${shopBought(shopping)}/${shopT}`}
+      bar={{ value: shopPct(shopping), color: 'var(--color-lime-2)' }}
+      sub={shopT ? t('overview.bought', { pct: shopPct(shopping) }) : t('overview.noItems')}
+    />,
   ];
 
   return (
-    <>
-      <section
-        aria-labelledby="dashboard-wedding-title"
-        className="grid min-h-[clamp(9.5rem,20vw,12.625rem)] grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-center overflow-hidden rounded-card bg-[#f2facd] text-[#17181a]"
-      >
-        <div className="min-w-0 py-5 ps-6 max-[560px]:py-4 max-[560px]:ps-3.5">
-          {names && (
-            <p className="mb-1 text-[13px] font-bold text-[#3c4a0c] max-[560px]:text-xs">
-              {t('overview.weddingPlan')}
-            </p>
-          )}
-          <h2
-            id="dashboard-wedding-title"
-            className="text-[clamp(1.5rem,4.4vw,2.75rem)] font-extrabold leading-[1.06] tracking-tight [overflow-wrap:anywhere]"
-          >
-            {names || t('overview.weddingPlan')}
-          </h2>
-          <button
-            type="button"
-            onClick={() => go('settings')}
-            className="mt-2 flex min-h-11 max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md text-start text-xs font-bold text-[#3c4a0c] focus-visible:ring-2 focus-visible:ring-[#3c4a0c] focus-visible:outline-none max-[560px]:mt-1.5"
-          >
-            <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-[#e0edab] px-2 py-1.5 hover:bg-[#d8e79a]">
-              <Icon name="event_note" size={14} className="shrink-0" />
-              {countdown}
-            </span>
-            <span className="leading-tight">{formattedDate || t('overview.addDate')}</span>
-          </button>
-        </div>
-        <StationeryIllustration />
-      </section>
-
-      <dl className="mt-3 grid grid-cols-4 gap-px overflow-hidden rounded-xl border border-line bg-line max-[720px]:grid-cols-2">
-        {metrics.map(({ key, label, value, progress, caption, warning }) => (
-          <div key={key} className="flex min-w-0 flex-col gap-1 bg-app px-4 py-3 max-[560px]:px-3 max-[560px]:py-2.5">
-            <dt className="text-xs font-bold text-muted">{label}</dt>
-            <dd className="text-xl font-extrabold leading-tight tracking-tight tnum">{value}</dd>
-            <dd className="mb-1 text-[11px] leading-snug text-muted [overflow-wrap:anywhere]">{caption}</dd>
-            {warning && <dd className="mb-1 text-[11px] font-bold text-bad">{warning}</dd>}
-            <dd className="mt-auto" aria-hidden="true">
-              <ProgressBar
-                value={progress}
-                color={warning ? 'var(--color-bad)' : 'var(--color-lime-2)'}
-                height={4}
-                animateOnMount={false}
-              />
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </>
+    // `auto-fit` can only fit one 178px column on a phone, which stacked all
+    // five cards full-width and pushed the timeline off-screen. Below 560px the
+    // four metric cards go two-across instead, with the hero spanning both.
+    <div className="mb-[22px] grid grid-cols-[repeat(auto-fit,minmax(178px,1fr))] gap-3.5 max-[560px]:mb-4 max-[560px]:grid-cols-2 max-[560px]:gap-2.5">
+      {cards}
+    </div>
   );
 }
