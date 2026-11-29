@@ -21,7 +21,7 @@ import { copyRoomLink } from '@presentation/lib/share';
 export type RoomStatus = 'idle' | 'connecting' | 'connected' | 'error';
 export type RoomError = 'notFound' | 'generic';
 
-interface RoomContextValue {
+export interface RoomContextValue {
   /** Whether firebase is configured — gates all room UI. */
   enabled: boolean;
   status: RoomStatus;
@@ -36,6 +36,8 @@ interface RoomContextValue {
   copyLink: () => Promise<boolean>;
   /** The live connection, or null when not in a room (used by the sync bridge). */
   connection: RoomConnection | null;
+  /** Whether the current connection must hydrate PlanStore from remote before saving local state. */
+  connectionNeedsHydration: boolean;
   /** Register the bridge's remote-state sink (or null to unregister). */
   registerRemoteState: (fn: ((s: PlanState) => void) | null) => void;
   /** Increments when an attachment was too large to sync (for a toast). */
@@ -87,12 +89,19 @@ async function loadRoom() {
  * presence, and the `?room=` URL. It never touches PlanState — the SyncCoordinator
  * bridge relays remote snapshots into the plan store and local edits back out.
  */
-export function RoomProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<RoomStatus>('idle');
-  const [roomId, setRoomId] = useState<string | null>(null);
-  const [peers, setPeers] = useState<Peer[]>([]);
-  const [error, setError] = useState<RoomError | null>(null);
+export function RoomProvider({
+  children,
+  override,
+}: {
+  children: ReactNode;
+  override?: Partial<RoomContextValue>;
+}) {
+  const [status, setStatus] = useState<RoomStatus>(override?.status ?? 'idle');
+  const [roomId, setRoomId] = useState<string | null>(override?.roomId ?? null);
+  const [peers, setPeers] = useState<Peer[]>(override?.peers ?? []);
+  const [error, setError] = useState<RoomError | null>(override?.error ?? null);
   const [connection, setConnection] = useState<RoomConnection | null>(null);
+  const [connectionNeedsHydration, setConnectionNeedsHydration] = useState(false);
   const [attachmentNotice, setAttachmentNotice] = useState(0);
 
   const remoteHandlerRef = useRef<((s: PlanState) => void) | null>(null);
@@ -138,8 +147,9 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   );
 
   const beginConnection = useCallback(
-    (conn: RoomConnection, id: string) => {
+    (conn: RoomConnection, id: string, needsHydration: boolean) => {
       connectionRef.current = conn;
+      setConnectionNeedsHydration(needsHydration);
       setConnection(conn);
       setRoomId(id);
       setRoomParam(id);
@@ -175,7 +185,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
           conn.disconnect();
           return null;
         }
-        beginConnection(conn, id);
+        beginConnection(conn, id, false);
         return id;
       } catch (e) {
         console.error('[room] create failed', e);
@@ -224,7 +234,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
           conn.disconnect();
           return false;
         }
-        beginConnection(conn, id);
+        beginConnection(conn, id, true);
         return true;
       } catch (e) {
         console.error('[room] join failed', e);
@@ -247,6 +257,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     currentUidRef.current = null;
     lastRemoteRef.current = null;
     preferredNameRef.current = undefined;
+    setConnectionNeedsHydration(false);
     setConnection(null);
     setRoomId(null);
     setPeers([]);
@@ -270,24 +281,25 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const baseValue: RoomContextValue = {
+    enabled: firebaseEnabled,
+    status,
+    roomId,
+    peers,
+    error,
+    createRoom,
+    join,
+    leave,
+    updateCollaboratorName,
+    copyLink,
+    connection,
+    connectionNeedsHydration,
+    registerRemoteState,
+    attachmentNotice,
+  };
+
   return (
-    <RoomContext.Provider
-      value={{
-        enabled: firebaseEnabled,
-        status,
-        roomId,
-        peers,
-        error,
-        createRoom,
-        join,
-        leave,
-        updateCollaboratorName,
-        copyLink,
-        connection,
-        registerRemoteState,
-        attachmentNotice,
-      }}
-    >
+    <RoomContext.Provider value={override ? { ...baseValue, ...override } : baseValue}>
       {children}
     </RoomContext.Provider>
   );

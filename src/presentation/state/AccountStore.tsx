@@ -61,6 +61,7 @@ export interface AccountContextValue {
   user: AccountUser | null;
   error: AccountError | null;
   connection: AccountConnection | null;
+  connectionNeedsHydration: boolean;
   backups: PlanBackupMeta[];
   activeRoomId: string | null;
   pendingUsersCount: number;
@@ -170,6 +171,7 @@ export function AccountProvider({
   const [user, setUser] = useState<AccountUser | null>(override?.user ?? null);
   const [error, setError] = useState<AccountError | null>(override?.error ?? null);
   const [connection, setConnection] = useState<AccountConnection | null>(null);
+  const [connectionNeedsHydration, setConnectionNeedsHydration] = useState(false);
   const [backupList, setBackupList] = useState(() => backups.list());
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [pendingUsersCount, setPendingUsersCount] = useState(0);
@@ -187,6 +189,7 @@ export function AccountProvider({
     connectionRef.current = null;
     lastRemoteRef.current = null;
     setConnection(null);
+    setConnectionNeedsHydration(false);
   }, []);
 
   const clearLocalSessionPlan = useCallback(() => {
@@ -249,6 +252,7 @@ export function AccountProvider({
         return;
       }
       connectionRef.current = connected;
+      setConnectionNeedsHydration(shouldHydrate);
       setConnection(connected);
       if (pendingState) {
         const state = pendingState;
@@ -377,7 +381,10 @@ export function AccountProvider({
             );
             return;
           }
-          if (userRef.current?.uid === account.uid && connectionRef.current) {
+          if (
+            userRef.current?.uid === account.uid &&
+            (connectionRef.current || pausedRef.current)
+          ) {
             userRef.current = account;
             setUser(account);
             return;
@@ -531,7 +538,7 @@ export function AccountProvider({
     async (displayName: string, email: string, password: string): Promise<RegisterResponse> => {
       return registerUser({ displayName, email, password });
     },
-    [disconnect],
+    [],
   );
 
   const sendPasswordReset = useCallback(async (email: string): Promise<void> => {
@@ -546,7 +553,7 @@ export function AccountProvider({
       const { firebase } = await loadAccount();
       await firebase.changeUserPassword(currentPassword, newPassword);
     },
-    [disconnect],
+    [],
   );
 
   const signOutAccount = useCallback(async () => {
@@ -659,6 +666,7 @@ export function AccountProvider({
     user,
     error,
     connection,
+    connectionNeedsHydration,
     backups: backupList,
     activeRoomId,
     pendingUsersCount,

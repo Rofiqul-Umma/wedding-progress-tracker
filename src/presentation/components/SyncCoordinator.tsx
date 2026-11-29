@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { PlanState } from '@domain/entities/types';
 import { usePlan } from '@presentation/state/PlanStore';
 import { useRoom } from '@presentation/state/RoomStore';
 import { useAccount } from '@presentation/state/AccountStore';
@@ -10,7 +11,9 @@ import {
 
 /**
  * The only bridge between remote connections and PlanStore. Explicit ownership
- * prevents account and room snapshots from ever hydrating or saving together.
+ * prevents account and room snapshots from ever hydrating or saving together,
+ * and a hydration barrier ensures remote connections never write stale local
+ * state back to Firestore before PlanStore commits the remote snapshot.
  */
 export function SyncCoordinator() {
   const { state, setState } = usePlan();
@@ -20,6 +23,7 @@ export function SyncCoordinator() {
     status: roomStatus,
     roomId: activeRoomId,
     connection: roomConnection,
+    connectionNeedsHydration: roomNeedsHydration,
     registerRemoteState: registerRoomState,
     updateCollaboratorName,
     join: joinRoom,
@@ -30,6 +34,7 @@ export function SyncCoordinator() {
     activeRoomId: accountActiveRoomId,
     setActiveRoom: setAccountActiveRoom,
     connection: accountConnection,
+    connectionNeedsHydration: accountNeedsHydration,
     registerRemoteState: registerAccountState,
     pause,
     resume,
@@ -40,6 +45,14 @@ export function SyncCoordinator() {
   const owner = selectSyncOwner(roomStatus, accountStatus);
   const roomOwns = owner === 'room';
   const previousOwner = useRef<SyncOwner>('local');
+
+  const activeConn =
+    owner === 'room' ? roomConnection : owner === 'account' ? accountConnection : null;
+  const activeNeedsHydration =
+    owner === 'room' ? roomNeedsHydration : owner === 'account' ? accountNeedsHydration : false;
+
+  const [hydratedConn, setHydratedConn] = useState<object | null>(null);
+  const lastRemoteAppliedRef = useRef<PlanState | null>(null);
 
   useEffect(() => {
     const previous = previousOwner.current;
@@ -52,18 +65,50 @@ export function SyncCoordinator() {
   }, [owner, pause, resume, roomOwns]);
 
   useEffect(() => {
-    registerRoomState(owner === 'room' ? setState : null);
-    registerAccountState(owner === 'account' ? setState : null);
+    if (!activeConn) {
+      lastRemoteAppliedRef.current = null;
+      setHydratedConn(null);
+    }
+  }, [activeConn]);
+
+  useEffect(() => {
+    registerRoomState(
+      owner === 'room' && roomConnection
+        ? (remote) => {
+            lastRemoteAppliedRef.current = remote;
+            setState(remote);
+            setHydratedConn(roomConnection);
+          }
+        : null,
+    );
+    registerAccountState(
+      owner === 'account' && accountConnection
+        ? (remote) => {
+            lastRemoteAppliedRef.current = remote;
+            setState(remote);
+            setHydratedConn(accountConnection);
+          }
+        : null,
+    );
     return () => {
       registerRoomState(null);
       registerAccountState(null);
     };
-  }, [owner, registerAccountState, registerRoomState, setState]);
+  }, [
+    accountConnection,
+    owner,
+    registerAccountState,
+    registerRoomState,
+    roomConnection,
+    setState,
+  ]);
 
   useEffect(() => {
-    if (owner === 'room') roomConnection?.save(state);
-    if (owner === 'account') accountConnection?.save(state);
-  }, [accountConnection, owner, roomConnection, state]);
+    if (!activeConn) return;
+    if (activeNeedsHydration && hydratedConn !== activeConn) return;
+    if (Object.is(state, lastRemoteAppliedRef.current)) return;
+    activeConn.save(state);
+  }, [activeConn, activeNeedsHydration, hydratedConn, state]);
 
   // Keep collaborator presence name in sync with authenticated user's display name
   useEffect(() => {
@@ -85,6 +130,10 @@ export function SyncCoordinator() {
   // Connect to either a preserved ?room= deep-link or the account's active room once authenticated
   const didAutoJoin = useRef(false);
   useEffect(() => {
+    if (accountStatus === 'signedOut') {
+      didAutoJoin.current = false;
+      return;
+    }
     if (didAutoJoin.current) return;
     if (accountStatus !== 'connected' || roomStatus !== 'idle') return;
     const urlRoom =
