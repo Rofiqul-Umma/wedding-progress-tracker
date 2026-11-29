@@ -51,6 +51,24 @@ describe('AuthGate & AuthPage', () => {
     expect(screen.getByLabelText('Alamat email')).toHaveValue('amara@example.com');
   });
 
+  it('switches the sign-in theme from the header without resetting the form', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AuthGate>Planner Content</AuthGate>, {
+      accountOverride: { enabled: true, status: 'signedOut' },
+    });
+
+    const email = screen.getByLabelText('Email address');
+    await user.type(email, 'amara@example.com');
+    const themeToggle = screen.getByRole('button', { name: 'Appearance' });
+
+    await user.click(themeToggle);
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    expect(email).toHaveValue('amara@example.com');
+
+    await user.click(themeToggle);
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+  });
+
   it('renders Sign In & Create Account forms with autofill attributes and room invite banner when signed out', async () => {
     const user = userEvent.setup();
     window.history.replaceState({}, '', '/?room=abc123');
