@@ -28,6 +28,11 @@ describe('formatMoney', () => {
     expect(formatMoney(999.7, 'USD', 'en')).toContain('1,000');
   });
 
+  it('preserves fractional amounts when requested', () => {
+    expect(formatMoney(125.25, 'USD', 'en', 2)).toBe('$125.25');
+    expect(formatMoney(125000.25, 'IDR', 'id', 2)).toContain('125.000,25');
+  });
+
   it('treats invalid amounts as zero', () => {
     expect(formatMoney(NaN, 'USD', 'en')).toContain('0');
   });

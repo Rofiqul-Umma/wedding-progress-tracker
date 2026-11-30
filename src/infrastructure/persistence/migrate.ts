@@ -34,6 +34,8 @@ const num = (v: unknown): number => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
 };
+const positiveAmount = (v: unknown): number =>
+  typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0;
 
 /** Coerce arbitrary parsed data into well-formed vendor quote line items. */
 function vendorItems(v: unknown): VendorItem[] {
@@ -162,6 +164,9 @@ export function migrate(input: unknown): PlanState {
         phone: str(g.phone),
         dietary: str(g.dietary),
         notes: str(g.notes),
+        cashAmount: positiveAmount(g.cashAmount),
+        transferAmount: positiveAmount(g.transferAmount),
+        giftDescription: str(g.giftDescription).trim(),
       };
     }),
     trash: pruneExpiredTrash(

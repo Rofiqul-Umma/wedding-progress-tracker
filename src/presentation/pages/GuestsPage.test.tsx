@@ -1,14 +1,28 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Sidebar } from '@presentation/components/layout/Sidebar';
+import { Topbar } from '@presentation/components/layout/Topbar';
 import { Providers } from '@presentation/app/providers';
 import { PreviewModal } from '@presentation/components/ui/PreviewModal';
 import { Modal } from '@presentation/components/ui/Modal';
 import { useUi } from '@presentation/state/UiStore';
 import { seed } from '@infrastructure/persistence/seed';
+import { LocalStoragePlanRepository } from '@infrastructure/persistence/LocalStoragePlanRepository';
 import { STORE_KEY } from '@infrastructure/persistence/storeKey';
 import { renderWithProviders } from '../../test/renderWithProviders';
 import { GuestsPage } from './GuestsPage';
+
+function GuestsWithModals() {
+  const { form, closeForm } = useUi();
+  return (
+    <>
+      <GuestsPage />
+      <PreviewModal />
+      {form && <Modal form={form} onClose={closeForm} />}
+    </>
+  );
+}
 
 describe('GuestsPage (integration)', () => {
   it('renders guest cards and stat strip from seed data', () => {
@@ -152,17 +166,6 @@ describe('GuestsPage (integration)', () => {
 
   it('opens read-only guest preview first when clicking a guest row, then transitions to edit on Edit click', async () => {
     const user = userEvent.setup();
-    function GuestsWithModals() {
-      const { form, closeForm } = useUi();
-      return (
-        <>
-          <GuestsPage />
-          <PreviewModal />
-          {form && <Modal form={form} onClose={closeForm} />}
-        </>
-      );
-    }
-
     renderWithProviders(<GuestsWithModals />);
 
     await user.click(screen.getByRole('button', { name: 'View Sofia & David Rossi' }));
@@ -177,6 +180,61 @@ describe('GuestsPage (integration)', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Update guest' })).toBeInTheDocument();
+    });
+  });
+
+  it('records cash, transfer, and a gift together and can clear one contribution when editing', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <>
+        <Sidebar />
+        <Topbar />
+        <GuestsWithModals />
+      </>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /^Guest List\b/ }));
+    await user.click(screen.getByRole('button', { name: 'Add guest' }));
+
+    const form = within(screen.getByRole('dialog'));
+    const cash = form.getByRole('spinbutton', { name: 'Cash amount (USD)' });
+    await user.type(form.getByRole('textbox', { name: 'Full name' }), 'Taylor Morgan');
+    await user.type(cash, '-25');
+    await user.click(form.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Enter valid, non-negative amounts');
+    expect(screen.getByRole('heading', { name: 'Add a guest' })).toBeInTheDocument();
+
+    await user.clear(cash);
+    await user.type(cash, '125.25');
+    await user.type(form.getByRole('spinbutton', { name: 'Bank transfer amount (USD)' }), '200');
+    await user.type(form.getByRole('textbox', { name: 'Gift description' }), 'Dinnerware set');
+    await user.click(form.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByText('Cash: $125.25')).toBeInTheDocument();
+    expect(screen.getByText('Bank transfer: $200')).toBeInTheDocument();
+    expect(screen.getByText('Gift: Dinnerware set')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'View Taylor Morgan' }));
+    const preview = within(screen.getByRole('dialog'));
+    expect(preview.getByText('$125.25')).toBeInTheDocument();
+    expect(preview.getByText('$200')).toBeInTheDocument();
+    expect(preview.getByText('Dinnerware set')).toBeInTheDocument();
+    await user.click(preview.getByRole('button', { name: 'Edit' }));
+
+    const edit = within(screen.getByRole('dialog'));
+    const transfer = edit.getByRole('spinbutton', { name: 'Bank transfer amount (USD)' });
+    expect(transfer).toHaveValue(200);
+    expect(edit.getByRole('spinbutton', { name: 'Cash amount (USD)' })).toHaveValue(125.25);
+    expect(edit.getByRole('textbox', { name: 'Gift description' })).toHaveValue('Dinnerware set');
+    await user.clear(transfer);
+    await user.click(edit.getByRole('button', { name: 'Save' }));
+
+    expect(screen.queryByText('Bank transfer: $200')).not.toBeInTheDocument();
+    const plan = new LocalStoragePlanRepository().load();
+    expect(plan.guests.find((guest) => guest.name === 'Taylor Morgan')).toMatchObject({
+      cashAmount: 125.25,
+      transferAmount: 0,
+      giftDescription: 'Dinnerware set',
     });
   });
 });

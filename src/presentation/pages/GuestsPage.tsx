@@ -18,6 +18,7 @@ import { usePlan } from '@presentation/state/PlanStore';
 import { useSearchMatch } from '@presentation/state/NavStore';
 import { useUi } from '@presentation/state/UiStore';
 import { useForms } from '@presentation/hooks/useForms';
+import { useFormat } from '@presentation/hooks/useFormat';
 import { usePlanActions } from '@presentation/hooks/usePlanActions';
 import {
   useCategoryLabel,
@@ -44,6 +45,7 @@ import {
 } from '@domain/value-objects/status';
 import type { Guest } from '@domain/entities/types';
 import { cn } from '@presentation/lib/cn';
+import { guestContributions } from '@presentation/lib/guestContributions';
 
 type GuestFilter = 'all' | RsvpStatus;
 type GuestSideFilter = 'all' | GuestSide;
@@ -54,6 +56,7 @@ export function GuestsPage() {
   const { state } = usePlan();
   const { openForm, openPreview } = useUi();
   const { guestForm } = useForms();
+  const { money } = useFormat();
   const { cycleGuestRsvp, deleteGuest, loadSampleGuests } = usePlanActions();
   const catLabel = useCategoryLabel();
   const matches = useSearchMatch();
@@ -165,6 +168,7 @@ export function GuestsPage() {
   const renderGuestRow = (g: Guest) => {
     const gSide = effectiveGuestSide(g);
     const gInv = effectiveGuestInvitationType(g);
+    const contributions = guestContributions(g, money);
     const meta = [
       t('guests.paxUnit', { count: g.pax || 1 }),
       g.category ? catLabel(g.category) : '',
@@ -195,6 +199,15 @@ export function GuestsPage() {
             )}
           </div>
           <div className="mt-0.5 truncate text-[12.5px] text-muted">{meta}</div>
+          {contributions.length > 0 && (
+            <ul className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-muted">
+              {contributions.map(({ kind, detail }) => (
+                <li key={kind} className="min-w-0 max-w-full truncate">
+                  {t('guests.contributionSummary', { type: t(`guests.${kind}`), detail })}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <button
           type="button"

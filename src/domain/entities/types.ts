@@ -161,6 +161,9 @@ export interface Guest {
   phone: string;
   dietary: string;
   notes: string;
+  cashAmount?: number;
+  transferAmount?: number;
+  giftDescription?: string;
 }
 
 /** Top-level wedding details. */

@@ -9,7 +9,8 @@ export function useFormat() {
   return {
     lang,
     currency,
-    money: (n: number) => formatMoney(n, currency, lang),
+    money: (n: number, maximumFractionDigits?: number) =>
+      formatMoney(n, currency, lang, maximumFractionDigits),
     date: (s: string, opts?: Intl.DateTimeFormatOptions) =>
       formatDate(s, lang, opts),
     now: () => nowTime(lang),

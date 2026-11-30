@@ -361,6 +361,7 @@ export function useForms() {
 
   function guestForm(g?: Guest): FormDescriptor {
     const editing = !!g;
+    const { currency } = state.settings;
     const p1Name = state.wedding.p1.trim();
     const p2Name = state.wedding.p2.trim();
     const sideOptions: FieldOption[] = [
@@ -450,9 +451,34 @@ export function useForms() {
           value: g?.notes,
           placeholder: t('forms.guest.notesPh'),
         },
+        {
+          name: 'cashAmount',
+          label: t('forms.guest.cashAmount', { currency }),
+          type: 'number',
+          value: g?.cashAmount || undefined,
+          half: true,
+        },
+        {
+          name: 'transferAmount',
+          label: t('forms.guest.transferAmount', { currency }),
+          type: 'number',
+          value: g?.transferAmount || undefined,
+          half: true,
+        },
+        {
+          name: 'giftDescription',
+          label: t('forms.guest.giftDescription'),
+          placeholder: t('forms.guest.giftDescriptionPh'),
+          value: g?.giftDescription,
+        },
       ],
       submit: (values) => {
         if (!values.name.trim()) return t('forms.guest.errName');
+        const cashAmount = Number(values.cashAmount);
+        const transferAmount = Number(values.transferAmount);
+        if ([cashAmount, transferAmount].some((amount) => !Number.isFinite(amount) || amount < 0)) {
+          return t('forms.guest.errAmount');
+        }
         const rsvp = RSVP_STATUSES.includes(values.rsvp as Guest['rsvp'])
           ? (values.rsvp as Guest['rsvp'])
           : 'declined';
@@ -475,6 +501,9 @@ export function useForms() {
           phone: values.phone.trim(),
           dietary: g?.dietary ?? '',
           notes: values.notes.trim(),
+          cashAmount,
+          transferAmount,
+          giftDescription: values.giftDescription.trim(),
         };
         setState((s) => (g ? updateGuest(s, g.id, data) : addGuest(s, data)));
         return true;

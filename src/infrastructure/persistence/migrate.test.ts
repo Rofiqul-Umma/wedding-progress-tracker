@@ -287,6 +287,22 @@ describe('migrate', () => {
     ]);
   });
 
+  it('preserves guest contributions and defaults missing or invalid fields', () => {
+    const { guests } = migrate({
+      guests: [
+        { id: 'legacy' },
+        { id: 'valid', cashAmount: 250_000, transferAmount: 125.5, giftDescription: '  Dinnerware set  ' },
+        { id: 'invalid', cashAmount: -10, transferAmount: Infinity, giftDescription: {} },
+      ],
+    });
+
+    expect(guests).toMatchObject([
+      { cashAmount: 0, transferAmount: 0, giftDescription: '' },
+      { cashAmount: 250_000, transferAmount: 125.5, giftDescription: 'Dinnerware set' },
+      { cashAmount: 0, transferAmount: 0, giftDescription: '' },
+    ]);
+  });
+
   it('strips null and malformed non-object items from collections without throwing', () => {
     const s = migrate({
       vendors: [null, 'bad', 42, { id: 'v1', name: 'Valid Vendor' }],

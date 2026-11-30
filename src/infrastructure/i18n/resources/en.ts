@@ -290,6 +290,10 @@ export const en = {
     filterInvitationAria: 'Filter by invitation type',
     groupBySide: 'Group by side',
     groupSummary: '{{count}} guests · {{pax}} pax',
+    cash: 'Cash',
+    transfer: 'Bank transfer',
+    gift: 'Gift',
+    contributionSummary: '{{type}}: {{detail}}',
   },
   status: {
     vendor: {
@@ -520,6 +524,11 @@ export const en = {
       notes: 'Notes',
       notesPh: 'Invitation delivery, special seating notes…',
       errName: 'Add a guest name.',
+      cashAmount: 'Cash amount ({{currency}})',
+      transferAmount: 'Bank transfer amount ({{currency}})',
+      giftDescription: 'Gift description',
+      giftDescriptionPh: 'e.g. Dinnerware set',
+      errAmount: 'Enter valid, non-negative amounts for cash and bank transfer.',
     },
     common: {
       addImage: 'Add photo',

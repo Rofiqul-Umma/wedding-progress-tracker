@@ -290,6 +290,10 @@ export const id = {
     filterInvitationAria: 'Filter berdasarkan jenis undangan',
     groupBySide: 'Kelompokkan per pihak',
     groupSummary: '{{count}} tamu · {{pax}} orang',
+    cash: 'Tunai',
+    transfer: 'Transfer',
+    gift: 'Kado',
+    contributionSummary: '{{type}}: {{detail}}',
   },
   status: {
     vendor: {
@@ -520,6 +524,11 @@ export const id = {
       notes: 'Catatan',
       notesPh: 'Pengantaran undangan, catatan tempat duduk…',
       errName: 'Masukkan nama tamu.',
+      cashAmount: 'Nominal tunai ({{currency}})',
+      transferAmount: 'Nominal transfer ({{currency}})',
+      giftDescription: 'Keterangan kado',
+      giftDescriptionPh: 'mis. Set alat makan',
+      errAmount: 'Masukkan nominal tunai dan transfer yang valid serta tidak negatif.',
     },
     common: {
       addImage: 'Tambah foto',

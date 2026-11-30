@@ -9,17 +9,20 @@ export function formatMoney(
   amount: number,
   currency: string,
   lang: Lang,
+  maximumFractionDigits = 0,
 ): string {
   const locale = localeFor(lang);
-  const n = Math.round(+amount || 0);
+  const value = +amount || 0;
+  const n = maximumFractionDigits === 0 ? Math.round(value) : value;
   try {
     return new Intl.NumberFormat(locale, {
       style: 'currency',
       currency,
-      maximumFractionDigits: 0,
+      minimumFractionDigits: 0,
+      maximumFractionDigits,
     }).format(n);
   } catch {
-    return '$' + n.toLocaleString(locale);
+    return '$' + n.toLocaleString(locale, { maximumFractionDigits });
   }
 }
 

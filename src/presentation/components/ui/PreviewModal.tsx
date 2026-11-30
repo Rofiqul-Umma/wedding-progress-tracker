@@ -21,6 +21,7 @@ import { contentsProgress, effectiveGuestInvitationType, effectiveGuestSide, eff
 import { effectiveVendorCost } from '@domain/services/budget';
 import { safeExternalUrl } from '@presentation/lib/safeUrl';
 import { cn } from '@presentation/lib/cn';
+import { guestContributions } from '@presentation/lib/guestContributions';
 import {
   RSVP_CHIP_VARIANT,
   type VendorStatus,
@@ -29,7 +30,7 @@ import {
 } from '@domain/value-objects/status';
 import type { Guest, Vendor, ShoppingItem, SeserahanItem } from '@domain/entities/types';
 
-type Money = (n: number) => string;
+type Money = ReturnType<typeof useFormat>['money'];
 
 const VENDOR_CHIP: Record<VendorStatus, ChipVariant> = {
   paid: 'dark',
@@ -424,10 +425,12 @@ function GuestBody({
   g,
   sideLabel,
   t,
+  money,
 }: {
   g: Guest;
   sideLabel: string;
   t: TFunction;
+  money: Money;
 }) {
   const invitationType = effectiveGuestInvitationType(g);
   return (
@@ -471,6 +474,9 @@ function GuestBody({
       )}
 
       <Notes label={t('forms.guest.notes')} value={g.notes || ''} />
+      {guestContributions(g, money).map(({ kind, detail }) => (
+        <Notes key={kind} label={t(`guests.${kind}`)} value={detail} />
+      ))}
     </>
   );
 }
@@ -550,7 +556,7 @@ export function PreviewModal() {
         : gSide === 'p2'
           ? state.wedding.p2.trim() || t('guests.sideP2')
           : t('guests.sideBoth');
-    body = <GuestBody g={g} sideLabel={sideLabel} t={t} />;
+    body = <GuestBody g={g} sideLabel={sideLabel} t={t} money={money} />;
     onEdit = () => editAndClose(() => openForm(guestForm(g)));
     onDelete = () => deleteAndClose(() => deleteGuest(g.id));
   } else {
