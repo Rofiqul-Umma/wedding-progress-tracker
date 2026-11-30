@@ -1,0 +1,32 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { renderWithProviders } from '../../../test/renderWithProviders';
+import { useNav } from '@presentation/state/NavStore';
+import { OverviewCards } from './OverviewCards';
+
+function OverviewHarness() {
+  const { page } = useNav();
+  return (
+    <>
+      <OverviewCards />
+      <output aria-label="Current page">{page}</output>
+    </>
+  );
+}
+
+describe('OverviewCards', () => {
+  it('adds decorative artwork inside the countdown button and keeps its Settings shortcut', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<OverviewHarness />);
+
+    const countdown = screen.getByRole('button', { name: /countdown/i });
+    const calendar = within(countdown).getByAltText('');
+    expect(calendar).toHaveAttribute('src', expect.stringContaining('countdown-calendar.webp'));
+    expect(screen.getByText('Shopping')).toBeVisible();
+
+    await user.click(countdown);
+
+    expect(screen.getByLabelText('Current page')).toHaveTextContent('settings');
+  });
+});

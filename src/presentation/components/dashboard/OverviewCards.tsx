@@ -21,6 +21,7 @@ import {
   shopPct,
 } from '@domain/services/progress';
 import { cn } from '@presentation/lib/cn';
+import countdownCalendar from './assets/countdown-calendar.webp';
 
 interface CardProps {
   hero?: boolean;
@@ -35,7 +36,7 @@ interface CardProps {
 function OverviewCard({ hero, icon, label, value, bar, sub, onClick }: CardProps) {
   const classes = cn(
     'flex min-w-0 flex-col gap-[9px] rounded-card border p-4 text-left shadow-sm',
-    hero ? 'border-lime bg-lime' : 'border-line bg-app',
+    hero ? 'relative border-lime bg-lime' : 'border-line bg-app',
     onClick && 'transition-transform hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink',
     'max-[560px]:gap-1.5 max-[560px]:p-3',
     hero && 'max-[560px]:col-span-2',
@@ -70,7 +71,7 @@ function OverviewCard({ hero, icon, label, value, bar, sub, onClick }: CardProps
           hero
             ? 'max-[560px]:text-[25px] max-[360px]:text-[22px]'
             : 'max-[560px]:text-[21px] max-[360px]:text-[17px]',
-          hero && 'text-on-lime',
+          hero && 'max-w-[54%] text-on-lime',
         )}
       >
         {value}
@@ -79,11 +80,20 @@ function OverviewCard({ hero, icon, label, value, bar, sub, onClick }: CardProps
       <div
         className={cn(
           'mt-auto text-xs font-semibold max-[560px]:text-[11px] max-[560px]:leading-snug',
-          hero ? 'text-on-lime' : 'text-faint',
+          hero ? 'max-w-[54%] text-on-lime' : 'text-faint',
         )}
       >
         {sub}
       </div>
+      {hero && (
+        <img
+          src={countdownCalendar}
+          alt=""
+          width={400}
+          height={400}
+          className="pointer-events-none absolute bottom-3 right-3 h-[calc(100%-3.5rem)] max-h-[75px] w-[36%] max-w-[75px] rotate-[4deg] object-contain object-right-bottom max-[560px]:bottom-2 max-[560px]:right-4 max-[560px]:h-[calc(100%-1.5rem)]"
+        />
+      )}
     </>
   );
   if (onClick) {

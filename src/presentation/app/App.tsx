@@ -4,6 +4,7 @@ import { Sidebar } from '@presentation/components/layout/Sidebar';
 import { Topbar } from '@presentation/components/layout/Topbar';
 import { MobileDrawer } from '@presentation/components/layout/MobileDrawer';
 import { TaskDetail } from '@presentation/components/dashboard/TaskDetail';
+import birdsJasmine from '@presentation/components/dashboard/assets/birds-jasmine.webp';
 import { Modal } from '@presentation/components/ui/Modal';
 import { PreviewModal } from '@presentation/components/ui/PreviewModal';
 import { ImageViewer } from '@presentation/components/ui/ImageViewer';
@@ -86,8 +87,22 @@ function Shell() {
               )}
             </section>
             {effectivePage === 'dashboard' && (
-              <aside className="w-[306px] flex-none overflow-auto border-l border-line px-[22px] pt-6 pr-[calc(1.375rem+var(--sa-right))] pb-[calc(2rem+var(--sa-bottom))] max-[1040px]:hidden">
-                <TaskDetail task={selectedTask} onEdit={(task) => openForm(taskForm(task))} />
+              <aside className="flex w-[306px] flex-none flex-col overflow-auto border-l border-line px-[22px] pt-6 pr-[calc(1.375rem+var(--sa-right))] pb-[calc(2rem+var(--sa-bottom))] max-[1040px]:hidden">
+                <div className="flex-none">
+                  <TaskDetail task={selectedTask} onEdit={(task) => openForm(taskForm(task))} />
+                </div>
+                {selectedTask && (
+                  <div className="relative min-h-0 flex-1 [container-type:size]">
+                    <img
+                      src={birdsJasmine}
+                      alt=""
+                      width={520}
+                      height={650}
+                      loading="lazy"
+                      className="pointer-events-none absolute bottom-0 right-2 hidden h-auto max-h-[calc(100%-1.5rem)] w-[174px] object-contain object-right-bottom [@container(min-height:144px)]:block"
+                    />
+                  </div>
+                )}
               </aside>
             )}
           </div>
