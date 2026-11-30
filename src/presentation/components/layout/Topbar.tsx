@@ -18,6 +18,7 @@ import {
   attendingPax,
   guestsAttendingCount,
   guestsDeclinedCount,
+  guestsMonetaryTotal,
 } from '@domain/services/progress';
 import { vendorsTotal } from '@domain/services/budget';
 
@@ -102,15 +103,24 @@ export function Topbar() {
       sub = t('topbar.contactsSub', { count: state.contacts.length });
       addLabel = t('topbar.addContact');
       break;
-    case 'guests':
+    case 'guests': {
+      const guests = state.guests ?? [];
+      const received = guestsMonetaryTotal(guests);
       title = t('topbar.guestsTitle');
-      sub = t('topbar.guestsSub', {
-        attending: guestsAttendingCount(state.guests ?? []),
-        pax: attendingPax(state.guests ?? []),
-        declined: guestsDeclinedCount(state.guests ?? []),
-      });
+      sub =
+        t('topbar.guestsSub', {
+          attending: guestsAttendingCount(guests),
+          pax: attendingPax(guests),
+          declined: guestsDeclinedCount(guests),
+        }) +
+        (received > 0
+          ? ` · ${t('topbar.guestsReceived', {
+              amount: money(received, Number.isInteger(received) ? 0 : 2),
+            })}`
+          : '');
       addLabel = t('topbar.addGuest');
       break;
+    }
     case 'reports':
       title = t('topbar.reportsTitle');
       sub = t('topbar.reportsSub');

@@ -474,9 +474,28 @@ function GuestBody({
       )}
 
       <Notes label={t('forms.guest.notes')} value={g.notes || ''} />
-      {guestContributions(g, money).map(({ kind, detail }) => (
-        <Notes key={kind} label={t(`guests.${kind}`)} value={detail} />
-      ))}
+      {(() => {
+        const contributions = guestContributions(g, money);
+        if (!contributions.length) return null;
+        return (
+          <div className="mt-4 border-t border-line pt-4">
+            <div className="mb-3 text-[11px] font-bold uppercase tracking-wide text-muted">
+              {t('guests.contributionsHeading')}
+            </div>
+            {contributions.map(({ kind, detail }) => (
+              <Field key={kind} label={t(`guests.${kind}`)}>
+                {kind === 'gift' ? (
+                  <p className="whitespace-pre-wrap break-words text-[13.5px] leading-relaxed">
+                    {detail}
+                  </p>
+                ) : (
+                  <span className="text-[15px] font-bold tnum">{detail}</span>
+                )}
+              </Field>
+            ))}
+          </div>
+        );
+      })()}
     </>
   );
 }

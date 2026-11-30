@@ -121,3 +121,55 @@ export function guestsByInvitationType(
 ): Guest[] {
   return guests.filter((g) => effectiveGuestInvitationType(g) === type);
 }
+
+const roundMoney = (n: number): number => Number(n.toFixed(6));
+const nonNegativeFinite = (v: unknown): number =>
+  typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0;
+
+export function guestCashContribution(guest: Pick<Guest, 'cashAmount'>): number {
+  return nonNegativeFinite(guest.cashAmount);
+}
+
+export function guestTransferContribution(guest: Pick<Guest, 'transferAmount'>): number {
+  return nonNegativeFinite(guest.transferAmount);
+}
+
+export function guestMonetaryContribution(
+  guest: Pick<Guest, 'cashAmount' | 'transferAmount'>,
+): number {
+  return roundMoney(guestCashContribution(guest) + guestTransferContribution(guest));
+}
+
+export function guestHasGift(guest: Pick<Guest, 'giftDescription'>): boolean {
+  return Boolean(guest.giftDescription?.trim());
+}
+
+export function guestHasContribution(
+  guest: Pick<Guest, 'cashAmount' | 'transferAmount' | 'giftDescription'>,
+): boolean {
+  return guestMonetaryContribution(guest) > 0 || guestHasGift(guest);
+}
+
+export function guestsCashTotal(guests: Guest[]): number {
+  return roundMoney(guests.reduce((sum, g) => sum + guestCashContribution(g), 0));
+}
+
+export function guestsTransferTotal(guests: Guest[]): number {
+  return roundMoney(guests.reduce((sum, g) => sum + guestTransferContribution(g), 0));
+}
+
+export function guestsMonetaryTotal(guests: Guest[]): number {
+  return roundMoney(guestsCashTotal(guests) + guestsTransferTotal(guests));
+}
+
+export function guestsWithGiftsCount(guests: Guest[]): number {
+  return guests.filter(guestHasGift).length;
+}
+
+export function guestsWithMonetaryContributions(guests: Guest[]): Guest[] {
+  return guests.filter((g) => guestMonetaryContribution(g) > 0);
+}
+
+export function guestsInvitedPct(guests: Guest[]): number {
+  return guests.length ? Math.round((guestsAttendingCount(guests) / guests.length) * 100) : 0;
+}

@@ -23,6 +23,11 @@ import {
   effectiveSeserahanStatus,
   attendingPax,
   guestsTotalPax,
+  guestCashContribution,
+  guestTransferContribution,
+  guestsCashTotal,
+  guestsTransferTotal,
+  guestsWithGiftsCount,
 } from '@domain/services/progress';
 import { getNotifications } from '@domain/services/schedule';
 import { categoryCell } from '@domain/value-objects/categories';
@@ -62,7 +67,7 @@ export interface ReportModel {
 export interface ReportFmt {
   /** i18next-compatible translator (supports count/amount interpolation). */
   t: (key: string, opts?: Record<string, unknown>) => string;
-  money: (n: number) => string;
+  money: (n: number, maximumFractionDigits?: number) => string;
   date: (s: string) => string;
 }
 
@@ -303,7 +308,8 @@ export function buildReportModel(
   // Guests
   const p1Name = state.wedding.p1.trim();
   const p2Name = state.wedding.p2.trim();
-  const guestRows = (state.guests ?? []).map((g) => ({
+  const guests = state.guests ?? [];
+  const guestRows = guests.map((g) => ({
     name: g.name,
     side:
       g.side === 'p1'
@@ -318,6 +324,9 @@ export function buildReportModel(
     category: categoryCell(g.category),
     rsvp: `status.rsvp.${g.rsvp}`,
     pax: g.pax,
+    cash: guestCashContribution(g) || null,
+    transfer: guestTransferContribution(g) || null,
+    gift: g.giftDescription?.trim() || '',
     phone: g.phone,
     notes: g.notes,
   }));
@@ -331,6 +340,9 @@ export function buildReportModel(
       { key: 'category', labelKey: 'report.col.category', type: 'text' },
       { key: 'rsvp', labelKey: 'report.col.status', type: 'text' },
       { key: 'pax', labelKey: 'report.col.pax', type: 'number' },
+      { key: 'cash', labelKey: 'report.col.cash', type: 'money' },
+      { key: 'transfer', labelKey: 'report.col.transfer', type: 'money' },
+      { key: 'gift', labelKey: 'report.col.gift', type: 'text' },
       { key: 'phone', labelKey: 'report.col.phone', type: 'text' },
       { key: 'notes', labelKey: 'report.col.notes', type: 'text' },
     ],
@@ -342,7 +354,10 @@ export function buildReportModel(
           invitationType: null,
           category: null,
           rsvp: null,
-          pax: guestsTotalPax(state.guests ?? []),
+          pax: guestsTotalPax(guests),
+          cash: guestsCashTotal(guests),
+          transfer: guestsTransferTotal(guests),
+          gift: null,
           phone: null,
           notes: null,
         }
@@ -432,6 +447,24 @@ export function buildReportStats(
       labelKey: 'report.stat.guestsAttending',
       value: `${attendingPax(state.guests ?? [])} / ${guestsTotalPax(state.guests ?? [])} pax`,
     },
+    {
+      labelKey: 'report.stat.guestCash',
+      value: (() => {
+        const total = guestsCashTotal(state.guests ?? []);
+        return fmt.money(total, Number.isInteger(total) ? 0 : 2);
+      })(),
+    },
+    {
+      labelKey: 'report.stat.guestTransfer',
+      value: (() => {
+        const total = guestsTransferTotal(state.guests ?? []);
+        return fmt.money(total, Number.isInteger(total) ? 0 : 2);
+      })(),
+    },
+    {
+      labelKey: 'report.stat.guestGifts',
+      value: String(guestsWithGiftsCount(state.guests ?? [])),
+    },
   ];
 }
 
@@ -442,7 +475,10 @@ export function formatCell(
   fmt: ReportFmt,
 ): string {
   if (value === null || value === '') return '';
-  if (type === 'money') return fmt.money(Number(value));
+  if (type === 'money') {
+    const n = Number(value);
+    return fmt.money(n, Number.isInteger(n) ? 0 : 2);
+  }
   if (type === 'number') return String(value);
   if (type === 'date') return fmt.date(String(value));
   // text: value may be an i18n key, a JSON action descriptor, or plain text.

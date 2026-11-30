@@ -29,6 +29,7 @@ interface FormFieldProps {
   /** All live form values, for fields that read a sibling (see `autoFrom`). */
   values: FormValues;
   checked: boolean;
+  submitted?: boolean;
   onValue: (name: string, value: string) => void;
   onCheck: (name: string, checked: boolean) => void;
 }
@@ -45,25 +46,45 @@ export function FormField({
   value,
   values,
   checked,
+  submitted = false,
   onValue,
   onCheck,
 }: FormFieldProps) {
   const type = field.type ?? 'text';
+  const [touched, setTouched] = useState(false);
 
   if (type === 'checkbox') {
     return (
-      <label className={cn('flex items-center gap-2.5 text-sm font-semibold text-muted', !field.half && 'col-span-full')}>
+      <label
+        htmlFor={`f-${field.name}`}
+        className={cn(
+          'mwg-checkbox-label flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-muted',
+          !field.half && 'col-span-full',
+        )}
+      >
         <input
+          id={`f-${field.name}`}
           type="checkbox"
           name={field.name}
           checked={checked}
+          aria-expanded={field.controls ? checked : undefined}
+          aria-controls={field.controls && checked ? field.controls : undefined}
           onChange={(e) => onCheck(field.name, e.target.checked)}
-          className="h-[18px] w-[18px] accent-ink"
+          className="h-[18px] w-[18px] flex-none"
         />
-        {field.label}
+        <span>{field.label}</span>
       </label>
     );
   }
+
+  const hasConstraints = Boolean(field.required || field.min !== undefined);
+  const isNumberInvalid =
+    type === 'number' &&
+    field.min !== undefined &&
+    value.trim() !== '' &&
+    (!Number.isFinite(Number(value)) || Number(value) < field.min);
+  const isRequiredInvalid = Boolean(field.required && !value.trim());
+  const isInvalid = (touched || submitted) && (isRequiredInvalid || isNumberInvalid);
 
   return (
     <div className={cn('grid min-w-0 gap-1.5', !field.half && 'col-span-full')}>
@@ -108,13 +129,22 @@ export function FormField({
         <input
           id={`f-${field.name}`}
           name={field.name}
-          type={type === 'url' ? 'url' : type}
+          type={type === 'url' ? 'url' : type === 'tel' ? 'tel' : type}
           value={value}
           placeholder={field.placeholder}
-          inputMode={type === 'number' ? 'decimal' : undefined}
+          required={field.required}
+          min={field.min}
+          autoComplete={field.autoComplete}
+          inputMode={type === 'number' ? 'decimal' : type === 'tel' ? 'tel' : undefined}
           step={type === 'number' ? 'any' : undefined}
+          aria-invalid={hasConstraints ? (isInvalid ? 'true' : 'false') : undefined}
+          onBlur={() => setTouched(true)}
           onChange={(e) => onValue(field.name, e.target.value)}
-          className={CONTROL}
+          className={cn(
+            CONTROL,
+            hasConstraints && 'mwg-input',
+            isInvalid && 'user-invalid-fallback',
+          )}
         />
       )}
     </div>

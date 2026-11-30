@@ -3,6 +3,7 @@ export type FieldType =
   | 'number'
   | 'date'
   | 'email'
+  | 'tel'
   | 'textarea'
   | 'select'
   | 'checkbox'
@@ -35,6 +36,15 @@ export interface Field {
   options?: FieldOption[];
   /** Render at half width so two fields share a row. */
   half?: boolean;
+  /** Semantic HTML constraint attributes. */
+  required?: boolean;
+  min?: number;
+  autoComplete?: string;
+  /** ID of a conditionally revealed control linked via `aria-controls` / `aria-expanded`. */
+  controls?: string;
+  /** Group consecutive fields into a semantic `<fieldset>` with `<legend>`. */
+  fieldset?: string;
+  fieldsetLegend?: string;
   /**
    * For `icon` fields: the name of the sibling field holding the category, so
    * the "Auto" tile can preview what that category currently resolves to as the

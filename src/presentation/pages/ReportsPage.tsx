@@ -142,14 +142,14 @@ function SectionTable({
             aria-labelledby={headingId}
             className="overflow-x-auto overscroll-x-contain print:overflow-visible"
           >
-            <table className="w-full border-collapse text-[13px]">
+            <table className="w-full border-separate border-spacing-0 text-[13px]">
               <thead>
                 <tr className="border-b border-line bg-panel text-left">
                   {section.columns.map((col, idx) => (
                     <th
                       key={col.key}
                       scope="col"
-                      className={`whitespace-nowrap bg-panel px-3.5 py-2.5 font-bold text-muted print:whitespace-normal ${
+                      className={`whitespace-nowrap border-b border-line bg-panel px-3.5 py-2.5 font-bold text-muted print:whitespace-normal ${
                         idx === 0
                           ? 'sticky left-0 z-10 border-r border-line print:static print:border-r-0'
                           : ''
@@ -169,38 +169,41 @@ function SectionTable({
                 </tr>
               </thead>
               <tbody>
-                {section.rows.map((row, i) => (
-                  <tr key={i} className="border-b border-line last:border-b-0 break-inside-avoid">
-                    {section.columns.map((col, idx) => {
-                      const cellText = formatCell(row[col.key], col.type, fmt) || '—';
-                      return (
-                        <td
-                          key={col.key}
-                          className={`whitespace-nowrap px-3.5 py-2.5 print:whitespace-normal ${
-                            idx === 0
-                              ? 'sticky left-0 z-10 border-r border-line bg-app font-semibold print:static print:border-r-0'
-                              : ''
-                          } ${numeric(col.type) ? 'text-right tnum' : ''}`}
-                        >
-                          {idx === 0 ? (
+                {section.rows.map((row, i) => {
+                  const isLast = i === section.rows.length - 1;
+                  return (
+                    <tr key={i} className="break-inside-avoid">
+                      {section.columns.map((col, idx) => {
+                        const cellText = formatCell(row[col.key], col.type, fmt) || '—';
+                        const cellClasses = `whitespace-nowrap px-3.5 py-2.5 print:whitespace-normal ${
+                          isLast ? '' : 'border-b border-line'
+                        } ${
+                          idx === 0
+                            ? 'sticky left-0 z-10 border-r border-line bg-app text-left font-semibold print:static print:border-r-0'
+                            : ''
+                        } ${numeric(col.type) ? 'text-right tnum' : ''}`;
+                        return idx === 0 ? (
+                          <th key={col.key} scope="row" className={cellClasses}>
                             <span
                               title={cellText}
                               className="block max-[560px]:max-w-[140px] max-[560px]:truncate print:max-w-none print:whitespace-normal"
                             >
                               {cellText}
                             </span>
-                          ) : (
-                            cellText
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
+                          </th>
+                        ) : (
+                          <td key={col.key} className={cellClasses}>
+                            {cellText}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
               </tbody>
               {section.totals && (
                 <tfoot>
-                  <tr className="border-t-2 border-line bg-panel font-bold break-inside-avoid">
+                  <tr className="bg-panel font-bold break-inside-avoid">
                     {section.columns.map((col, idx) => {
                       const raw = section.totals?.[col.key];
                       const cellText =
@@ -210,7 +213,7 @@ function SectionTable({
                       return (
                         <td
                           key={col.key}
-                          className={`whitespace-nowrap px-3.5 py-2.5 print:whitespace-normal ${
+                          className={`whitespace-nowrap border-t-2 border-line px-3.5 py-2.5 print:whitespace-normal ${
                             idx === 0
                               ? 'sticky left-0 z-10 border-r border-line bg-panel print:static print:border-r-0'
                               : ''

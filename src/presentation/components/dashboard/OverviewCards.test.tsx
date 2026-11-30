@@ -29,4 +29,17 @@ describe('OverviewCards', () => {
 
     expect(screen.getByLabelText('Current page')).toHaveTextContent('settings');
   });
+
+  it('shows the Guests overview card with invited counts and received contributions and navigates to Guests', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<OverviewHarness />);
+
+    const guestsCard = screen.getByRole('button', { name: /guests/i });
+    expect(within(guestsCard).getByText('9/14')).toBeInTheDocument();
+    expect(within(guestsCard).getByText('16 pax · $750 received')).toBeInTheDocument();
+
+    await user.click(guestsCard);
+
+    expect(screen.getByLabelText('Current page')).toHaveTextContent('guests');
+  });
 });

@@ -34,6 +34,14 @@ import {
   guestsBySide,
   effectiveGuestInvitationType,
   guestsByInvitationType,
+  guestCashContribution,
+  guestTransferContribution,
+  guestHasGift,
+  guestHasContribution,
+  guestsCashTotal,
+  guestsTransferTotal,
+  guestsMonetaryTotal,
+  guestsWithGiftsCount,
 } from '@domain/services/progress';
 import {
   RSVP_CHIP_VARIANT,
@@ -50,6 +58,7 @@ import { guestContributions } from '@presentation/lib/guestContributions';
 type GuestFilter = 'all' | RsvpStatus;
 type GuestSideFilter = 'all' | GuestSide;
 type GuestInvitationFilter = 'all' | GuestInvitationType;
+type GuestContributionFilter = 'all' | 'any' | 'cash' | 'transfer' | 'gift';
 
 export function GuestsPage() {
   const { t } = useTranslation();
@@ -66,6 +75,8 @@ export function GuestsPage() {
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [invitationFilter, setInvitationFilter] =
     useState<GuestInvitationFilter>('all');
+  const [contributionFilter, setContributionFilter] =
+    useState<GuestContributionFilter>('all');
   const [groupBySide, setGroupBySide] = useState<boolean>(true);
 
   const guests: Guest[] = state.guests ?? [];
@@ -149,6 +160,31 @@ export function GuestsPage() {
     { value: 'physical', label: `${t('guests.invPhysical')} (${physicalCount})` },
   ];
 
+  const cashTotal = guestsCashTotal(guests);
+  const transferTotal = guestsTransferTotal(guests);
+  const monetaryTotal = guestsMonetaryTotal(guests);
+  const giftCount = guestsWithGiftsCount(guests);
+  const hasAnyContributions = cashTotal > 0 || transferTotal > 0 || giftCount > 0;
+  const contributionOptions = [
+    { value: 'all', label: `${t('guests.contribAll')} (${totalCount})` },
+    {
+      value: 'any',
+      label: `${t('guests.contribAny')} (${guests.filter(guestHasContribution).length})`,
+    },
+    {
+      value: 'cash',
+      label: `${t('guests.cash')} (${guests.filter((g) => guestCashContribution(g) > 0).length})`,
+    },
+    {
+      value: 'transfer',
+      label: `${t('guests.transfer')} (${guests.filter((g) => guestTransferContribution(g) > 0).length})`,
+    },
+    {
+      value: 'gift',
+      label: `${t('guests.gift')} (${giftCount})`,
+    },
+  ];
+
   const invitationLabel = (inv: GuestInvitationType): string =>
     inv === 'physical' ? t('guests.invPhysical') : t('guests.invDigital');
 
@@ -160,8 +196,12 @@ export function GuestsPage() {
     if (sideFilter !== 'all' && gSide !== sideFilter) return false;
     if (categoryFilter !== 'all' && gCat !== categoryFilter) return false;
     if (invitationFilter !== 'all' && gInv !== invitationFilter) return false;
+    if (contributionFilter === 'any' && !guestHasContribution(g)) return false;
+    if (contributionFilter === 'cash' && guestCashContribution(g) <= 0) return false;
+    if (contributionFilter === 'transfer' && guestTransferContribution(g) <= 0) return false;
+    if (contributionFilter === 'gift' && !guestHasGift(g)) return false;
     return matches(
-      `${g.name} ${sideDisplayName(gSide)} ${sideRoleBadge(gSide) || ''} ${invitationLabel(gInv)} ${g.category || ''} ${catLabel(g.category)} ${g.phone || ''} ${g.notes || ''}`,
+      `${g.name} ${sideDisplayName(gSide)} ${sideRoleBadge(gSide) || ''} ${invitationLabel(gInv)} ${g.category || ''} ${catLabel(g.category)} ${g.phone || ''} ${g.notes || ''} ${g.giftDescription || ''} ${guestCashContribution(g) > 0 ? t('guests.cash') : ''} ${guestTransferContribution(g) > 0 ? t('guests.transfer') : ''} ${guestHasGift(g) ? t('guests.gift') : ''}`,
     );
   });
 
@@ -277,6 +317,15 @@ export function GuestsPage() {
             label: t('guests.stripDeclined'),
             value: `${declinedCount} (${decPax} pax)`,
           },
+          ...(hasAnyContributions
+            ? [
+                {
+                  label: t('guests.stripReceived'),
+                  value: money(monetaryTotal, Number.isInteger(monetaryTotal) ? 0 : 2),
+                },
+                { label: t('guests.stripGifts'), value: giftCount },
+              ]
+            : []),
         ]}
       />
 
@@ -328,6 +377,17 @@ export function GuestsPage() {
             containerClassName="max-[560px]:w-full"
             onChange={(e) =>
               setInvitationFilter(e.target.value as GuestInvitationFilter)
+            }
+          />
+          <Select
+            id="guestContributionFilter"
+            variant="compact"
+            value={contributionFilter}
+            aria-label={t('guests.filterContributionAria')}
+            options={contributionOptions}
+            containerClassName="max-[560px]:col-span-2 max-[560px]:w-full"
+            onChange={(e) =>
+              setContributionFilter(e.target.value as GuestContributionFilter)
             }
           />
         </div>

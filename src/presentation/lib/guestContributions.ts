@@ -1,4 +1,8 @@
 import type { Guest } from '@domain/entities/types';
+import {
+  guestCashContribution,
+  guestTransferContribution,
+} from '@domain/services/progress';
 
 interface GuestContribution {
   kind: 'cash' | 'transfer' | 'gift';
@@ -9,7 +13,9 @@ export function guestContributions(
   guest: Guest,
   money: (amount: number, maximumFractionDigits: number) => string,
 ): GuestContribution[] {
-  const { cashAmount = 0, transferAmount = 0, giftDescription } = guest;
+  const cashAmount = guestCashContribution(guest);
+  const transferAmount = guestTransferContribution(guest);
+  const giftDescription = guest.giftDescription?.trim() ?? '';
   const contributions: GuestContribution[] = [];
   if (cashAmount > 0) {
     contributions.push({ kind: 'cash', detail: money(cashAmount, 2) });

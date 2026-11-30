@@ -6,13 +6,14 @@ import { SegmentedFilter, type Segment } from '@presentation/components/ui/Segme
 import { SortSelect } from '@presentation/components/ui/SortSelect';
 import { Select } from '@presentation/components/ui/Select';
 import { Card } from '@presentation/components/ui/Card';
+import { Button } from '@presentation/components/ui/Button';
 import { Row } from '@presentation/components/ui/Row';
 import { Check } from '@presentation/components/ui/Check';
 import { Avatar } from '@presentation/components/ui/Avatar';
 import { ProgressBar } from '@presentation/components/ui/ProgressBar';
 import { RowActions } from '@presentation/components/ui/RowActions';
 import { usePlan } from '@presentation/state/PlanStore';
-import { useSearchMatch } from '@presentation/state/NavStore';
+import { useNav, useSearchMatch } from '@presentation/state/NavStore';
 import { useUi } from '@presentation/state/UiStore';
 import { useForms } from '@presentation/hooks/useForms';
 import { usePlanActions } from '@presentation/hooks/usePlanActions';
@@ -34,6 +35,15 @@ import {
   paidSeserahanItems,
   seserahanCost,
 } from '@domain/services/budget';
+import {
+  guestMonetaryContribution,
+  guestsCashTotal,
+  guestsTransferTotal,
+  guestsMonetaryTotal,
+  guestsWithGiftsCount,
+  guestsWithMonetaryContributions,
+} from '@domain/services/progress';
+import { guestContributions } from '@presentation/lib/guestContributions';
 import { categoryColor } from '@domain/value-objects/status';
 import { itemIcon } from '@domain/value-objects/icons';
 import type { BudgetItem } from '@domain/entities/types';
@@ -86,6 +96,7 @@ const derivedComparators = (
 export function BudgetPage() {
   const { t } = useTranslation();
   const { state } = usePlan();
+  const { go } = useNav();
   const { openForm, openPreview } = useUi();
   const { budgetForm } = useForms();
   const { togglePaid, deleteBudget } = usePlanActions();
@@ -195,6 +206,20 @@ export function BudgetPage() {
   const manualSubtotal = spent(visible);
   const anyRows = state.budget.length + derivedCount > 0;
 
+  const guests = state.guests ?? [];
+  const guestCash = guestsCashTotal(guests);
+  const guestTransfer = guestsTransferTotal(guests);
+  const guestReceived = guestsMonetaryTotal(guests);
+  const guestGiftCount = guestsWithGiftsCount(guests);
+  const contributingGuests = guestsWithMonetaryContributions(guests)
+    .slice()
+    .sort((a, b) => guestMonetaryContribution(b) - guestMonetaryContribution(a));
+  const filteredContributingGuests = contributingGuests.filter((g) =>
+    matches(`${g.name} ${g.category || ''} ${catLabel(g.category)} ${g.giftDescription || ''}`),
+  );
+  const fmtMoneyExact = (n: number) => money(n, Number.isInteger(n) ? 0 : 2);
+  const netDelta = sp - guestReceived;
+
   return (
     <>
       <StatStrip
@@ -211,6 +236,9 @@ export function BudgetPage() {
               paidTotal(state.budget, state.vendors, state.shopping, state.seserahan),
             ),
           },
+          ...(guestReceived > 0
+            ? [{ label: t('budget.stripFromGuests'), value: fmtMoneyExact(guestReceived) }]
+            : []),
         ]}
       />
 
@@ -317,55 +345,151 @@ export function BudgetPage() {
           />
         </Card>
 
-        <Card pad>
-          <div className="text-[15px] font-bold">{t('budget.byCategory')}</div>
-          <div className="mb-4 mt-0.5 text-xs text-faint">{t('budget.byCategorySub')}</div>
-          {rollup.length ? (
-            rollup.map((c) => {
-              const fill =
-                c.estimated > 0
-                  ? Math.min(100, (c.actual / c.estimated) * 100)
-                  : (c.actual / maxCat) * 100;
-              return (
-                <div key={c.name} className="mb-[15px]">
-                  <div className="mb-[7px] flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                    <div className="flex min-w-0 items-baseline gap-2">
-                      <span
-                        className="inline-block h-[9px] w-[9px] flex-none rounded-[3px]"
-                        style={{ background: categoryColor(c.name) }}
-                      />
-                      {/* The bucket key stays raw — only its label is translated,
-                          so the groupings and colors never shift with language. */}
-                      <span className="min-w-0 truncate text-[13.5px] font-bold">{catLabel(c.name)}</span>
+        <div className="flex flex-col gap-[18px]">
+          <Card pad>
+            <div className="text-[15px] font-bold">{t('budget.byCategory')}</div>
+            <div className="mb-4 mt-0.5 text-xs text-faint">{t('budget.byCategorySub')}</div>
+            {rollup.length ? (
+              rollup.map((c) => {
+                const fill =
+                  c.estimated > 0
+                    ? Math.min(100, (c.actual / c.estimated) * 100)
+                    : (c.actual / maxCat) * 100;
+                return (
+                  <div key={c.name} className="mb-[15px]">
+                    <div className="mb-[7px] flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                      <div className="flex min-w-0 items-baseline gap-2">
+                        <span
+                          className="inline-block h-[9px] w-[9px] flex-none rounded-[3px]"
+                          style={{ background: categoryColor(c.name) }}
+                        />
+                        {/* The bucket key stays raw — only its label is translated,
+                            so the groupings and colors never shift with language. */}
+                        <span className="min-w-0 truncate text-[13.5px] font-bold">{catLabel(c.name)}</span>
+                      </div>
+                      <span className="ml-auto text-[13px] font-semibold text-muted tnum">
+                        {money(c.actual)}
+                        {c.estimated > 0 && (
+                          <span className="text-faint"> / {money(c.estimated)}</span>
+                        )}
+                      </span>
                     </div>
-                    <span className="ml-auto text-[13px] font-semibold text-muted tnum">
-                      {money(c.actual)}
-                      {c.estimated > 0 && (
-                        <span className="text-faint"> / {money(c.estimated)}</span>
-                      )}
-                    </span>
+                    <ProgressBar
+                      value={fill}
+                      color={c.over ? 'var(--color-bad)' : 'var(--color-ink)'}
+                      track="line"
+                    />
+                    {c.over ? (
+                      <div className="mt-[5px] text-[11.5px] font-bold text-bad">
+                        {t('budget.overTarget', { amount: money(c.actual - c.estimated) })}
+                      </div>
+                    ) : c.estimated > 0 && c.actual < c.estimated ? (
+                      <div className="mt-[5px] text-[11.5px] font-semibold text-ok">
+                        {t('budget.underTarget', { amount: money(c.estimated - c.actual) })}
+                      </div>
+                    ) : null}
                   </div>
-                  <ProgressBar
-                    value={fill}
-                    color={c.over ? 'var(--color-bad)' : 'var(--color-ink)'}
-                    track="line"
-                  />
-                  {c.over ? (
-                    <div className="mt-[5px] text-[11.5px] font-bold text-bad">
-                      {t('budget.overTarget', { amount: money(c.actual - c.estimated) })}
-                    </div>
-                  ) : c.estimated > 0 && c.actual < c.estimated ? (
-                    <div className="mt-[5px] text-[11.5px] font-semibold text-ok">
-                      {t('budget.underTarget', { amount: money(c.estimated - c.actual) })}
-                    </div>
-                  ) : null}
+                );
+              })
+            ) : (
+              <p className="text-sm text-faint">{t('budget.noCategories')}</p>
+            )}
+          </Card>
+
+          {(contributingGuests.length > 0 || guestGiftCount > 0) && (
+            <Card>
+              <div className="px-[18px] pb-3 pt-4">
+                <div className="flex items-center gap-2.5">
+                  <h3 className="text-[15px] font-bold">{t('budget.fromGuests')}</h3>
+                  <span className="text-[13px] font-bold text-faint">
+                    {contributingGuests.length}
+                  </span>
+                  <span className="ml-auto text-[14px] font-extrabold text-ok tnum">
+                    {fmtMoneyExact(guestReceived)}
+                  </span>
                 </div>
-              );
-            })
-          ) : (
-            <p className="text-sm text-faint">{t('budget.noCategories')}</p>
+                <p className="mt-0.5 text-[12px] text-faint">{t('budget.fromGuestsSub')}</p>
+
+                <dl className="mt-3 grid grid-cols-2 gap-2.5 rounded-xl bg-panel p-3 text-xs">
+                  <div>
+                    <dt className="font-semibold text-muted">{t('budget.guestCash')}</dt>
+                    <dd className="mt-0.5 text-[13.5px] font-bold tnum">
+                      {fmtMoneyExact(guestCash)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-muted">{t('budget.guestTransfer')}</dt>
+                    <dd className="mt-0.5 text-[13.5px] font-bold tnum">
+                      {fmtMoneyExact(guestTransfer)}
+                    </dd>
+                  </div>
+                  {guestGiftCount > 0 && (
+                    <div>
+                      <dt className="font-semibold text-muted">{t('budget.guestGifts')}</dt>
+                      <dd className="mt-0.5 text-[13.5px] font-bold tnum">
+                        {t('budget.guestGiftCount', { count: guestGiftCount })}
+                      </dd>
+                    </div>
+                  )}
+                  {sp > 0 && (
+                    <div>
+                      <dt className="font-semibold text-muted">
+                        {netDelta < 0 ? t('budget.netSurplus') : t('budget.netCost')}
+                      </dt>
+                      <dd
+                        className={`mt-0.5 text-[13.5px] font-bold tnum ${
+                          netDelta < 0 ? 'text-ok' : ''
+                        }`}
+                      >
+                        {fmtMoneyExact(Math.abs(netDelta))}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              </div>
+
+              {filteredContributingGuests.map((g) => {
+                const total = guestMonetaryContribution(g);
+                const summary = guestContributions(g, money)
+                  .map(({ kind, detail }) =>
+                    t('guests.contributionSummary', { type: t(`guests.${kind}`), detail }),
+                  )
+                  .join(' · ');
+                return (
+                  <Row
+                    key={g.id}
+                    onActivate={() => openPreview({ kind: 'guest', id: g.id })}
+                    activateLabel={t('preview.viewAria', { name: g.name })}
+                  >
+                    <Avatar
+                      color={categoryColor(g.category || g.name)}
+                      letter={g.name[0] || '?'}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[14.5px] font-bold">{g.name}</div>
+                      <div className="mt-0.5 truncate text-[12.5px] text-muted">{summary}</div>
+                    </div>
+                    <div className="flex-none text-right text-[15px] font-extrabold text-ok tnum">
+                      +{fmtMoneyExact(total)}
+                    </div>
+                  </Row>
+                );
+              })}
+
+              <div className="border-t border-line px-[18px] py-3">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon="groups"
+                  onClick={() => go('guests')}
+                  className="w-full justify-center"
+                >
+                  {t('budget.viewGuestList')}
+                </Button>
+              </div>
+            </Card>
           )}
-        </Card>
+        </div>
       </div>
     </>
   );

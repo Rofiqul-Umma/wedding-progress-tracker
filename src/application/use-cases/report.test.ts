@@ -168,12 +168,78 @@ describe('buildReportModel', () => {
       category: null,
       rsvp: null,
       pax: 5,
+      cash: 0,
+      transfer: 0,
+      gift: null,
       phone: null,
       notes: null,
     });
     expect(byId.tasks.totals).toBeUndefined();
     expect(byId.contacts.totals).toBeUndefined();
     expect(byId.actionItems.totals).toBeUndefined();
+  });
+
+  it('includes guest cash, bank transfers, and gifts in report rows, totals, stats, and CSV', () => {
+    const state = migrate({
+      guests: [
+        {
+          id: 'g1',
+          name: 'Alice',
+          side: 'p1',
+          invitationType: 'digital',
+          category: 'Family',
+          rsvp: 'attending',
+          pax: 2,
+          cashAmount: 125.25,
+          transferAmount: 200,
+          giftDescription: 'Tea set',
+        },
+        {
+          id: 'g2',
+          name: 'Bob',
+          side: 'p2',
+          invitationType: 'physical',
+          category: 'Friend',
+          rsvp: 'declined',
+          pax: 1,
+          cashAmount: 50,
+          giftDescription: '  Toaster  ',
+        },
+      ],
+    });
+
+    const model = buildReportModel(state);
+    const guestsSec = model.sections.find((s) => s.id === 'guests')!;
+    expect(guestsSec.rows[0]).toMatchObject({
+      name: 'Alice',
+      cash: 125.25,
+      transfer: 200,
+      gift: 'Tea set',
+    });
+    expect(guestsSec.rows[1]).toMatchObject({
+      name: 'Bob',
+      cash: 50,
+      transfer: null,
+      gift: 'Toaster',
+    });
+    expect(guestsSec.totals).toMatchObject({
+      pax: 3,
+      cash: 175.25,
+      transfer: 200,
+      gift: null,
+    });
+
+    const stats = Object.fromEntries(
+      buildReportStats(state, fmt).map((s) => [s.labelKey, s.value]),
+    );
+    expect(stats['report.stat.guestCash']).toBe('$175.25');
+    expect(stats['report.stat.guestTransfer']).toBe('$200');
+    expect(stats['report.stat.guestGifts']).toBe('2');
+
+    const csv = reportModelToCsv(model, fmt);
+    expect(csv).toContain('report.col.cash,report.col.transfer,report.col.gift');
+    expect(csv).toContain('125.25,200,Tea set');
+    expect(csv).toContain('report.total,,,,,3,175.25,200,');
   });
 
   it('resolves linked vendor contacts from state.contacts', () => {

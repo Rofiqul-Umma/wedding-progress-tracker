@@ -19,6 +19,11 @@ import {
   sesPct,
   shopBought,
   shopPct,
+  attendingPax,
+  guestsAttendingCount,
+  guestsInvitedPct,
+  guestsMonetaryTotal,
+  guestsWithGiftsCount,
 } from '@domain/services/progress';
 import { cn } from '@presentation/lib/cn';
 import countdownCalendar from './assets/countdown-calendar.webp';
@@ -39,7 +44,7 @@ function OverviewCard({ hero, icon, label, value, bar, sub, onClick }: CardProps
     hero ? 'relative border-lime bg-lime' : 'border-line bg-app',
     onClick && 'transition-transform hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink',
     'max-[560px]:gap-1.5 max-[560px]:p-3',
-    hero && 'max-[560px]:col-span-2',
+    hero ? 'max-[560px]:col-span-2' : 'max-[560px]:last:col-span-2',
   );
   const content = (
     <>
@@ -112,6 +117,7 @@ export function OverviewCards() {
   const { go } = useNav();
   const { money, date } = useFormat();
   const { wedding, budget, vendors, tasks, seserahan, shopping } = state;
+  const guests = state.guests ?? [];
 
   const dleft = daysUntil(wedding.date);
   const sp = totalSpent(budget, vendors, shopping, seserahan);
@@ -134,6 +140,22 @@ export function OverviewCards() {
 
   const sT = seserahan.length;
   const shopT = shopping.length;
+  const attCount = guestsAttendingCount(guests);
+  const attPax = attendingPax(guests);
+  const guestReceived = guestsMonetaryTotal(guests);
+  const guestGifts = guestsWithGiftsCount(guests);
+  const guestsSub =
+    guests.length === 0
+      ? t('overview.noGuests')
+      : guestReceived > 0
+        ? t('overview.guestsSubReceived', {
+            pax: attPax,
+            received: money(guestReceived, Number.isInteger(guestReceived) ? 0 : 2),
+          })
+        : guestGifts > 0
+          ? t('overview.guestsSubGifts', { pax: attPax, count: guestGifts })
+          : t('overview.guestsSub', { pax: attPax });
+
   const cards: (ReactNode | null)[] = [
     <OverviewCard
       key="countdown"
@@ -175,6 +197,15 @@ export function OverviewCards() {
       value={`${shopBought(shopping)}/${shopT}`}
       bar={{ value: shopPct(shopping), color: 'var(--color-lime-2)' }}
       sub={shopT ? t('overview.bought', { pct: shopPct(shopping) }) : t('overview.noItems')}
+    />,
+    <OverviewCard
+      key="guests"
+      icon="groups"
+      label={t('overview.guests')}
+      value={`${attCount}/${guests.length}`}
+      bar={{ value: guestsInvitedPct(guests), color: 'var(--color-info)' }}
+      sub={guestsSub}
+      onClick={() => go('guests')}
     />,
   ];
 

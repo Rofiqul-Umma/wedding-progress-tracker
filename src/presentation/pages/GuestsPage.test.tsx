@@ -249,5 +249,52 @@ describe('GuestsPage (integration)', () => {
       giftDescription: 'Dinnerware set',
     });
   });
+
+  it('shows contribution stats in StatStrip and Topbar, filters by contribution type, and exposes accessible form semantics', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <>
+        <Sidebar />
+        <Topbar />
+        <GuestsWithModals />
+      </>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /^Guest List\b/ }));
+
+    expect(screen.getByText(/\$750 received/)).toBeInTheDocument();
+    expect(screen.getByText('Received')).toBeInTheDocument();
+    expect(screen.getByText('$750')).toBeInTheDocument();
+
+    const contribSelect = screen.getByRole('combobox', { name: 'Filter by contribution' });
+    await user.selectOptions(contribSelect, 'cash');
+    expect(screen.getByText('Sofia & David Rossi')).toBeInTheDocument();
+    expect(screen.queryByText('Dr. Robert Chang')).not.toBeInTheDocument();
+    expect(screen.queryByText('Daniel Wu')).not.toBeInTheDocument();
+
+    await user.selectOptions(contribSelect, 'gift');
+    expect(screen.getByText('Daniel Wu')).toBeInTheDocument();
+    expect(screen.queryByText('Sofia & David Rossi')).not.toBeInTheDocument();
+
+    await user.selectOptions(contribSelect, 'all');
+
+    const searchBox = screen.getByRole('searchbox', { name: /search/i });
+    await user.type(searchBox, 'espresso');
+    expect(screen.getByText('Daniel Wu')).toBeInTheDocument();
+    expect(screen.queryByText('Sofia & David Rossi')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Add guest' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('group', { name: 'Contributions & gifts' })).toBeInTheDocument();
+    const nameInput = dialog.getByRole('textbox', { name: 'Full name' });
+    expect(nameInput).toHaveAttribute('aria-invalid', 'false');
+    const cashCheckbox = dialog.getByRole('checkbox', { name: 'Record cash' });
+    expect(cashCheckbox).toHaveAttribute('aria-expanded', 'false');
+    expect(cashCheckbox).not.toHaveAttribute('aria-controls');
+
+    await user.click(cashCheckbox);
+    expect(cashCheckbox).toHaveAttribute('aria-expanded', 'true');
+    expect(cashCheckbox).toHaveAttribute('aria-controls', 'f-cashAmount');
+  });
 });
 

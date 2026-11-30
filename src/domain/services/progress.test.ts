@@ -17,6 +17,17 @@ import {
   guestsCountByRsvp,
   guestsAttendingCount,
   guestsDeclinedCount,
+  guestCashContribution,
+  guestTransferContribution,
+  guestMonetaryContribution,
+  guestHasGift,
+  guestHasContribution,
+  guestsCashTotal,
+  guestsTransferTotal,
+  guestsMonetaryTotal,
+  guestsWithGiftsCount,
+  guestsWithMonetaryContributions,
+  guestsInvitedPct,
 } from './progress';
 
 const task = (done: boolean): Task => ({
@@ -173,5 +184,35 @@ describe('guest progress', () => {
       attending: 2,
       declined: 2,
     });
+  });
+
+  it('calculates guest invited percentage', () => {
+    expect(guestsInvitedPct([])).toBe(0);
+    expect(guestsInvitedPct(guests)).toBe(50);
+  });
+
+  it('calculates guest cash, transfer, monetary totals, and gift counts safely', () => {
+    const sample: Guest[] = [
+      { ...guest('attending', 2), id: 'g1', cashAmount: 125.25, transferAmount: 0.1 },
+      { ...guest('attending', 1), id: 'g2', transferAmount: 200, giftDescription: '  Toaster  ' },
+      { ...guest('declined', 1), id: 'g3', cashAmount: -50, transferAmount: Number.NaN, giftDescription: '   ' },
+      { ...guest('declined', 1), id: 'g4', giftDescription: 'Dinnerware set' },
+    ];
+
+    expect(guestCashContribution(sample[0])).toBe(125.25);
+    expect(guestTransferContribution(sample[0])).toBe(0.1);
+    expect(guestMonetaryContribution(sample[0])).toBe(125.35);
+    expect(guestCashContribution(sample[2])).toBe(0);
+    expect(guestTransferContribution(sample[2])).toBe(0);
+    expect(guestHasGift(sample[1])).toBe(true);
+    expect(guestHasGift(sample[2])).toBe(false);
+    expect(guestHasContribution(sample[2])).toBe(false);
+    expect(guestHasContribution(sample[3])).toBe(true);
+
+    expect(guestsCashTotal(sample)).toBe(125.25);
+    expect(guestsTransferTotal(sample)).toBe(200.1);
+    expect(guestsMonetaryTotal(sample)).toBe(325.35);
+    expect(guestsWithGiftsCount(sample)).toBe(2);
+    expect(guestsWithMonetaryContributions(sample).map((g) => g.id)).toEqual(['g1', 'g2']);
   });
 });

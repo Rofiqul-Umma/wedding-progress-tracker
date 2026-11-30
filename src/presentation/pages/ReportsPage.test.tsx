@@ -77,7 +77,7 @@ describe('ReportsPage (integration)', () => {
         { id: 's2', name: 'Ribbon', category: 'Decor', store: 'Shop', price: 15, qty: 2, status: 'ordered', url: '', image: '', notes: '' },
       ],
       guests: [
-        { id: 'g1', name: 'Guest 1', side: 'p1', invitationType: 'digital', category: 'Family', rsvp: 'attending', pax: 4, phone: '', notes: '' },
+        { id: 'g1', name: 'Guest 1', side: 'p1', invitationType: 'digital', category: 'Family', rsvp: 'attending', pax: 4, phone: '', notes: '', cashAmount: 125.25, transferAmount: 200, giftDescription: 'Espresso set' },
       ],
     });
     localStorage.setItem(STORE_KEY, JSON.stringify(plan));
@@ -95,6 +95,9 @@ describe('ReportsPage (integration)', () => {
 
     expect(statText('Gift trays total')).toBe('$400');
     expect(statText('Shopping total')).toBe('$150');
+    expect(statText('Guest cash')).toBe('$125.25');
+    expect(statText('Guest transfers')).toBe('$200');
+    expect(statText('Guest gifts')).toBe('1');
 
     const footers = document.querySelectorAll('tfoot tr');
     expect(footers.length).toBe(6);
@@ -106,5 +109,11 @@ describe('ReportsPage (integration)', () => {
     const shopSection = document.getElementById('report-section-shopping')?.closest('section');
     const shopFooterCells = Array.from(shopSection!.querySelectorAll('tfoot td')).map((td) => td.textContent);
     expect(shopFooterCells).toEqual(['Total', '', '', '', '5', '$150', '']);
+
+    const guestsSection = document.getElementById('report-section-guests')?.closest('section');
+    const guestRowHeader = guestsSection!.querySelector('tbody th[scope="row"]');
+    expect(guestRowHeader).toHaveTextContent('Guest 1');
+    const guestFooterCells = Array.from(guestsSection!.querySelectorAll('tfoot td')).map((td) => td.textContent);
+    expect(guestFooterCells).toEqual(['Total', '', '', '', '', '4', '$125.25', '$200', '', '', '']);
   });
 });

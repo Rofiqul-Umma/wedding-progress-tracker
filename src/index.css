@@ -69,6 +69,8 @@
    lets tests override the insets to emulate a curved-edge phone.
    ------------------------------------------------------------ */
 :root {
+  color-scheme: light;
+  --color-checkbox-accent: #17181a;
   --sa-top: env(safe-area-inset-top, 0px);
   --sa-right: env(safe-area-inset-right, 0px);
   --sa-bottom: env(safe-area-inset-bottom, 0px);
@@ -107,6 +109,7 @@
 @media screen {
   [data-theme='dark'] {
     color-scheme: dark;
+    --color-checkbox-accent: #2f9e44;
 
     --color-bg: #0e100f;
     --color-app: #17191a;
@@ -383,6 +386,63 @@ dialog::backdrop {
 .mwg-field:has(.mwg-input:is(:user-invalid, .user-invalid-fallback)) .mwg-rules {
   color: var(--color-bad);
   font-weight: 600;
+}
+
+/* Brand-consistent native checkboxes with progressive fallback when accent-color is unsupported */
+.mwg-checkbox-label {
+  accent-color: var(--color-checkbox-accent);
+}
+@media (pointer: coarse) {
+  .mwg-checkbox-label {
+    min-block-size: 44px;
+  }
+}
+@supports not (accent-color: auto) {
+  .mwg-checkbox-label {
+    position: relative;
+    padding-inline-start: 1.75rem;
+  }
+  .mwg-checkbox-label input[type='checkbox'] {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+  .mwg-checkbox-label input[type='checkbox'] + span::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+    width: 1.125rem;
+    height: 1.125rem;
+    border: 2px solid var(--color-line-2);
+    border-radius: 4px;
+    background: var(--color-app);
+  }
+  .mwg-checkbox-label input[type='checkbox']:focus-visible + span::before {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  .mwg-checkbox-label input[type='checkbox']:checked + span::before {
+    background-color: var(--color-checkbox-accent);
+    border-color: var(--color-checkbox-accent);
+  }
+  .mwg-checkbox-label input[type='checkbox']:checked + span::after {
+    content: '✓';
+    position: absolute;
+    inset-inline-start: 0.25rem;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+    color: var(--color-on-ink);
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
 }
 
 /* Accessible Tabs: single row, shape underline via border on pseudo-element */
