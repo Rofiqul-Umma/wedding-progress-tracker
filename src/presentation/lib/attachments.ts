@@ -12,7 +12,8 @@ export const MAX_NON_IMAGE_BYTES = 680 * 1024;
 
 /** Longest edge (px) an attached/reference image is downscaled to. */
 const MAX_IMAGE_EDGE = 1280;
-const JPEG_QUALITY = 0.82;
+const JPEG_QUALITY_STEPS = [0.82, 0.7, 0.58] as const;
+const TARGET_IMAGE_DATA_URL_CHARS = 450_000;
 
 /** Thrown when a picked file exceeds {@link MAX_ATTACHMENT_BYTES}. */
 export class FileTooLargeError extends Error {
@@ -63,7 +64,12 @@ export async function readImageCompressed(file: File): Promise<string> {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, w, h);
     ctx.drawImage(img, 0, 0, w, h);
-    return canvas.toDataURL('image/jpeg', JPEG_QUALITY);
+    let encoded = canvas.toDataURL('image/jpeg', JPEG_QUALITY_STEPS[0]);
+    for (const quality of JPEG_QUALITY_STEPS.slice(1)) {
+      if (encoded.length <= TARGET_IMAGE_DATA_URL_CHARS) break;
+      encoded = canvas.toDataURL('image/jpeg', quality);
+    }
+    return encoded;
   } catch {
     return raw;
   }

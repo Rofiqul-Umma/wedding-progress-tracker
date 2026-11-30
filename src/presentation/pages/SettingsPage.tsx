@@ -462,6 +462,20 @@ export function SettingsPage() {
     toast(t('account.downloaded'));
   }
 
+  function onDeleteBackup(backup: PlanBackupMeta) {
+    setConfirmConfig({
+      open: true,
+      title: t('account.deleteBackup'),
+      message: t('account.confirmDeleteBackup'),
+      confirmLabel: t('common.delete'),
+      variant: 'danger',
+      onConfirm: () => {
+        account.deleteBackup?.(backup.key);
+        toast(t('account.backupDeleted'));
+      },
+    });
+  }
+
   return (
     <div className="settings-page flex flex-col gap-5 pb-4">
       {nothingMatches && (
@@ -1283,39 +1297,50 @@ export function SettingsPage() {
                   <p className="text-xs text-faint">{t('account.backupNote')}</p>
                   {account.backups.length ? (
                     <div className="grid gap-2">
-                      {account.backups.map((backup) => (
-                        <div
-                          key={backup.key}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-line bg-app px-3 py-2"
-                        >
-                          <span className="text-xs font-semibold text-muted">
-                            {t('account.backupDate', {
-                              date: new Intl.DateTimeFormat(locale, {
-                                dateStyle: 'medium',
-                                timeStyle: 'short',
-                              }).format(backup.createdAt),
-                            })}
-                          </span>
-                          <div className="flex gap-1.5">
-                            <Button
-                              type="button"
-                              size="sm"
-                              icon="restore"
-                              onClick={() => onRestoreBackup(backup)}
-                            >
-                              {t('account.restore')}
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              icon="download"
-                              onClick={() => onDownloadBackup(backup)}
-                            >
-                              {t('account.download')}
-                            </Button>
+                      {account.backups.map((backup) => {
+                        const formattedDate = new Intl.DateTimeFormat(locale, {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        }).format(backup.createdAt);
+                        return (
+                          <div
+                            key={backup.key}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-line bg-app px-3 py-2"
+                          >
+                            <span className="text-xs font-semibold text-muted">
+                              {t('account.backupDate', { date: formattedDate })}
+                            </span>
+                            <div className="flex gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                icon="restore"
+                                onClick={() => onRestoreBackup(backup)}
+                              >
+                                {t('account.restore')}
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                icon="download"
+                                onClick={() => onDownloadBackup(backup)}
+                              >
+                                {t('account.download')}
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="dangerGhost"
+                                icon="delete_forever"
+                                aria-label={t('account.deleteBackupAria', {
+                                  date: formattedDate,
+                                })}
+                                onClick={() => onDeleteBackup(backup)}
+                              />
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : (
                     <p className="text-xs text-faint">{t('account.noBackups')}</p>

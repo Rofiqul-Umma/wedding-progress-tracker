@@ -21,7 +21,7 @@ import {
   PlanBackupRepository,
   type PlanBackupMeta,
 } from '@infrastructure/persistence/PlanBackupRepository';
-import { STORE_KEY } from '@infrastructure/persistence/storeKey';
+import { planRepository } from '@infrastructure/persistence/LocalStoragePlanRepository';
 import {
   recordUserLogin,
   registerUser,
@@ -76,6 +76,7 @@ export interface AccountContextValue {
   resume(local: PlanState): Promise<void>;
   registerRemoteState(fn: ((state: PlanState) => void) | null): void;
   restoreBackup(key: string): PlanState | null;
+  deleteBackup(key: string): void;
   saveToCloud(state: PlanState): Promise<boolean>;
   setActiveRoom(roomId: string | null): Promise<void>;
 }
@@ -159,11 +160,13 @@ export function AccountProvider({
   children: ReactNode;
   override?: Partial<AccountContextValue>;
 }) {
-  const { state: localState, setState: setLocalState } = usePlan();
+  const { state: localState, setState: setLocalState, hydrated: planHydrated } = usePlan();
   const localStateRef = useRef(localState);
   localStateRef.current = localState;
   const setLocalStateRef = useRef(setLocalState);
   setLocalStateRef.current = setLocalState;
+  const planHydratedRef = useRef(planHydrated);
+  planHydratedRef.current = planHydrated;
 
   const [status, setStatus] = useState<AccountStatus>(
     override?.status ?? (firebaseEnabled ? 'loading' : 'signedOut'),
@@ -183,6 +186,7 @@ export function AccountProvider({
   const generationRef = useRef(0);
   const pausedRef = useRef(false);
   const initializingRef = useRef<string | null>(null);
+  const pendingAuthAccountRef = useRef<AccountUser | null>(null);
 
   const disconnect = useCallback(() => {
     connectionRef.current?.disconnect();
@@ -194,11 +198,7 @@ export function AccountProvider({
 
   const clearLocalSessionPlan = useCallback(() => {
     backups.clearProvenance();
-    try {
-      localStorage.removeItem(STORE_KEY);
-    } catch {
-      // Ignore restricted storage environments.
-    }
+    planRepository.clear();
     setLocalStateRef.current((prev) => blankState(prev.settings));
   }, []);
 
@@ -369,6 +369,7 @@ export function AccountProvider({
           if (!account) {
             ++generationRef.current;
             initializingRef.current = null;
+            pendingAuthAccountRef.current = null;
             disconnect();
             userRef.current = null;
             setUser(null);
@@ -387,6 +388,10 @@ export function AccountProvider({
           ) {
             userRef.current = account;
             setUser(account);
+            return;
+          }
+          if (!planHydratedRef.current) {
+            pendingAuthAccountRef.current = account;
             return;
           }
           void initialize(account, localStateRef.current);
@@ -631,6 +636,25 @@ export function AccountProvider({
 
   const restoreBackup = useCallback((key: string) => backups.load(key), []);
 
+  const deleteBackup = useCallback((key: string) => {
+    backups.delete(key);
+    setBackupList(backups.list());
+  }, []);
+
+  useEffect(() => {
+    if (!planHydrated) return;
+    const pending = pendingAuthAccountRef.current;
+    if (!pending) return;
+    pendingAuthAccountRef.current = null;
+    if (
+      userRef.current?.uid === pending.uid &&
+      (connectionRef.current || pausedRef.current)
+    ) {
+      return;
+    }
+    void initialize(pending, localStateRef.current);
+  }, [initialize, planHydrated]);
+
   const saveToCloud = useCallback(async (state: PlanState): Promise<boolean> => {
     if (!userRef.current) return false;
     try {
@@ -681,6 +705,7 @@ export function AccountProvider({
     resume,
     registerRemoteState,
     restoreBackup,
+    deleteBackup,
     saveToCloud,
     setActiveRoom: updateActiveRoom,
   };

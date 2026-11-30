@@ -8,14 +8,13 @@ import {
   type SetStateAction,
 } from 'react';
 import type { PlanState } from '@domain/entities/types';
-import { LocalStoragePlanRepository } from '@infrastructure/persistence/LocalStoragePlanRepository';
+import { planRepository } from '@infrastructure/persistence/LocalStoragePlanRepository';
 import i18n from '@infrastructure/i18n/config';
-
-const repo = new LocalStoragePlanRepository();
 
 interface PlanContextValue {
   state: PlanState;
   setState: Dispatch<SetStateAction<PlanState>>;
+  hydrated: boolean;
 }
 
 const PlanContext = createContext<PlanContextValue | null>(null);
@@ -25,11 +24,33 @@ const PlanContext = createContext<PlanContextValue | null>(null);
  * after every change and keeps i18next + <html lang> in sync with settings.
  */
 export function PlanProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<PlanState>(() => repo.load());
+  const [state, setState] = useState<PlanState>(() => planRepository.load());
+  const [hydrated, setHydrated] = useState<boolean>(
+    () => !planRepository.hasOverflowData(),
+  );
 
   useEffect(() => {
-    repo.save(state);
-  }, [state]);
+    if (hydrated) return;
+    let alive = true;
+    void planRepository
+      .loadAsync()
+      .then((loaded) => {
+        if (!alive) return;
+        if (loaded) setState(loaded);
+        setHydrated(true);
+      })
+      .catch(() => {
+        if (alive) setHydrated(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    planRepository.save(state);
+  }, [hydrated, state]);
 
   useEffect(() => {
     void i18n.changeLanguage(state.settings.lang);
@@ -37,7 +58,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   }, [state.settings.lang]);
 
   return (
-    <PlanContext.Provider value={{ state, setState }}>
+    <PlanContext.Provider value={{ state, setState, hydrated }}>
       {children}
     </PlanContext.Provider>
   );

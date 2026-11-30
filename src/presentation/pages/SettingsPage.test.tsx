@@ -135,9 +135,10 @@ describe('SettingsPage', () => {
     expect(screen.getByText(/trash is empty/i)).toBeInTheDocument();
   });
 
-  it('renders safety backups inside an accessible disclosure and downloads backups', async () => {
+  it('renders safety backups inside an accessible disclosure and supports downloading and deleting backups', async () => {
     const user = userEvent.setup();
     const restoreBackup = vi.fn(() => null);
+    const deleteBackup = vi.fn();
     renderWithProviders(<SettingsPage />, {
       accountOverride: {
         enabled: true,
@@ -160,6 +161,7 @@ describe('SettingsPage', () => {
           },
         ],
         restoreBackup,
+        deleteBackup,
       },
     });
 
@@ -172,6 +174,10 @@ describe('SettingsPage', () => {
 
     await user.click(screen.getByRole('button', { name: /^download$/i }));
     expect(restoreBackup).toHaveBeenCalledWith('b1');
+
+    await user.click(screen.getByRole('button', { name: /delete backup from/i }));
+    await user.click(screen.getByRole('button', { name: /^delete$/i }));
+    expect(deleteBackup).toHaveBeenCalledWith('b1');
   });
 
   it('opens full SettingsPage from Sidebar navigation and hides the Topbar add button', async () => {

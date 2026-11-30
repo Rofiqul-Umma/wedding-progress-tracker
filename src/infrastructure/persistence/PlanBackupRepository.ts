@@ -5,6 +5,18 @@ import { STORE_KEY } from './storeKey';
 const BACKUP_PREFIX = `${STORE_KEY}.backup.`;
 const BACKUP_INDEX_KEY = `${STORE_KEY}.backups`;
 const ACCOUNT_PROVENANCE_KEY = `${STORE_KEY}.account`;
+export const MAX_SAFETY_BACKUPS = 3;
+
+function isQuotaError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const err = error as { name?: unknown; code?: unknown };
+  return (
+    err.name === 'QuotaExceededError' ||
+    err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    err.code === 22 ||
+    err.code === 1014
+  );
+}
 
 interface StorageLike {
   readonly length: number;
@@ -59,9 +71,24 @@ export class PlanBackupRepository {
       state,
     };
     const encoded = JSON.stringify(payload);
+    const existingBackups = this.list();
+    const evictOldest = (): boolean => {
+      const victim = existingBackups.pop();
+      if (!victim) return false;
+      return this.delete(victim.key);
+    };
 
     try {
-      this.storage.setItem(key, encoded);
+      while (true) {
+        try {
+          this.storage.setItem(key, encoded);
+          break;
+        } catch (err) {
+          if (isQuotaError(err) && evictOldest()) continue;
+          throw err;
+        }
+      }
+
       const stored = this.storage.getItem(key);
       if (!stored || !this.isVerifiedPayload(stored, payload)) {
         this.storage.removeItem(key);
@@ -75,14 +102,27 @@ export class PlanBackupRepository {
         uid,
         reason: 'cloud-existing',
       };
-      const index = this.readIndex().filter((entry) => entry.key !== key);
-      this.storage.setItem(BACKUP_INDEX_KEY, JSON.stringify([backup, ...index]));
+      while (true) {
+        const index = this.readIndex().filter((entry) => entry.key !== key);
+        try {
+          this.storage.setItem(BACKUP_INDEX_KEY, JSON.stringify([backup, ...index]));
+          break;
+        } catch (err) {
+          if (isQuotaError(err) && evictOldest()) continue;
+          throw err;
+        }
+      }
 
       const verifiedIndex = this.readIndex();
       if (!verifiedIndex.some((entry) => entry.key === key)) {
         this.storage.removeItem(key);
         return { ok: false, reason: 'verification' };
       }
+
+      for (const stale of this.list().slice(MAX_SAFETY_BACKUPS)) {
+        this.delete(stale.key);
+      }
+
       return { ok: true, backup };
     } catch {
       try {
@@ -91,6 +131,22 @@ export class PlanBackupRepository {
         // Storage is unavailable; the caller still receives a hard failure.
       }
       return { ok: false, reason: 'storage' };
+    }
+  }
+
+  delete(key: string): boolean {
+    if (!key.startsWith(BACKUP_PREFIX)) return false;
+    try {
+      this.storage.removeItem(key);
+      const nextIndex = this.readIndex().filter((entry) => entry.key !== key);
+      if (nextIndex.length) {
+        this.storage.setItem(BACKUP_INDEX_KEY, JSON.stringify(nextIndex));
+      } else {
+        this.storage.removeItem(BACKUP_INDEX_KEY);
+      }
+      return true;
+    } catch {
+      return false;
     }
   }
 
