@@ -52,7 +52,7 @@ export function FormField({
 
   if (type === 'checkbox') {
     return (
-      <label className="col-span-full flex items-center gap-2.5 text-sm font-semibold text-muted">
+      <label className={cn('flex items-center gap-2.5 text-sm font-semibold text-muted', !field.half && 'col-span-full')}>
         <input
           type="checkbox"
           name={field.name}

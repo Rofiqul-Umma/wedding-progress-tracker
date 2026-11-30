@@ -452,11 +452,32 @@ export function useForms() {
           placeholder: t('forms.guest.notesPh'),
         },
         {
+          name: 'recordCash',
+          label: t('forms.guest.recordCash'),
+          type: 'checkbox',
+          value: (g?.cashAmount ?? 0) > 0,
+          half: true,
+        },
+        {
+          name: 'recordTransfer',
+          label: t('forms.guest.recordTransfer'),
+          type: 'checkbox',
+          value: (g?.transferAmount ?? 0) > 0,
+          half: true,
+        },
+        {
+          name: 'recordGift',
+          label: t('forms.guest.recordGift'),
+          type: 'checkbox',
+          value: Boolean(g?.giftDescription),
+        },
+        {
           name: 'cashAmount',
           label: t('forms.guest.cashAmount', { currency }),
           type: 'number',
           value: g?.cashAmount || undefined,
           half: true,
+          showWhen: (_values, checks) => checks.recordCash,
         },
         {
           name: 'transferAmount',
@@ -464,18 +485,20 @@ export function useForms() {
           type: 'number',
           value: g?.transferAmount || undefined,
           half: true,
+          showWhen: (_values, checks) => checks.recordTransfer,
         },
         {
           name: 'giftDescription',
           label: t('forms.guest.giftDescription'),
           placeholder: t('forms.guest.giftDescriptionPh'),
           value: g?.giftDescription,
+          showWhen: (_values, checks) => checks.recordGift,
         },
       ],
-      submit: (values) => {
+      submit: (values, checks) => {
         if (!values.name.trim()) return t('forms.guest.errName');
-        const cashAmount = Number(values.cashAmount);
-        const transferAmount = Number(values.transferAmount);
+        const cashAmount = checks.recordCash ? Number(values.cashAmount) : 0;
+        const transferAmount = checks.recordTransfer ? Number(values.transferAmount) : 0;
         if ([cashAmount, transferAmount].some((amount) => !Number.isFinite(amount) || amount < 0)) {
           return t('forms.guest.errAmount');
         }
@@ -503,7 +526,7 @@ export function useForms() {
           notes: values.notes.trim(),
           cashAmount,
           transferAmount,
-          giftDescription: values.giftDescription.trim(),
+          giftDescription: checks.recordGift ? values.giftDescription.trim() : '',
         };
         setState((s) => (g ? updateGuest(s, g.id, data) : addGuest(s, data)));
         return true;

@@ -42,11 +42,11 @@ export interface Field {
    */
   autoFrom?: string;
   /**
-   * Optional predicate over the live form values: when it returns false the
+   * Optional predicate over the live form values and checkboxes: when it returns false the
    * field is hidden (e.g. a down-payment amount that only applies to a certain
    * status). Fields without a predicate are always shown.
    */
-  showWhen?: (values: FormValues) => boolean;
+  showWhen?: (values: FormValues, checks: FormChecks) => boolean;
 }
 
 export interface FormDescriptor {

@@ -183,7 +183,7 @@ describe('GuestsPage (integration)', () => {
     });
   });
 
-  it('records cash, transfer, and a gift together and can clear one contribution when editing', async () => {
+  it('shows only selected contribution fields and clears a contribution when deselected and saved', async () => {
     const user = userEvent.setup();
     renderWithProviders(
       <>
@@ -197,7 +197,14 @@ describe('GuestsPage (integration)', () => {
     await user.click(screen.getByRole('button', { name: 'Add guest' }));
 
     const form = within(screen.getByRole('dialog'));
+    expect(form.queryByRole('spinbutton', { name: 'Cash amount (USD)' })).not.toBeInTheDocument();
+    expect(form.queryByRole('spinbutton', { name: 'Bank transfer amount (USD)' })).not.toBeInTheDocument();
+    expect(form.queryByRole('textbox', { name: 'Gift description' })).not.toBeInTheDocument();
+
+    await user.click(form.getByRole('checkbox', { name: 'Record cash' }));
     const cash = form.getByRole('spinbutton', { name: 'Cash amount (USD)' });
+    expect(form.queryByRole('spinbutton', { name: 'Bank transfer amount (USD)' })).not.toBeInTheDocument();
+    expect(form.queryByRole('textbox', { name: 'Gift description' })).not.toBeInTheDocument();
     await user.type(form.getByRole('textbox', { name: 'Full name' }), 'Taylor Morgan');
     await user.type(cash, '-25');
     await user.click(form.getByRole('button', { name: 'Save' }));
@@ -206,7 +213,9 @@ describe('GuestsPage (integration)', () => {
 
     await user.clear(cash);
     await user.type(cash, '125.25');
+    await user.click(form.getByRole('checkbox', { name: 'Record bank transfer' }));
     await user.type(form.getByRole('spinbutton', { name: 'Bank transfer amount (USD)' }), '200');
+    await user.click(form.getByRole('checkbox', { name: 'Record a gift' }));
     await user.type(form.getByRole('textbox', { name: 'Gift description' }), 'Dinnerware set');
     await user.click(form.getByRole('button', { name: 'Save' }));
 
@@ -222,11 +231,14 @@ describe('GuestsPage (integration)', () => {
     await user.click(preview.getByRole('button', { name: 'Edit' }));
 
     const edit = within(screen.getByRole('dialog'));
-    const transfer = edit.getByRole('spinbutton', { name: 'Bank transfer amount (USD)' });
-    expect(transfer).toHaveValue(200);
+    expect(edit.getByRole('checkbox', { name: 'Record cash' })).toBeChecked();
+    expect(edit.getByRole('checkbox', { name: 'Record bank transfer' })).toBeChecked();
+    expect(edit.getByRole('checkbox', { name: 'Record a gift' })).toBeChecked();
+    expect(edit.getByRole('spinbutton', { name: 'Bank transfer amount (USD)' })).toHaveValue(200);
     expect(edit.getByRole('spinbutton', { name: 'Cash amount (USD)' })).toHaveValue(125.25);
     expect(edit.getByRole('textbox', { name: 'Gift description' })).toHaveValue('Dinnerware set');
-    await user.clear(transfer);
+    await user.click(edit.getByRole('checkbox', { name: 'Record bank transfer' }));
+    expect(edit.queryByRole('spinbutton', { name: 'Bank transfer amount (USD)' })).not.toBeInTheDocument();
     await user.click(edit.getByRole('button', { name: 'Save' }));
 
     expect(screen.queryByText('Bank transfer: $200')).not.toBeInTheDocument();

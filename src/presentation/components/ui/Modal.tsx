@@ -104,7 +104,7 @@ export function Modal({ form, onClose }: ModalProps) {
           }}
         >
           {form.fields
-            .filter((f) => !f.showWhen || f.showWhen(values))
+            .filter((f) => !f.showWhen || f.showWhen(values, checks))
             .map((f) => (
               <FormField
                 key={f.name}
