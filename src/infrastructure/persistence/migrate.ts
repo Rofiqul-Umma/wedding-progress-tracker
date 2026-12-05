@@ -14,6 +14,12 @@ import type {
   VendorItem,
 } from '@domain/entities/types';
 import { DEFAULT_NOTE_COLOR, isNoteColor } from '@domain/value-objects/noteColors';
+import {
+  DEFAULT_NOTE_FONT,
+  DEFAULT_NOTE_FONT_SIZE,
+  isNoteFont,
+  isNoteFontSize,
+} from '@domain/value-objects/noteTypography';
 import { BOARD_PADDING, defaultSlotPosition } from '@application/use-cases/notes';
 import { uid } from '@application/use-cases/id';
 import { pruneExpiredTrash } from '@application/use-cases/trash';
@@ -198,7 +204,7 @@ export function migrate(input: unknown): PlanState {
           : index + 1;
       const createdAt = positiveAmount(n.createdAt);
       const updatedAt = positiveAmount(n.updatedAt) || createdAt;
-      return {
+      const baseNote: StickyNote = {
         id: str(n.id) || uid(),
         title: str(n.title),
         content: str(n.content),
@@ -211,6 +217,13 @@ export function migrate(input: unknown): PlanState {
         createdAt,
         updatedAt,
       };
+      if (isNoteFont(n.font) && n.font !== DEFAULT_NOTE_FONT) {
+        baseNote.font = n.font;
+      }
+      if (isNoteFontSize(n.fontSize) && n.fontSize !== DEFAULT_NOTE_FONT_SIZE) {
+        baseNote.fontSize = n.fontSize;
+      }
+      return baseNote;
     }),
     trash: pruneExpiredTrash(
       asObjArray(s.trash)

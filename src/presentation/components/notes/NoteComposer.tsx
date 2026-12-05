@@ -7,14 +7,22 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { NoteColor } from '@domain/entities/types';
+import type { NoteColor, NoteFont, NoteFontSize } from '@domain/entities/types';
 import {
   DEFAULT_NOTE_COLOR,
   NOTE_COLORS,
   noteSurfaceVars,
 } from '@domain/value-objects/noteColors';
+import {
+  DEFAULT_NOTE_FONT,
+  DEFAULT_NOTE_FONT_SIZE,
+  noteFontFamilyVar,
+} from '@domain/value-objects/noteTypography';
+import type { TextSelectionState } from '@domain/services/noteFormat';
 import { Icon } from '@presentation/components/ui/Icon';
 import { Button } from '@presentation/components/ui/Button';
+import { NoteFormatToolbar } from '@presentation/components/notes/NoteFormatToolbar';
+import { runNoteEditorShortcut } from '@presentation/lib/noteEditorShortcuts';
 import { cn } from '@presentation/lib/cn';
 
 interface NoteComposerProps {
@@ -24,6 +32,8 @@ interface NoteComposerProps {
     color: NoteColor;
     pinned: boolean;
     tag: string;
+    font: NoteFont;
+    fontSize: NoteFontSize;
   }) => void;
 }
 
@@ -35,6 +45,8 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
   const [content, setContent] = useState('');
   const [tag, setTag] = useState('');
   const [color, setColor] = useState<NoteColor>(DEFAULT_NOTE_COLOR);
+  const [font, setFont] = useState<NoteFont>(DEFAULT_NOTE_FONT);
+  const [fontSize, setFontSize] = useState<NoteFontSize>(DEFAULT_NOTE_FONT_SIZE);
   const [pinned, setPinned] = useState(false);
 
   const titleId = useId();
@@ -60,6 +72,8 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
     setContent('');
     setTag('');
     setColor(DEFAULT_NOTE_COLOR);
+    setFont(DEFAULT_NOTE_FONT);
+    setFontSize(DEFAULT_NOTE_FONT_SIZE);
     setPinned(false);
     setExpanded(false);
   }
@@ -77,8 +91,21 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
       color,
       pinned,
       tag: tag.trim(),
+      font,
+      fontSize,
     });
     reset();
+  }
+
+  function applySelectionNext(next: TextSelectionState) {
+    setContent(next.value);
+    const el = bodyRef.current;
+    if (el) {
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange?.(next.selectionStart, next.selectionEnd);
+      });
+    }
   }
 
   function handleTitleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -95,9 +122,13 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault();
       e.currentTarget.form?.requestSubmit();
-    } else if (e.key === 'Escape' && !title && !content && !tag) {
-      setExpanded(false);
+      return;
     }
+    if (e.key === 'Escape' && !title && !content && !tag) {
+      setExpanded(false);
+      return;
+    }
+    runNoteEditorShortcut(e, content, applySelectionNext);
   }
 
   return (
@@ -161,6 +192,7 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
               onKeyDown={handleTitleKeyDown}
               placeholder={t('notes.composerPlaceholderTitle')}
               maxLength={80}
+              style={{ fontFamily: noteFontFamilyVar(font) }}
               className="min-w-0 flex-1 border-0 bg-transparent text-[16px] sm:text-sm font-bold text-ink placeholder:font-medium placeholder:text-faint focus:outline-none"
             />
             <button
@@ -180,6 +212,18 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
             </button>
           </div>
 
+          <NoteFormatToolbar
+            textareaRef={bodyRef}
+            value={content}
+            onChange={setContent}
+            borderColor={vars.border}
+            compact
+            font={font}
+            onFontChange={setFont}
+            fontSize={fontSize}
+            onFontSizeChange={setFontSize}
+          />
+
           <div>
             <label htmlFor={bodyId} className="visually-hidden">
               {t('notes.fieldContent')}
@@ -192,6 +236,7 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
               onKeyDown={handleBodyKeyDown}
               placeholder={t('notes.composerPlaceholderBody')}
               rows={3}
+              style={{ fontFamily: noteFontFamilyVar(font) }}
               className="mwg-note-textarea border-0 bg-transparent text-[16px] sm:text-sm leading-relaxed text-ink placeholder:text-faint focus:outline-none"
             />
           </div>

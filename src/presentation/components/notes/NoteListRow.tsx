@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import type { StickyNote } from '@domain/entities/types';
 import { noteSurfaceVars } from '@domain/value-objects/noteColors';
+import { noteFontFamilyVar } from '@domain/value-objects/noteTypography';
+import { stripNoteFormatting } from '@domain/services/noteFormat';
 import { Row } from '@presentation/components/ui/Row';
 import { Icon } from '@presentation/components/ui/Icon';
 import { cn } from '@presentation/lib/cn';
@@ -20,7 +22,7 @@ function formatNotePreview(
   untitledLabel: string,
 ): { primary: string; secondary: string } {
   const title = note.title.trim();
-  const content = note.content.trim();
+  const content = stripNoteFormatting(note.content).trim();
   if (title) {
     return { primary: title, secondary: content };
   }
@@ -63,7 +65,10 @@ export function NoteListRow({ note, onOpen, onTogglePin }: NoteListRowProps) {
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="min-w-0 truncate text-[14.5px] font-bold text-ink">
+          <span
+            style={{ fontFamily: noteFontFamilyVar(note.font) }}
+            className="min-w-0 truncate text-[14.5px] font-bold text-ink"
+          >
             {primary}
           </span>
           {note.tag && (

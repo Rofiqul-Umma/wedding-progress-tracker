@@ -8,6 +8,7 @@ import { Chip, type ChipVariant } from './Chip';
 import { Avatar } from './Avatar';
 import { Check } from './Check';
 import { TaskDetail } from '@presentation/components/dashboard/TaskDetail';
+import { FormattedNoteContent } from '@presentation/components/notes/FormattedNoteContent';
 import { usePlan } from '@presentation/state/PlanStore';
 import { useNav } from '@presentation/state/NavStore';
 import { useUi } from '@presentation/state/UiStore';
@@ -18,6 +19,7 @@ import { categoryColor } from '@domain/value-objects/status';
 import { categoryLabel } from '@domain/value-objects/categories';
 import { itemIcon } from '@domain/value-objects/icons';
 import { noteSurfaceVars } from '@domain/value-objects/noteColors';
+import { noteFontFamilyVar } from '@domain/value-objects/noteTypography';
 import { contentsProgress, effectiveGuestInvitationType, effectiveGuestSide, effectiveSeserahanStatus } from '@domain/services/progress';
 import { effectiveVendorCost } from '@domain/services/budget';
 import { safeExternalUrl } from '@presentation/lib/safeUrl';
@@ -511,11 +513,13 @@ function GuestBody({
 function NoteBody({
   note,
   onTogglePin,
+  onToggleChecklistLine,
   t,
   date,
 }: {
   note: StickyNote;
   onTogglePin: () => void;
+  onToggleChecklistLine: (lineIndex: number) => void;
   t: TFunction;
   date: FormatDate;
 }) {
@@ -540,7 +544,12 @@ function NoteBody({
           <div className="text-[11px] font-bold uppercase tracking-wide text-muted">
             {t('entity.note')}
           </div>
-          <h3 className="break-words text-lg font-bold leading-tight text-ink">{title}</h3>
+          <h3
+            style={{ fontFamily: noteFontFamilyVar(note.font) }}
+            className="break-words text-lg font-bold leading-tight text-ink"
+          >
+            {title}
+          </h3>
         </div>
         <button
           type="button"
@@ -584,9 +593,14 @@ function NoteBody({
         style={{ backgroundColor: vars.bg, borderColor: vars.border }}
         className="rounded-2xl border p-4"
       >
-        <p className="whitespace-pre-wrap break-words text-[14px] leading-relaxed text-ink">
-          {note.content}
-        </p>
+        <FormattedNoteContent
+          content={note.content}
+          color={note.color}
+          font={note.font}
+          fontSize={note.fontSize}
+          variant="preview"
+          onToggleChecklistLine={onToggleChecklistLine}
+        />
       </div>
 
       {note.updatedAt > 0 && (
@@ -614,6 +628,7 @@ export function PreviewModal() {
     deleteGuest,
     deleteNote,
     toggleNotePin,
+    toggleNoteChecklistItem,
     toggleSeserahanContent,
   } = usePlanActions();
   const { t } = useTranslation();
@@ -687,6 +702,7 @@ export function PreviewModal() {
       <NoteBody
         note={note}
         onTogglePin={() => toggleNotePin(note.id)}
+        onToggleChecklistLine={(lineIndex) => toggleNoteChecklistItem(note.id, lineIndex)}
         t={t}
         date={date}
       />

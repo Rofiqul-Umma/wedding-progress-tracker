@@ -28,6 +28,7 @@ import {
   deleteNote,
   moveNote,
   tidyNotesBoard,
+  toggleNoteChecklistItem,
   toggleNotePin,
   updateNote,
   type AddNoteInput,
@@ -199,6 +200,11 @@ export function usePlanActions() {
     setState((s) => toggleNotePin(s, id));
   }
 
+  // Instant checklist feedback inside card/preview without toast chatter.
+  function toggleNoteChecklistItemAction(id: string, lineIndex: number) {
+    setState((s) => toggleNoteChecklistItem(s, id, lineIndex));
+  }
+
   function changeNoteColorAction(id: string, color: NoteColor) {
     setState((s) => changeNoteColor(s, id, color));
   }
@@ -301,6 +307,7 @@ export function usePlanActions() {
     moveNote: moveNoteAction,
     bringNoteToFront: bringNoteToFrontAction,
     toggleNotePin: toggleNotePinAction,
+    toggleNoteChecklistItem: toggleNoteChecklistItemAction,
     changeNoteColor: changeNoteColorAction,
     tidyNotesBoard: tidyNotesBoardAction,
     deleteNote: deleteNoteAction,

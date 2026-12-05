@@ -13,8 +13,10 @@ import {
   noteSurfaceVars,
   noteTiltDeg,
 } from '@domain/value-objects/noteColors';
+import { noteFontFamilyVar } from '@domain/value-objects/noteTypography';
 import { clampNotePosition } from '@application/use-cases/notes';
 import { Icon } from '@presentation/components/ui/Icon';
+import { FormattedNoteContent } from '@presentation/components/notes/FormattedNoteContent';
 import { useMotionAllowed } from '@presentation/hooks/useMotionAllowed';
 import { cn } from '@presentation/lib/cn';
 
@@ -33,6 +35,7 @@ interface StickyNoteCardProps {
   onMove: (id: string, x: number, y: number) => void;
   onBringToFront: (id: string) => void;
   onTogglePin: (id: string) => void;
+  onToggleChecklist?: (id: string, lineIndex: number) => void;
   onChangeColor: (id: string, color: NoteColor) => void;
   onOpen: (id: string) => void;
   onEdit: (id: string) => void;
@@ -47,6 +50,7 @@ export function StickyNoteCard({
   onMove,
   onBringToFront,
   onTogglePin,
+  onToggleChecklist,
   onChangeColor,
   onOpen,
   onEdit,
@@ -332,13 +336,27 @@ export function StickyNoteCard({
         className="min-h-[76px] flex-1 cursor-pointer"
       >
         {note.title && (
-          <h3 className="mb-1 break-words text-[14.5px] font-bold leading-snug text-ink">
+          <h3
+            style={{ fontFamily: noteFontFamilyVar(note.font) }}
+            className="mb-1 break-words text-[14.5px] font-bold leading-snug text-ink"
+          >
             {note.title}
           </h3>
         )}
-        <p className="line-clamp-8 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-ink-2">
-          {note.content}
-        </p>
+        <div className="max-h-[184px] overflow-hidden">
+          <FormattedNoteContent
+            content={note.content}
+            color={note.color}
+            font={note.font}
+            fontSize={note.fontSize}
+            variant="card"
+            onToggleChecklistLine={
+              onToggleChecklist
+                ? (lineIndex) => onToggleChecklist(note.id, lineIndex)
+                : undefined
+            }
+          />
+        </div>
       </div>
 
       {/* Footer actions */}

@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { NoteColor } from '@domain/entities/types';
 import { NOTE_COLORS, noteSurfaceVars } from '@domain/value-objects/noteColors';
+import { stripNoteFormatting } from '@domain/services/noteFormat';
 import {
   BOARD_MAX_COORD,
   BOARD_PADDING,
@@ -66,6 +67,7 @@ export function NotesPage() {
     moveNote,
     bringNoteToFront,
     toggleNotePin,
+    toggleNoteChecklistItem,
     changeNoteColor,
     tidyNotesBoard,
     deleteNote,
@@ -134,14 +136,18 @@ export function NotesPage() {
         if (filter !== 'all') return n.color === filter;
         return true;
       })
-      .filter((n) => matches(`${n.title} ${n.content} ${n.tag || ''}`));
+      .filter((n) =>
+        matches(`${n.title} ${stripNoteFormatting(n.content)} ${n.content} ${n.tag || ''}`),
+      );
   }, [notes, filter, matches]);
 
   const mobileVisible = useMemo(() => {
     return notes
       .filter((n) => (mobileSegment === 'pinned' ? n.pinned : true))
       .filter((n) => (mobileColor === 'all' ? true : n.color === mobileColor))
-      .filter((n) => matches(`${n.title} ${n.content} ${n.tag || ''}`))
+      .filter((n) =>
+        matches(`${n.title} ${stripNoteFormatting(n.content)} ${n.content} ${n.tag || ''}`),
+      )
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }, [notes, mobileSegment, mobileColor, matches]);
 
@@ -443,6 +449,7 @@ export function NotesPage() {
                 onMove={(id, x, y) => moveNote(id, x, y)}
                 onBringToFront={bringNoteToFront}
                 onTogglePin={toggleNotePin}
+                onToggleChecklist={toggleNoteChecklistItem}
                 onChangeColor={changeNoteColor}
                 onOpen={(id) => openPreview({ kind: 'note', id })}
                 onEdit={(id) => openNoteEditor(id)}

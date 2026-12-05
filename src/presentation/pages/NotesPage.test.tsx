@@ -310,4 +310,148 @@ describe('NotesPage (corkboard)', () => {
       expect(screen.getByText('Edit sticky note')).toBeInTheDocument();
     });
   });
+
+  it('supports formatting toolbar, keyboard shortcuts, typography presets, and live preview in NoteEditorModal', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(STORE_KEY, JSON.stringify({ ...seed(), notes: [] }));
+    render(
+      <Providers>
+        <NotesWithChrome />
+      </Providers>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add note' }));
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => {
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement).not.toBe(dialog);
+    });
+
+    const titleField = within(dialog).getByLabelText('Title');
+    await user.type(titleField, 'Wedding vows');
+
+    const bodyField = within(dialog).getByLabelText('Note') as HTMLTextAreaElement;
+    await user.type(bodyField, 'Always choose love');
+    bodyField.setSelectionRange(7, 13);
+
+    // Toolbar button wraps selection with highlight (`==choose==`).
+    await user.click(within(dialog).getByRole('button', { name: /Highlight/i }));
+    expect(bodyField.value).toBe('Always ==choose== love');
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+
+    // Keyboard shortcut (`Ctrl+B`) wraps selection cleanly too.
+    bodyField.setSelectionRange(18, 22);
+    fireEvent.keyDown(bodyField, { key: 'b', ctrlKey: true });
+    expect(bodyField.value).toBe('Always ==choose== **love**');
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+
+    // Append a line, toggle it into a checklist via toolbar button, and verify Enter continuation.
+    bodyField.setSelectionRange(bodyField.value.length, bodyField.value.length);
+    await user.type(bodyField, '\nBring vows card');
+    await user.click(within(dialog).getByRole('button', { name: 'Checklist' }));
+    expect(bodyField.value).toContain('- [ ] Bring vows card');
+    bodyField.setSelectionRange(bodyField.value.length, bodyField.value.length);
+    fireEvent.keyDown(bodyField, { key: 'Enter' });
+    expect(bodyField.value.endsWith('\n- [ ] ')).toBe(true);
+    await user.type(bodyField, 'Practice once more');
+
+    // Choose Serif font & Large size.
+    await user.click(within(dialog).getByRole('radio', { name: 'Serif' }));
+    await user.click(within(dialog).getByRole('radio', { name: 'Large' }));
+
+    // Switch to live Preview tab inside editor modal.
+    await user.click(within(dialog).getByRole('tab', { name: 'Preview' }));
+    const markEl = dialog.querySelector('mark.note-rich-mark');
+    const strongEl = dialog.querySelector('strong');
+    expect(markEl).toHaveTextContent('choose');
+    expect(strongEl).toHaveTextContent('love');
+    expect(within(dialog).getByText('Bring vows card')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Save note' }));
+
+    // Saved card reflects formatted elements, Serif font, and interactive checklist.
+    const card = await waitFor(() => screen.getByTestId(/^sticky-note-/));
+    expect(card.querySelector('mark.note-rich-mark')).toHaveTextContent('choose');
+    expect(card.querySelector('strong')).toHaveTextContent('love');
+    expect(within(card).getByRole('heading', { name: 'Wedding vows' }).style.fontFamily).toContain(
+      '--font-note-serif',
+    );
+
+    const checkbox = within(card).getByRole('checkbox', {
+      name: /Toggle checklist item: Bring vows card/i,
+    });
+    expect(checkbox).toHaveAttribute('aria-checked', 'false');
+    await user.click(checkbox);
+    // Toggling checklist inside the card updates state without opening PreviewModal.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      within(card).getByRole('checkbox', {
+        name: /Toggle checklist item: Bring vows card/i,
+      }),
+    ).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('strips raw markdown delimiters on mobile NoteListRow and toggles checklist inside PreviewModal', async () => {
+    Object.defineProperty(window, 'matchMedia', {
+      value: (query: string) => ({
+        matches: query.includes('max-width: 640px'),
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }),
+      configurable: true,
+      writable: true,
+    });
+
+    const formattedSeed = seed();
+    formattedSeed.notes = [
+      {
+        id: 'fmt-1',
+        title: 'Day-of script',
+        content: '## **Cue sheet**\n- [ ] Test ==mic== audio',
+        color: 'butter',
+        pinned: true,
+        tag: 'MC',
+        font: 'serif',
+        fontSize: 'lg',
+        x: 20,
+        y: 20,
+        zIndex: 1,
+        createdAt: 1000,
+        updatedAt: 2000,
+      },
+    ];
+    localStorage.setItem(STORE_KEY, JSON.stringify(formattedSeed));
+
+    const user = userEvent.setup();
+    render(
+      <Providers>
+        <NotesWithChrome />
+      </Providers>,
+    );
+
+    // Raw markdown delimiters are stripped on mobile list snippets.
+    expect(screen.queryByText(/\*\*Cue sheet\*\*/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Cue sheet/)).toBeInTheDocument();
+    expect(screen.getByText(/☐ Test mic audio/)).toBeInTheDocument();
+
+    // Tap row -> opens PreviewModal with rich styling and interactive checklist.
+    await user.click(screen.getByRole('button', { name: 'View Day-of script' }));
+    const previewDialog = screen.getByRole('dialog');
+    expect(previewDialog.querySelector('mark.note-rich-mark')).toHaveTextContent('mic');
+    const previewCheck = within(previewDialog).getByRole('checkbox', {
+      name: /Toggle checklist item: Test mic audio/i,
+    });
+    expect(previewCheck).toHaveAttribute('aria-checked', 'false');
+    await user.click(previewCheck);
+    expect(
+      within(previewDialog).getByRole('checkbox', {
+        name: /Toggle checklist item: Test mic audio/i,
+      }),
+    ).toHaveAttribute('aria-checked', 'true');
+  });
 });

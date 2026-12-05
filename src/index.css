@@ -92,6 +92,9 @@
   --color-cat-8: #4e7ca1;
 
   /* ---- corkboard & sticky note paper tones (light) ---- */
+  --font-note-serif: 'Lora', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-note-mono: 'SFMono-Regular', ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
+
   --cork-bg: #f3efe6;
   --cork-dot: rgba(92, 82, 66, 0.14);
   --cork-border: #e3dccd;
@@ -1024,6 +1027,48 @@ dialog::backdrop {
   resize: vertical;
 }
 
+/* Rich note formatting toolbar & rendered typography */
+.note-format-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.note-format-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.note-rich-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.note-rich-mark {
+  background-color: color-mix(in srgb, var(--note-accent, var(--color-lime)) 24%, transparent);
+  color: inherit;
+  border-radius: 4px;
+  padding: 0.05em 0.28em;
+}
+
+.note-rich-code {
+  font-family: var(--font-note-mono);
+  font-size: 0.88em;
+  background-color: color-mix(in srgb, var(--color-ink) 8%, transparent);
+  border-radius: 5px;
+  padding: 0.08em 0.32em;
+}
+
+.note-rich-quote {
+  border-inline-start: 2.5px solid var(--note-accent, var(--color-muted));
+  padding-inline-start: 0.625rem;
+  color: var(--color-ink-2);
+  font-style: italic;
+}
+
 /* Native [popover] panels (color picker, move menu, board help) */
 .note-popover {
   border: 1px solid var(--color-line-2);
@@ -1162,6 +1207,10 @@ dialog::backdrop {
   .sticky-note-action {
     min-block-size: 40px;
     min-inline-size: 40px;
+  }
+  .note-format-btn {
+    min-block-size: 36px;
+    min-inline-size: 36px;
   }
   .note-color-swatch {
     min-block-size: 34px;

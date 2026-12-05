@@ -1,5 +1,18 @@
-import type { NoteColor, PlanState, StickyNote } from '@domain/entities/types';
+import type {
+  NoteColor,
+  NoteFont,
+  NoteFontSize,
+  PlanState,
+  StickyNote,
+} from '@domain/entities/types';
 import { DEFAULT_NOTE_COLOR, isNoteColor } from '@domain/value-objects/noteColors';
+import {
+  DEFAULT_NOTE_FONT,
+  DEFAULT_NOTE_FONT_SIZE,
+  isNoteFont,
+  isNoteFontSize,
+} from '@domain/value-objects/noteTypography';
+import { toggleNoteChecklistLine } from '@domain/services/noteFormat';
 import { removeFrom } from './_collection';
 import { uid } from './id';
 
@@ -15,12 +28,14 @@ export interface AddNoteInput {
   color?: NoteColor;
   pinned?: boolean;
   tag?: string;
+  font?: NoteFont;
+  fontSize?: NoteFontSize;
   x?: number;
   y?: number;
 }
 
 export type UpdateNotePatch = Partial<
-  Pick<StickyNote, 'title' | 'content' | 'color' | 'pinned' | 'tag'>
+  Pick<StickyNote, 'title' | 'content' | 'color' | 'pinned' | 'tag' | 'font' | 'fontSize'>
 >;
 
 /** Clamp a freeform corkboard coordinate pair into safe board bounds. */
@@ -140,6 +155,12 @@ export function addNote(
     createdAt: now,
     updatedAt: now,
   };
+  if (isNoteFont(input.font) && input.font !== DEFAULT_NOTE_FONT) {
+    note.font = input.font;
+  }
+  if (isNoteFontSize(input.fontSize) && input.fontSize !== DEFAULT_NOTE_FONT_SIZE) {
+    note.fontSize = input.fontSize;
+  }
   return { ...state, notes: [...existing, note] };
 }
 
@@ -155,13 +176,51 @@ export function updateNote(
   const next = existing.map((note) => {
     if (note.id !== id) return note;
     changed = true;
-    return {
+    const nextNote: StickyNote = {
       ...note,
       title: patch.title !== undefined ? patch.title.trim() : note.title,
       content: patch.content !== undefined ? patch.content.trim() : note.content,
       color: patch.color !== undefined && isNoteColor(patch.color) ? patch.color : note.color,
       pinned: patch.pinned !== undefined ? patch.pinned === true : note.pinned,
       tag: patch.tag !== undefined ? patch.tag.trim() : note.tag,
+      updatedAt: now,
+    };
+    if (patch.font !== undefined) {
+      if (isNoteFont(patch.font) && patch.font !== DEFAULT_NOTE_FONT) {
+        nextNote.font = patch.font;
+      } else {
+        delete nextNote.font;
+      }
+    }
+    if (patch.fontSize !== undefined) {
+      if (isNoteFontSize(patch.fontSize) && patch.fontSize !== DEFAULT_NOTE_FONT_SIZE) {
+        nextNote.fontSize = patch.fontSize;
+      } else {
+        delete nextNote.fontSize;
+      }
+    }
+    return nextNote;
+  });
+  return changed ? { ...state, notes: next } : state;
+}
+
+/** Toggle an interactive `- [ ]` / `- [x]` checklist line inside a note. */
+export function toggleNoteChecklistItem(
+  state: PlanState,
+  id: string,
+  lineIndex: number,
+  now: number = Date.now(),
+): PlanState {
+  const existing = state.notes ?? [];
+  let changed = false;
+  const next = existing.map((note) => {
+    if (note.id !== id) return note;
+    const updatedContent = toggleNoteChecklistLine(note.content, lineIndex);
+    if (updatedContent === note.content) return note;
+    changed = true;
+    return {
+      ...note,
+      content: updatedContent,
       updatedAt: now,
     };
   });

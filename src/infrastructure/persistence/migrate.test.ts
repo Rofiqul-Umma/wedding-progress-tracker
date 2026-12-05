@@ -393,4 +393,20 @@ describe('migrate', () => {
     expect('statusUpdatedAt' in s.shopping[1]).toBe(false);
     expect('statusUpdatedAt' in s.shopping[2]).toBe(false);
   });
+
+  it('preserves valid non-default note typography and drops default or invalid values', () => {
+    const s = migrate({
+      notes: [
+        { id: 'n1', content: 'Vows', font: 'serif', fontSize: 'lg' },
+        { id: 'n2', content: 'Default', font: 'sans', fontSize: 'md' },
+        { id: 'n3', content: 'Invalid', font: 'comic', fontSize: 'huge' },
+      ],
+    });
+    expect(s.notes[0].font).toBe('serif');
+    expect(s.notes[0].fontSize).toBe('lg');
+    expect('font' in s.notes[1]).toBe(false);
+    expect('fontSize' in s.notes[1]).toBe(false);
+    expect('font' in s.notes[2]).toBe(false);
+    expect('fontSize' in s.notes[2]).toBe(false);
+  });
 });

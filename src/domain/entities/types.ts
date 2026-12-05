@@ -171,6 +171,12 @@ export interface Guest {
 /** Paper color tone for a sticky note. */
 export type NoteColor = 'sand' | 'butter' | 'sage' | 'blush' | 'sky' | 'lavender';
 
+/** Typography family for a sticky note. */
+export type NoteFont = 'sans' | 'serif' | 'mono';
+
+/** Body text size preset for a sticky note. */
+export type NoteFontSize = 'sm' | 'md' | 'lg';
+
 /** A freeform sticky note pinned on the corkboard. */
 export interface StickyNote {
   id: string;
@@ -180,6 +186,10 @@ export interface StickyNote {
   pinned: boolean;
   /** Optional short category/tag label (e.g. "Venue", "Vows", "Ideas"). */
   tag?: string;
+  /** Typography style ('sans' when omitted). */
+  font?: NoteFont;
+  /** Body text size ('md' when omitted). */
+  fontSize?: NoteFontSize;
   /** Freeform corkboard X coordinate in px (>= 16). */
   x: number;
   /** Freeform corkboard Y coordinate in px (>= 16). */

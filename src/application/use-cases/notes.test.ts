@@ -12,6 +12,7 @@ import {
   moveNote,
   nextNotePosition,
   tidyNotesBoard,
+  toggleNoteChecklistItem,
   toggleNotePin,
   updateNote,
 } from './notes';
@@ -137,5 +138,30 @@ describe('notes use cases', () => {
     expect(tidied.notes.every((n) => n.x === expectedX)).toBe(true);
     expect(expectedX).toBeGreaterThanOrEqual(BOARD_PADDING);
     expect(300 - (expectedX + cardW)).toBeGreaterThanOrEqual(BOARD_PADDING);
+  });
+
+  it('persists non-default typography and omits default font/fontSize keys', () => {
+    let s = addNote(base(), { content: 'Default style', font: 'sans', fontSize: 'md' }, 900, 100);
+    expect('font' in s.notes[0]).toBe(false);
+    expect('fontSize' in s.notes[0]).toBe(false);
+
+    s = addNote(s, { content: 'Serif large', font: 'serif', fontSize: 'lg' }, 900, 200);
+    expect(s.notes[1].font).toBe('serif');
+    expect(s.notes[1].fontSize).toBe('lg');
+
+    s = updateNote(s, s.notes[1].id, { font: 'sans', fontSize: 'md' }, 300);
+    expect('font' in s.notes[1]).toBe(false);
+    expect('fontSize' in s.notes[1]).toBe(false);
+  });
+
+  it('toggles checklist items inside a note and updates timestamp', () => {
+    let s = addNote(base(), { content: '- [ ] Confirm cake\n- [x] Send invites' }, 900, 100);
+    const id = s.notes[0].id;
+    s = toggleNoteChecklistItem(s, id, 0, 250);
+    expect(s.notes[0].content).toBe('- [x] Confirm cake\n- [x] Send invites');
+    expect(s.notes[0].updatedAt).toBe(250);
+
+    const unchanged = toggleNoteChecklistItem(s, id, 5, 300);
+    expect(unchanged).toBe(s);
   });
 });
