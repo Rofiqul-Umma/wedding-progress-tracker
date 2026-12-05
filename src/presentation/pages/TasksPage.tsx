@@ -1,21 +1,22 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatStrip } from '@presentation/components/ui/StatStrip';
 import { EmptyState, EmptyRow } from '@presentation/components/ui/EmptyState';
-import { SegmentedFilter, type Segment } from '@presentation/components/ui/SegmentedFilter';
 import { Select } from '@presentation/components/ui/Select';
 import { Card } from '@presentation/components/ui/Card';
-import { Row } from '@presentation/components/ui/Row';
 import { Check } from '@presentation/components/ui/Check';
+import { Row } from '@presentation/components/ui/Row';
 import { Avatar } from '@presentation/components/ui/Avatar';
 import { Icon } from '@presentation/components/ui/Icon';
-import { RowActions } from '@presentation/components/ui/RowActions';
+import { TaskBoard } from '@presentation/components/tasks/TaskBoard';
+import { TaskActions } from '@presentation/components/tasks/TaskActions';
+import { TaskDue } from '@presentation/components/tasks/TaskDue';
+import { TaskStatusControl } from '@presentation/components/tasks/TaskStatusControl';
 import { usePlan } from '@presentation/state/PlanStore';
 import { useSearchMatch } from '@presentation/state/NavStore';
 import { useUi } from '@presentation/state/UiStore';
 import { useForms } from '@presentation/hooks/useForms';
 import { usePlanActions } from '@presentation/hooks/usePlanActions';
-import { useFormat } from '@presentation/hooks/useFormat';
 import {
   useCategoryLabel,
   useCategoryFilterOptions,
@@ -23,27 +24,32 @@ import {
 import { tasksDone, openTasks } from '@domain/services/progress';
 import { daysUntil } from '@domain/services/schedule';
 import { categoryColor } from '@domain/value-objects/status';
+import { TASK_STAGES, taskStage, type TaskStage } from '@domain/value-objects/taskStage';
 import { itemIcon } from '@domain/value-objects/icons';
 import { cn } from '@presentation/lib/cn';
-import { isImageAttachment } from '@presentation/lib/attachments';
-import { downloadAttachment } from '@presentation/lib/dataUrl';
-import { safeExternalUrl } from '@presentation/lib/safeUrl';
-import type { Attachment, Task } from '@domain/entities/types';
+import { loadTaskView, saveTaskView, type TaskView } from '@infrastructure/persistence/taskViewStorage';
+import type { Task } from '@domain/entities/types';
 
-type TaskFilter = 'all' | 'open' | 'done';
+type TaskFilter = 'all' | 'open' | TaskStage;
 
-const SHORT_DATE: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+const TASK_VIEWS = ['list', 'board'] as const;
+
+function matchesStatus(stage: TaskStage, filter: TaskFilter): boolean {
+  return filter === 'all' || (filter === 'open' ? stage !== 'done' : stage === filter);
+}
 
 export function TasksPage() {
   const { t } = useTranslation();
   const { state } = usePlan();
   const { openForm, openPreview } = useUi();
   const { taskForm } = useForms();
-  const { toggleTask, deleteTask } = usePlanActions();
+  const { toggleTask, moveTask, deleteTask } = usePlanActions();
   const catLabel = useCategoryLabel();
   const matches = useSearchMatch();
 
+  const [view, setView] = useState(loadTaskView);
   const [filter, setFilter] = useState<TaskFilter>('all');
+  const statusFilter = useRef<HTMLSelectElement>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const categoryOptions = useCategoryFilterOptions(
     'task',
@@ -56,29 +62,47 @@ export function TasksPage() {
     (task) => !task.done && task.due && (daysUntil(task.due) ?? 0) < 0,
   ).length;
 
-  const segments: Segment<TaskFilter>[] = [
-    { value: 'all', label: t('common.all'), count: state.tasks.length },
-    { value: 'open', label: t('tasks.stripOpen'), count: openCount },
-    { value: 'done', label: t('tasks.stripCompleted'), count: doneCount },
+  const statusOptions = [
+    { value: 'all', label: t('tasks.allStatuses') },
+    { value: 'open', label: t('tasks.stripOpen') },
+    ...TASK_STAGES.map((stage) => ({ value: stage, label: t(`tasks.stage.${stage}`) })),
   ];
 
-  const sorted = [...state.tasks]
-    .filter((task) =>
-      filter === 'all' ? true : filter === 'done' ? task.done : !task.done,
-    )
-    .filter(
-      (task) =>
-        categoryFilter === 'all' || (task.cat?.trim() || '') === categoryFilter,
-    )
-    .sort((a, b) => {
-      if (a.done !== b.done) return a.done ? 1 : -1;
-      return (a.due || '9999').localeCompare(b.due || '9999');
-    });
-  // The translated label is searchable alongside the stored one, so "documents"
-  // finds a "Dokumen" task while the UI is in English.
-  const visible = sorted.filter((task) =>
-    matches(`${task.title} ${task.cat || ''} ${catLabel(task.cat)}`),
-  );
+  // Both views search task text and translated category names alongside stored names.
+  const visible = state.tasks
+    .filter((task) => matchesStatus(taskStage(task), filter))
+    .filter((task) => categoryFilter === 'all' || (task.cat?.trim() || '') === categoryFilter)
+    .filter((task) => matches(`${task.title} ${task.description ?? ''} ${task.cat || ''} ${catLabel(task.cat)}`));
+  const listTasks = view === 'list' ? [...visible].sort((a, b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    return (a.due || '9999').localeCompare(b.due || '9999');
+  }) : [];
+
+  function changeView(nextView: TaskView) {
+    setView(nextView);
+    saveTaskView(nextView);
+  }
+
+  function openTask(id: string) {
+    openPreview({ kind: 'task', id });
+  }
+
+  function addToStage(stage: TaskStage) {
+    openForm(taskForm(undefined, stage));
+  }
+
+  function editTask(task: Task) {
+    openForm(taskForm(task));
+  }
+
+  function toggleInList(task: Task) {
+    toggleTask(task.id);
+    if (!matchesStatus(task.done ? 'todo' : 'done', filter)) statusFilter.current?.focus();
+  }
+
+  function moveInList(id: string, stage: TaskStage) {
+    if (moveTask(id, stage) && !matchesStatus(stage, filter)) statusFilter.current?.focus();
+  }
 
   return (
     <>
@@ -91,40 +115,59 @@ export function TasksPage() {
         ]}
       />
 
-      {state.tasks.length ? (
-        <>
-          <div className="my-[18px] mb-1.5 flex flex-wrap items-center justify-between gap-2.5 max-[560px]:my-2.5 max-[560px]:mb-1 max-[560px]:flex-col max-[560px]:items-stretch max-[560px]:gap-2">
-            <SegmentedFilter options={segments} value={filter} onChange={setFilter} />
+      <div className="my-[18px] mb-3 flex flex-wrap items-center gap-2.5 max-[560px]:my-2.5">
+        <div role="group" aria-label={t('tasks.view.label')} className="inline-flex shrink-0 gap-1 rounded-xl bg-panel p-1">
+          {TASK_VIEWS.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={view === option}
+              onClick={() => changeView(option)}
+              className={cn(
+                'inline-flex min-h-9 items-center gap-1.5 rounded-[9px] px-2.5 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+                view === option ? 'bg-app text-ink shadow-sm' : 'text-muted hover:text-ink',
+              )}
+            >
+              <Icon name={option === 'list' ? 'format_list_bulleted' : 'dashboard_customize'} size={16} />
+              {t(`tasks.view.${option}`)}
+            </button>
+          ))}
+        </div>
+        {!!state.tasks.length && (
+          <>
             <Select
               id="taskCategoryFilter"
               variant="compact"
               value={categoryFilter}
               aria-label={t('common.filterCategoryAria')}
               options={categoryOptions}
-              containerClassName="max-[560px]:w-full"
+              containerClassName="min-w-0 max-w-full"
               onChange={(e) => setCategoryFilter(e.target.value)}
             />
-          </div>
-          {visible.length ? (
-            <Card className="mt-3 max-[560px]:mt-2.5">
-              {visible.map((task) => (
-                <TaskRow
-                  key={task.id}
-                  task={task}
-                  onToggle={() => toggleTask(task.id)}
-                  onOpen={() => openPreview({ kind: 'task', id: task.id })}
-                  onEdit={() => openForm(taskForm(task))}
-                  onDelete={() => deleteTask(task.id)}
-                />
-              ))}
-            </Card>
-          ) : (
-            <div className="mt-3">
-              <EmptyRow>{t('tasks.noFilter')}</EmptyRow>
-            </div>
-          )}
-        </>
-      ) : (
+            <Select
+              ref={statusFilter}
+              variant="compact"
+              value={filter}
+              aria-label={t('tasks.filterStatusAria')}
+              options={statusOptions}
+              containerClassName="min-w-0 max-w-full"
+              onChange={(event) => setFilter(event.target.value as TaskFilter)}
+            />
+          </>
+        )}
+      </div>
+
+      {view === 'board' ? (
+        <TaskBoard
+          tasks={visible}
+          showNoMatches={state.tasks.length > 0 && visible.length === 0}
+          onAdd={addToStage}
+          onEdit={editTask}
+          onDelete={deleteTask}
+          onMove={moveTask}
+          onOpen={openTask}
+        />
+      ) : !state.tasks.length ? (
         <EmptyState
           icon="checklist"
           title={t('tasks.emptyTitle')}
@@ -132,6 +175,22 @@ export function TasksPage() {
           actionLabel={t('topbar.addTask')}
           onAction={() => openForm(taskForm())}
         />
+      ) : listTasks.length ? (
+        <Card className="task-list">
+          {listTasks.map((task) => (
+            <TaskRow
+              key={task.id}
+              task={task}
+              onToggle={() => toggleInList(task)}
+              onOpen={() => openTask(task.id)}
+              onMove={(stage) => moveInList(task.id, stage)}
+              onEdit={() => editTask(task)}
+              onDelete={() => deleteTask(task.id)}
+            />
+          ))}
+        </Card>
+      ) : (
+        <EmptyRow>{t('tasks.noFilter')}</EmptyRow>
       )}
     </>
   );
@@ -141,97 +200,37 @@ interface TaskRowProps {
   task: Task;
   onToggle: () => void;
   onOpen: () => void;
+  onMove: (stage: TaskStage) => void;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-function TaskRow({ task, onToggle, onOpen, onEdit, onDelete }: TaskRowProps) {
+function TaskRow({ task, onToggle, onOpen, onMove, onEdit, onDelete }: TaskRowProps) {
   const { t } = useTranslation();
-  const { openImage } = useUi();
-  const { date } = useFormat();
   const catLabel = useCategoryLabel();
-  const color = categoryColor(task.cat);
-  const dd = task.due ? daysUntil(task.due) : null;
-  const attachment = task.attachment;
-  const safeUrl = safeExternalUrl(task.url);
-
-  // Attachments live in `data:` URLs, which browsers will not open as a
-  // top-level navigation — images go to the in-app viewer, files download.
-  const openAttachment = (a: Attachment) => {
-    if (isImageAttachment(a)) openImage(a.data, a.name);
-    else downloadAttachment(a);
-  };
-
-  let dueColor = 'text-faint';
-  let label = task.due ? date(task.due, SHORT_DATE) : t('tasks.noDate');
-  if (task.done) {
-    dueColor = 'text-ok';
-    label = t('tasks.completed');
-  } else if (dd !== null && dd < 0) {
-    dueColor = 'text-bad';
-    label = t('tasks.overdueShort', { count: Math.abs(dd) });
-  } else if (dd !== null && dd <= 14) {
-    dueColor = 'text-warn';
-    label = dd === 0 ? t('tasks.today') : t('tasks.inDays', { count: dd });
-  }
 
   return (
-    <Row onActivate={onOpen} activateLabel={t('preview.viewAria', { name: task.title })}>
+    <Row className="task-list-row" onActivate={onOpen} activateLabel={t('preview.viewAria', { name: task.title })}>
       <Check
         checked={task.done}
         onChange={onToggle}
         label={`${task.done ? t('tasks.markTodo') : t('tasks.markComplete')}: ${task.title}`}
       />
-      <Avatar color={color} icon={itemIcon(task.icon, task.cat)} />
+      <Avatar color={categoryColor(task.cat)} icon={itemIcon(task.icon, task.cat)} />
       <div className="min-w-0 flex-1">
-        <div
-          className={cn(
-            'truncate text-[14.5px] font-bold',
-            task.done && 'text-faint line-through',
-          )}
-        >
-          {task.title}
-        </div>
+        <div className="line-clamp-2 text-[14.5px] font-bold wrap-anywhere">{task.title}</div>
+        {task.description && (
+          <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug wrap-anywhere text-muted">{task.description}</p>
+        )}
         <div className="mt-0.5 truncate text-[12.5px] text-muted">
           {catLabel(task.cat) || t('tasks.task')}
         </div>
       </div>
-      {safeUrl && (
-        <a
-          href={safeUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={t('tasks.openLink')}
-          aria-label={t('tasks.openLink')}
-          className="grid h-8 w-8 flex-none place-items-center rounded-[9px] border border-line-2 bg-app text-muted transition-colors hover:bg-panel hover:text-ink max-[560px]:hidden"
-        >
-          <Icon name="link" size={17} />
-        </a>
-      )}
-      {attachment && (
-        <button
-          type="button"
-          onClick={() => openAttachment(attachment)}
-          title={t('tasks.viewFile')}
-          aria-label={t('tasks.viewFile')}
-          className="grid h-8 w-8 flex-none place-items-center rounded-[9px] border border-line-2 bg-app text-muted transition-colors hover:bg-panel hover:text-ink max-[560px]:hidden"
-        >
-          <Icon name="attach_file" size={17} />
-        </button>
-      )}
-      <div className="flex-none text-right">
-        <div className={cn('text-xs font-bold', dueColor)}>{label}</div>
-        {task.due && (
-          <div className="mt-0.5 text-xs text-faint">{date(task.due, SHORT_DATE)}</div>
-        )}
+      <div className="task-list-controls">
+        <TaskDue task={task} />
+        <TaskStatusControl stage={taskStage(task)} taskName={task.title} showStage onMove={onMove} />
+        <TaskActions task={task} onEdit={onEdit} onDelete={onDelete} />
       </div>
-      <RowActions
-        onEdit={onEdit}
-        onDelete={onDelete}
-        editLabel={t('tasks.editAria', { name: task.title })}
-        deleteLabel={t('tasks.deleteAria', { name: task.title })}
-        mobileHidden
-      />
     </Row>
   );
 }

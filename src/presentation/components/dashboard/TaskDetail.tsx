@@ -10,6 +10,7 @@ import { isImageAttachment } from '@presentation/lib/attachments';
 import { downloadAttachment } from '@presentation/lib/dataUrl';
 import { safeExternalUrl } from '@presentation/lib/safeUrl';
 import { taskCountdown } from '@domain/services/schedule';
+import { taskStage } from '@domain/value-objects/taskStage';
 import type { Task } from '@domain/entities/types';
 
 interface TaskDetailProps {
@@ -115,10 +116,18 @@ export function TaskDetail({ task, onEdit }: TaskDetailProps) {
         <span className="break-words text-[15px] font-bold">{task.title}</span>
       </Field>
 
+      {task.description && (
+        <Field label={t('tasks.description')}>
+          <p className="text-[13.5px] leading-relaxed wrap-anywhere whitespace-pre-wrap text-ink-2">
+            {task.description}
+          </p>
+        </Field>
+      )}
+
       <Field label={t('detail.status')}>
         <span>
           <Chip variant={task.done ? 'lime' : 'dark'}>
-            {task.done ? t('detail.statusCompleted') : t('detail.statusProgress')}
+            {t(`tasks.stage.${taskStage(task)}`)}
           </Chip>
         </span>
       </Field>

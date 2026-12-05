@@ -69,9 +69,12 @@ export interface BudgetItem {
 export interface Task {
   id: string;
   title: string;
+  description?: string;
   /** ISO date `YYYY-MM-DD`, or '' when unset. */
   due: string;
   done: boolean;
+  /** Present only while an unfinished task is in progress. */
+  inProgress?: true;
   /** Category label, e.g. "Catering". */
   cat: string;
   /** Human-readable creation time, e.g. "09:05 AM". */

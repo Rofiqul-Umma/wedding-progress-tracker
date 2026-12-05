@@ -1,25 +1,34 @@
 import type { PlanState, Task } from '@domain/entities/types';
+import { taskStage, type TaskStage } from '@domain/value-objects/taskStage';
 import { addTo, insertInto, removeFrom, updateIn } from './_collection';
 import { uid } from './id';
 
-/** Fields supplied when creating a task; `done`/`created` are set here. */
-export type NewTaskInput = Omit<Task, 'id' | 'done' | 'created'>;
+/** Editable task fields. Completion and stage are managed separately. */
+export type NewTaskInput = Omit<Task, 'id' | 'done' | 'inProgress' | 'created'>;
+
+function withTaskStage(task: Task, stage: TaskStage): Task {
+  const updated: Task = { ...task, done: stage === 'done' };
+  if (stage === 'inProgress') updated.inProgress = true;
+  else delete updated.inProgress;
+  return updated;
+}
 
 export function addTask(
   state: PlanState,
   data: NewTaskInput,
   created: string,
+  stage: TaskStage = 'todo',
 ): PlanState {
-  const task: Task = { id: uid(), done: false, created, ...data };
+  const task = withTaskStage({ ...data, id: uid(), done: false, created }, stage);
   return { ...state, tasks: addTo(state.tasks, task) };
 }
 
 export function updateTask(
   state: PlanState,
   id: string,
-  patch: Partial<Task>,
+  patch: Partial<NewTaskInput>,
 ): PlanState {
-  return { ...state, tasks: updateIn(state.tasks, id, patch) };
+  return { ...state, tasks: updateIn<Task>(state.tasks, id, patch) };
 }
 
 export interface TaskRemoval {
@@ -37,9 +46,17 @@ export function insertTask(state: PlanState, task: Task, index: number): PlanSta
   return { ...state, tasks: insertInto(state.tasks, task, index) };
 }
 
+export function setTaskStage(state: PlanState, id: string, stage: TaskStage): PlanState {
+  const index = state.tasks.findIndex((task) => task.id === id);
+  const task = state.tasks[index];
+  if (!task || taskStage(task) === stage) return state;
+
+  const tasks = [...state.tasks];
+  tasks[index] = withTaskStage(task, stage);
+  return { ...state, tasks };
+}
+
 export function toggleTaskDone(state: PlanState, id: string): PlanState {
-  return {
-    ...state,
-    tasks: state.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
-  };
+  const task = state.tasks.find((item) => item.id === id);
+  return task ? setTaskStage(state, id, task.done ? 'todo' : 'done') : state;
 }

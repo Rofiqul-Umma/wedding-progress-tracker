@@ -122,12 +122,18 @@ export function migrate(input: unknown): PlanState {
       actual: num(b.actual),
       paid: b.paid === true,
     })) as BudgetItem[],
-    tasks: asObjArray(s.tasks).map((t) => ({
-      ...(t as unknown as Task),
-      id: str(t.id) || uid(),
-      title: str(t.title),
-      icon: str(t.icon),
-    })),
+    tasks: asObjArray(s.tasks).map(({ description, inProgress, ...fields }) => {
+      const task: Task = {
+        ...(fields as unknown as Task),
+        id: str(fields.id) || uid(),
+        title: str(fields.title),
+        icon: str(fields.icon),
+        done: fields.done === true,
+      };
+      if (typeof description === 'string') task.description = description.trim();
+      if (!task.done && inProgress === true) task.inProgress = true;
+      return task;
+    }),
     seserahan: asObjArray(s.seserahan).map((i) => ({
       ...(i as unknown as SeserahanItem),
       id: str(i.id) || uid(),

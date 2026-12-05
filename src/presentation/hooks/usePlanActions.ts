@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { usePlan } from '@presentation/state/PlanStore';
 import { useToast } from '@presentation/hooks/useToast';
-import { toggleTaskDone, deleteTask } from '@application/use-cases/tasks';
+import { deleteTask, setTaskStage, toggleTaskDone } from '@application/use-cases/tasks';
 import {
   toggleBudgetPaid,
   deleteBudgetItem,
@@ -47,6 +47,7 @@ import {
   nextShoppingStatus,
 } from '@domain/value-objects/status';
 import type { NoteColor, PlanCollectionKey, PlanState } from '@domain/entities/types';
+import { taskStage, type TaskStage } from '@domain/value-objects/taskStage';
 import { seed, sampleGuests } from '@infrastructure/persistence/seed';
 import { migrate } from '@infrastructure/persistence/migrate';
 import { clearData, serializePlan } from '@application/use-cases/data';
@@ -74,8 +75,18 @@ export function usePlanActions() {
 
   function toggleTask(id: string) {
     const task = state.tasks.find((x) => x.id === id);
+    if (!task) return;
     setState((s) => toggleTaskDone(s, id));
-    toast(task && !task.done ? t('toast.taskComplete') : t('toast.taskTodo'));
+    toast(task.done ? t('toast.taskTodo') : t('toast.taskComplete'));
+  }
+
+  function moveTask(id: string, stage: TaskStage) {
+    const task = state.tasks.find((item) => item.id === id);
+    if (!task || taskStage(task) === stage) return false;
+
+    setState((s) => setTaskStage(s, id, stage));
+    toast(t('tasks.moved', { name: task.title, stage: t(`tasks.stage.${stage}`) }));
+    return true;
   }
 
   function togglePaid(id: string) {
@@ -290,6 +301,7 @@ export function usePlanActions() {
 
   return {
     toggleTask,
+    moveTask,
     togglePaid,
     cycleSeserahan,
     toggleSeserahanContent: toggleSeserahanContentAction,

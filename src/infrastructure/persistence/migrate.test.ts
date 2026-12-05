@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { migrate } from './migrate';
+import { taskStage } from '@domain/value-objects/taskStage';
 
 describe('migrate', () => {
   it('fills defaults for a completely empty input', () => {
@@ -409,4 +410,35 @@ describe('migrate', () => {
     expect('font' in s.notes[2]).toBe(false);
     expect('fontSize' in s.notes[2]).toBe(false);
   });
+});
+describe('task stages in legacy and imported plans', () => {
+  it('keeps legacy completion and normalizes the in-progress marker', () => {
+    const state = migrate({
+      tasks: [
+        { id: 'legacy-open', done: false },
+        { id: 'legacy-done', done: true },
+        { id: 'working', inProgress: true },
+        { id: 'completed', done: true, inProgress: true },
+        { id: 'invalid', done: 'true', inProgress: 'true' },
+      ],
+    });
+    expect(state.tasks.map(taskStage)).toEqual(['todo', 'done', 'inProgress', 'done', 'todo']);
+    expect(state.tasks.map((task) => task.done)).toEqual([false, true, false, true, false]);
+    expect(state.tasks[3]).not.toHaveProperty('inProgress');
+    expect(state.tasks[4]).not.toHaveProperty('inProgress');
+    expect(migrate(JSON.parse(JSON.stringify(state)))).toEqual(state);
+  });
+});
+
+it('preserves multiline task descriptions and skips missing or invalid values', () => {
+  const state = migrate({
+    tasks: [
+      { id: 'described', description: '  Request samples.\nCompare the colors.  ' },
+      { id: 'legacy' },
+      { id: 'invalid', description: { text: 'Wrong format' } },
+    ],
+  });
+  expect(state.tasks[0].description).toBe('Request samples.\nCompare the colors.');
+  expect(state.tasks[1]).not.toHaveProperty('description');
+  expect(state.tasks[2]).not.toHaveProperty('description');
 });

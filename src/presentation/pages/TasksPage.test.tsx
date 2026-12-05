@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { screen, within, waitFor } from '@testing-library/react';
+import { fireEvent, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { planRepository } from '@infrastructure/persistence/LocalStoragePlanRepository';
+import { Modal } from '@presentation/components/ui/Modal';
+import { PreviewModal } from '@presentation/components/ui/PreviewModal';
+import { useNav } from '@presentation/state/NavStore';
+import { useUi } from '@presentation/state/UiStore';
 import { renderWithProviders } from '../../test/renderWithProviders';
 import { TasksPage } from './TasksPage';
 
@@ -9,6 +14,16 @@ function stat(label: string): number {
   const cell = screen.getByText(label, { selector: 'span' }).parentElement!;
   const value = cell.querySelector('span:last-child')!.textContent ?? '';
   return Number(value);
+}
+
+function TaskSearch() {
+  const { search, setSearch } = useNav();
+  return <input aria-label="Search tasks" value={search} onChange={(event) => setSearch(event.target.value)} />;
+}
+
+function ActiveTaskForm() {
+  const { form, closeForm } = useUi();
+  return form && <Modal form={form} onClose={closeForm} />;
 }
 
 describe('TasksPage (integration)', () => {
@@ -43,6 +58,7 @@ describe('TasksPage (integration)', () => {
 
     const toast = screen.getByRole('status');
     expect(toast).toHaveTextContent('removed');
+    expect(toast).not.toHaveClass('pointer-events-none');
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
 
     await waitFor(() =>
@@ -60,5 +76,226 @@ describe('TasksPage (integration)', () => {
     expect(screen.getByText('Send save-the-dates')).toBeInTheDocument();
     expect(screen.getByText('Send formal invitations')).toBeInTheDocument();
     expect(screen.queryByText('Order wedding bands')).not.toBeInTheDocument();
+  });
+
+  it('remembers the view locally and carries search and category filters across views', async () => {
+    const user = userEvent.setup();
+    const page = renderWithProviders(<><TaskSearch /><TasksPage /></>);
+
+    expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
+    const category = screen.getByRole('combobox', { name: 'Filter by category' });
+    await user.selectOptions(category, 'Stationery');
+    await user.type(screen.getByRole('textbox', { name: 'Search tasks' }), 'formal');
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+
+    expect(category).toHaveValue('Stationery');
+    expect(screen.getByRole('region', { name: 'To do 1' })).toHaveTextContent('Send formal invitations');
+    expect(screen.getByRole('region', { name: 'In progress 0' })).toBeInTheDocument();
+    expect(screen.queryByText('Send save-the-dates')).not.toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Search tasks' }), ' xyz');
+    expect(screen.getByText('No tasks match this filter.')).toBeInTheDocument();
+    expect(screen.getAllByRole('region')).toHaveLength(3);
+
+    page.unmount();
+    renderWithProviders(<TasksPage />);
+    expect(screen.getByRole('button', { name: 'Board' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('moves a task by keyboard, focuses its destination, and shares completion with List', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TasksPage />);
+    const openBefore = stat('Open');
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    const moveName = 'Move Book catering tasting to another stage';
+
+    screen.getByRole('button', { name: moveName }).focus();
+    await user.keyboard('{Enter}{Tab}');
+    expect(screen.getByRole('button', { name: 'In progress' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    const progressed = within(screen.getByRole('region', { name: 'In progress 1' }));
+    expect(progressed.getByRole('button', { name: moveName })).toHaveFocus();
+    expect(stat('Open')).toBe(openBefore);
+    expect(screen.getByRole('status')).toHaveTextContent('Moved “Book catering tasting” to In progress.');
+    expect(screen.getByRole('status')).toHaveClass('pointer-events-none');
+
+    await user.keyboard('{Enter}{Tab}{Tab}{Enter}');
+    expect(within(screen.getByRole('region', { name: /^Done / })).getByText('Book catering tasting')).toBeInTheDocument();
+    expect(stat('Open')).toBe(openBefore - 1);
+
+    await user.click(screen.getByRole('button', { name: 'List' }));
+    await user.click(screen.getByRole('button', { name: 'Mark task as to-do: Book catering tasting' }));
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    expect(within(screen.getByRole('region', { name: /^To do / })).getByText('Book catering tasting')).toBeInTheDocument();
+  });
+
+  it('accepts drops between columns and ignores drops in the starting column', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TasksPage />);
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    const todo = screen.getByRole('region', { name: /^To do / });
+    const target = screen.getByRole('region', { name: 'In progress 0' });
+    const handle = within(todo).getByText('Book catering tasting').parentElement!.querySelector('[draggable]')!;
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      setData: (type: string, value: string) => data.set(type, value),
+      getData: (type: string) => data.get(type),
+      setDragImage: () => {},
+    };
+
+    fireEvent.dragStart(handle, { dataTransfer });
+    fireEvent.dragOver(todo, { dataTransfer });
+    fireEvent.drop(todo, { dataTransfer });
+    expect(within(todo).getByText('Book catering tasting')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    fireEvent.dragStart(handle, { dataTransfer });
+    fireEvent.dragOver(target, { dataTransfer });
+    expect(target).toHaveAttribute('data-drop-target', 'true');
+    fireEvent.drop(target, { dataTransfer });
+    expect(target).not.toHaveAttribute('data-drop-target');
+    expect(within(target).getByText('Book catering tasting')).toBeInTheDocument();
+  });
+
+  it.each(['To do', 'In progress', 'Done'])('adds a task from the %s column', async (stage) => {
+    const user = userEvent.setup();
+    renderWithProviders(<><TasksPage /><ActiveTaskForm /></>);
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    await user.click(screen.getByRole('button', { name: `Add task to ${stage}` }));
+
+    const form = within(screen.getByRole('dialog', { name: 'Add a task' }));
+    expect(form.getByRole('combobox', { name: 'Status' })).toHaveDisplayValue(stage);
+    await user.type(form.getByRole('textbox', { name: 'Task' }), 'Confirm florist delivery');
+    await user.click(form.getByRole('button', { name: 'Save' }));
+
+    const column = screen.getByRole('region', { name: new RegExp(`^${stage} `) });
+    expect(within(column).getByRole('button', { name: 'View Confirm florist delivery' })).toBeInTheDocument();
+  });
+
+  it('changes status from List and keeps the active filter when switching views', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TasksPage />);
+    const title = 'Order wedding bands';
+    const filter = screen.getByRole('combobox', { name: 'Filter by status' });
+    await user.selectOptions(filter, 'todo');
+    const trigger = screen.getByRole('button', { name: `To do: change status for ${title}` });
+    trigger.focus();
+    await user.keyboard('{Enter}{Tab}{Enter}');
+    expect(filter).toHaveFocus();
+    expect(screen.queryByText(title)).not.toBeInTheDocument();
+
+    await user.selectOptions(filter, 'inProgress');
+    expect(screen.getByRole('button', { name: `In progress: change status for ${title}` })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    expect(filter).toHaveValue('inProgress');
+    expect(within(screen.getByRole('region', { name: 'In progress 1' })).getByText(title)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: `Mark task complete: ${title}` })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: `Move ${title} to another stage` }));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByText(title)).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Done 0' })).toHaveFocus();
+
+    await user.selectOptions(filter, 'done');
+    expect(screen.queryByRole('button', { name: `Mark task as to-do: ${title}` })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'List' }));
+    expect(screen.getByRole('button', { name: `Mark task as to-do: ${title}` })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('offers direct editing, links, attachments, and delete with Undo in both views', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<><TasksPage /><ActiveTaskForm /></>);
+    const title = 'Order wedding bands';
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    await user.click(screen.getByRole('button', { name: `Edit ${title}` }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Update task' });
+    const edit = within(dialog);
+    await waitFor(() => expect(edit.getByRole('textbox', { name: 'Task' })).toHaveFocus());
+    await user.selectOptions(edit.getByRole('combobox', { name: 'Status' }), 'inProgress');
+    await user.type(edit.getByRole('textbox', { name: 'Description' }), 'Ask about engraving.');
+    const file = new File(['Engraving details'], 'engraving.txt', { type: 'text/plain' });
+    await user.upload(dialog.querySelector<HTMLInputElement>('input[type="file"]')!, file);
+    expect(await edit.findByText('engraving.txt')).toBeInTheDocument();
+    await user.click(edit.getByRole('button', { name: 'Save' }));
+
+    const boardCard = within(screen.getByRole('region', { name: 'In progress 1' }));
+    expect(boardCard.getByText('Ask about engraving.')).toBeInTheDocument();
+    expect(boardCard.getByRole('link', { name: 'Open link' })).toHaveAttribute('href', 'https://www.bluenile.com/wedding-rings');
+    expect(boardCard.getByRole('button', { name: 'View attachment' })).toBeInTheDocument();
+    await user.click(boardCard.getByRole('button', { name: `Delete ${title}` }));
+    expect(screen.queryByText(title)).not.toBeInTheDocument();
+    await user.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }));
+
+    await user.click(screen.getByRole('button', { name: 'List' }));
+    const row = screen.getByRole('button', { name: `View ${title}` }).parentElement!;
+    const listRow = within(row);
+    expect(listRow.getByRole('button', { name: `Edit ${title}` })).toBeInTheDocument();
+    expect(listRow.getByRole('button', { name: `In progress: change status for ${title}` })).toBeInTheDocument();
+    expect(listRow.getByRole('link', { name: 'Open link' })).toHaveAttribute('href', 'https://www.bluenile.com/wedding-rings');
+    expect(listRow.getByRole('button', { name: 'View attachment' })).toBeInTheDocument();
+    expect(listRow.getByText('Ask about engraving.')).toBeInTheDocument();
+  });
+
+  it('creates, searches, previews, edits, and clears a multiline description', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<><TaskSearch /><TasksPage /><ActiveTaskForm /><PreviewModal /></>);
+    const title = 'Choose reception linens';
+    const description = 'Request fabric swatches.\nCompare prices on Friday.';
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    await user.click(screen.getByRole('button', { name: 'Add task to To do' }));
+
+    const add = within(screen.getByRole('dialog', { name: 'Add a task' }));
+    await user.type(add.getByRole('textbox', { name: 'Task' }), title);
+    await user.type(add.getByRole('textbox', { name: 'Description' }), description);
+    await user.click(add.getByRole('button', { name: 'Save' }));
+
+    const search = screen.getByRole('textbox', { name: 'Search tasks' });
+    await user.type(search, 'fabric swatches');
+    const viewTask = () => screen.getByRole('button', { name: `View ${title}` });
+    expect(viewTask()).toBeInTheDocument();
+    expect(screen.getByText('Request fabric swatches. Compare prices on Friday.')).toBeInTheDocument();
+    expect(planRepository.load().tasks.find((task) => task.title === title)?.description).toBe(description);
+
+    await user.clear(search);
+    await user.click(viewTask());
+    const preview = within(screen.getByRole('dialog'));
+    expect(preview.getByText('Request fabric swatches. Compare prices on Friday.').textContent).toBe(description);
+    await user.click(preview.getByRole('button', { name: 'Edit' }));
+
+    const edit = within(screen.getByRole('dialog', { name: 'Update task' }));
+    await waitFor(() => expect(edit.getByRole('textbox', { name: 'Task' })).toHaveFocus());
+    const editor = edit.getByRole('textbox', { name: 'Description' });
+    expect(editor).toHaveValue(description);
+    await user.clear(editor);
+    await user.type(editor, 'Order the ivory samples.');
+    await user.click(edit.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Order the ivory samples.')).toBeInTheDocument();
+
+    await user.click(viewTask());
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Edit' }));
+    const clear = within(screen.getByRole('dialog', { name: 'Update task' }));
+    await waitFor(() => expect(clear.getByRole('textbox', { name: 'Task' })).toHaveFocus());
+    await user.clear(clear.getByRole('textbox', { name: 'Description' }));
+    await user.click(clear.getByRole('button', { name: 'Save' }));
+    expect(screen.queryByText('Order the ivory samples.')).not.toBeInTheDocument();
+    await user.click(viewTask());
+    expect(within(screen.getByRole('dialog')).queryByText('Description')).not.toBeInTheDocument();
+  });
+
+  it('shows the actual stage in the preview and restores the stage after undoing deletion', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<><TasksPage /><PreviewModal /></>);
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    await user.click(screen.getByRole('button', { name: 'Move Order wedding bands to another stage' }));
+    await user.click(screen.getByRole('button', { name: 'In progress' }));
+    await user.click(screen.getByRole('button', { name: 'View Order wedding bands' }));
+
+    const preview = within(screen.getByRole('dialog'));
+    expect(preview.getByText('In progress')).toBeInTheDocument();
+    expect(preview.getByRole('link', { name: 'https://www.bluenile.com/wedding-rings' })).toBeInTheDocument();
+    await user.click(preview.getByRole('button', { name: 'Delete' }));
+    expect(screen.queryByText('Order wedding bands')).not.toBeInTheDocument();
+    await user.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }));
+    expect(within(screen.getByRole('region', { name: 'In progress 1' })).getByText('Order wedding bands')).toBeInTheDocument();
   });
 });

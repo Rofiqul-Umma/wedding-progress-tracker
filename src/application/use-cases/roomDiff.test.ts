@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { PlanState } from '@domain/entities/types';
 import { diffPlan, ROOM_COLLECTIONS, summarizePlanDiff } from './roomDiff';
+import { setTaskStage } from './tasks';
 
 function base(): PlanState {
   return {
@@ -88,6 +89,17 @@ describe('diffPlan', () => {
     const d = diffPlan(base(), next);
     expect(d.collections.tasks.upserts).toEqual([]);
     expect(d.collections.tasks.deletes).toEqual(['t1']);
+  });
+
+  it('syncs an in-progress task and clears its marker when reopened', () => {
+    const start = base();
+    const working = setTaskStage(start, 't1', 'inProgress');
+    const reopened = setTaskStage(working, 't1', 'todo');
+    const moved = diffPlan(start, working).collections.tasks.upserts;
+    const cleared = diffPlan(working, reopened).collections.tasks.upserts;
+
+    expect(moved).toEqual([{ ...start.tasks[0], inProgress: true }]);
+    expect(cleared).toEqual(start.tasks);
   });
 
   it('detects a settings-only change', () => {

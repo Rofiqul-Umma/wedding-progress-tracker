@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { PlanState, ShoppingItem } from '@domain/entities/types';
+import { TASK_STAGES, taskStage } from '@domain/value-objects/taskStage';
 import { insertInto, removeFrom } from './_collection';
 import { addVendor, updateVendor, deleteVendor, insertVendor } from './vendors';
 import {
@@ -14,6 +15,7 @@ import {
   updateTask,
   deleteTask,
   insertTask,
+  setTaskStage,
   toggleTaskDone,
 } from './tasks';
 import {
@@ -196,13 +198,39 @@ describe('task use cases', () => {
     expect(s.tasks[0].id).toBeTruthy();
   });
 
+  it.each(TASK_STAGES)('creates a task directly in %s', (stage) => {
+    const state = addTask(base(), { title: 'Cake', due: '', cat: 'Catering' }, '09:00 AM', stage);
+    expect(taskStage(state.tasks[0])).toBe(stage);
+    expect(state.tasks[0].done).toBe(stage === 'done');
+  });
+
   it('toggles done state', () => {
     let s = addTask(base(), { title: 'T', due: '', cat: '' }, '09:00 AM');
     const id = s.tasks[0].id;
+    s = setTaskStage(s, id, 'inProgress');
     s = toggleTaskDone(s, id);
-    expect(s.tasks[0].done).toBe(true);
+    expect(taskStage(s.tasks[0])).toBe('done');
+    expect(s.tasks[0]).not.toHaveProperty('inProgress');
     s = toggleTaskDone(s, id);
-    expect(s.tasks[0].done).toBe(false);
+    expect(taskStage(s.tasks[0])).toBe('todo');
+  });
+
+  it.each(TASK_STAGES)('moves a task from %s to any stage without altering its details', (source) => {
+    const initial = addTask(base(), { title: 'Cake', due: '2026-12-15', cat: 'Catering' }, '09:00 AM');
+    const id = initial.tasks[0].id;
+    expect(taskStage(initial.tasks[0])).toBe('todo');
+    const state = setTaskStage(initial, id, source);
+
+    for (const destination of TASK_STAGES) {
+      const next = setTaskStage(state, id, destination);
+      expect(taskStage(next.tasks[0])).toBe(destination);
+      expect(next.tasks[0]).toMatchObject({ id, title: 'Cake', due: '2026-12-15', cat: 'Catering', done: destination === 'done' });
+      if (destination !== 'inProgress') expect(next.tasks[0]).not.toHaveProperty('inProgress');
+      if (destination === source) expect(next).toBe(state);
+    }
+
+    expect(setTaskStage(state, 'missing-task', 'done')).toBe(state);
+    expect(taskStage(state.tasks[0])).toBe(source);
   });
 
   it('updates and restores a task (undo)', () => {

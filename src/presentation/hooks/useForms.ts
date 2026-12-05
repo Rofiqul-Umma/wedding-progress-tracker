@@ -30,9 +30,10 @@ import {
   categoryLabel,
   type CategoryKind,
 } from '@domain/value-objects/categories';
+import { TASK_STAGES, taskStage, type TaskStage } from '@domain/value-objects/taskStage';
 import { addVendor, updateVendor } from '@application/use-cases/vendors';
 import { addBudgetItem, updateBudgetItem } from '@application/use-cases/budget';
-import { addTask, updateTask } from '@application/use-cases/tasks';
+import { addTask, setTaskStage, updateTask } from '@application/use-cases/tasks';
 import { addSeserahan, updateSeserahan } from '@application/use-cases/seserahan';
 import { addShopping, updateShopping } from '@application/use-cases/shopping';
 import { addContact, updateContact } from '@application/use-cases/contacts';
@@ -197,15 +198,22 @@ export function useForms() {
     };
   }
 
-  function taskForm(task?: Task): FormDescriptor {
+  function taskForm(task?: Task, initialStage?: TaskStage): FormDescriptor {
     const editing = !!task;
+    const openingStage = task ? taskStage(task) : initialStage ?? 'todo';
+    const newEyebrow = initialStage ? t(`tasks.stage.${initialStage}`) : t('forms.task.newEyebrow');
     return {
-      eyebrow: editing ? t('forms.task.editEyebrow') : t('forms.task.newEyebrow'),
+      eyebrow: editing ? t('forms.task.editEyebrow') : newEyebrow,
       title: editing ? t('forms.task.updateTitle') : t('forms.task.addTitle'),
       fields: [
         { name: 'title', label: t('forms.task.title'), value: task?.title, placeholder: t('forms.task.titlePh') },
+        { name: 'description', label: t('tasks.description'), type: 'textarea', value: task?.description },
         { name: 'due', label: t('forms.task.due'), type: 'date', value: task?.due, half: true },
         { name: 'cat', label: t('forms.task.cat'), type: 'category', value: task?.cat, options: catOptions('task', state.tasks.map((x) => x.cat)), half: true },
+        {
+          name: 'stage', label: t('tasks.status'), type: 'select', value: openingStage,
+          options: TASK_STAGES.map((stage) => ({ value: stage, label: t(`tasks.stage.${stage}`) })),
+        },
         { name: 'icon', label: t('forms.task.icon'), type: 'icon', value: task?.icon ?? '', autoFrom: 'cat' },
         { name: 'url', label: t('forms.task.url'), type: 'url', value: task?.url, placeholder: t('forms.task.urlPh') },
         { name: 'attachment', label: t('forms.task.attachment'), type: 'file', value: serializeAttachment(task?.attachment) },
@@ -214,17 +222,19 @@ export function useForms() {
         if (!values.title.trim()) return t('forms.task.errTitle');
         const data = {
           title: values.title,
+          description: (values.description ?? '').trim(),
           due: values.due,
           cat: values.cat,
           icon: values.icon,
           url: values.url.trim(),
           attachment: parseAttachment(values.attachment),
         };
-        setState((s) =>
-          task
-            ? updateTask(s, task.id, data)
-            : addTask(s, data, nowTime(s.settings.lang)),
-        );
+        const stage = TASK_STAGES.find((option) => option === values.stage) ?? openingStage;
+        setState((s) => {
+          if (!task) return addTask(s, data, nowTime(s.settings.lang), stage);
+          const updated = updateTask(s, task.id, data);
+          return stage === openingStage ? updated : setTaskStage(updated, task.id, stage);
+        });
         return true;
       },
     };
