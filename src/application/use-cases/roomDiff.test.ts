@@ -36,6 +36,7 @@ function base(): PlanState {
     shopping: [],
     contacts: [],
     guests: [],
+    notes: [],
   };
 }
 
@@ -157,6 +158,25 @@ describe('diffPlan', () => {
       collection: 'plan',
       page: 'dashboard',
       itemTitle: 'Amara & Julian',
+    });
+
+    const noteNext = base();
+    noteNext.notes.push({
+      id: 'n1',
+      title: '',
+      content: 'Pick up confetti cones\nAnd sparklers',
+      color: 'butter',
+      pinned: false,
+      x: 20,
+      y: 20,
+      zIndex: 1,
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    expect(summarizePlanDiff(diffPlan(base(), noteNext))).toEqual({
+      collection: 'notes',
+      page: 'notes',
+      itemTitle: 'Pick up confetti cones',
     });
   });
 });

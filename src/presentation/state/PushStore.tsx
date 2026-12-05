@@ -46,6 +46,7 @@ const VALID_PAGES = new Set<PageId>([
   'seserahan',
   'contacts',
   'guests',
+  'notes',
   'reports',
   'settings',
 ]);

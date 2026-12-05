@@ -16,6 +16,11 @@ export type PreviewTarget =
   | { kind: 'seserahan'; id: string }
   | { kind: 'guest'; id: string };
 
+/** Target for the sticky note editor modal (empty object creates a new note). */
+export interface NoteEditorTarget {
+  noteId?: string;
+}
+
 /** A full-size image shown over the app (attachment / reference photo). */
 export interface ImageView {
   src: string;
@@ -26,6 +31,9 @@ interface UiContextValue {
   form: FormDescriptor | null;
   openForm: (f: FormDescriptor) => void;
   closeForm: () => void;
+  noteEditor: NoteEditorTarget | null;
+  openNoteEditor: (noteId?: string) => void;
+  closeNoteEditor: () => void;
   preview: PreviewTarget | null;
   openPreview: (p: PreviewTarget) => void;
   closePreview: () => void;
@@ -44,6 +52,7 @@ const UiContext = createContext<UiContextValue | null>(null);
 
 export function UiProvider({ children }: { children: ReactNode }) {
   const [form, setForm] = useState<FormDescriptor | null>(null);
+  const [noteEditor, setNoteEditor] = useState<NoteEditorTarget | null>(null);
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
   const [image, setImage] = useState<ImageView | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
@@ -51,6 +60,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
 
   const openForm = useCallback((f: FormDescriptor) => setForm(f), []);
   const closeForm = useCallback(() => setForm(null), []);
+  const openNoteEditor = useCallback((noteId?: string) => setNoteEditor({ noteId }), []);
+  const closeNoteEditor = useCallback(() => setNoteEditor(null), []);
   const openPreview = useCallback((p: PreviewTarget) => setPreview(p), []);
   const closePreview = useCallback(() => setPreview(null), []);
   const openImage = useCallback((src: string, alt: string) => setImage({ src, alt }), []);
@@ -65,6 +76,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
       form,
       openForm,
       closeForm,
+      noteEditor,
+      openNoteEditor,
+      closeNoteEditor,
       preview,
       openPreview,
       closePreview,
@@ -82,6 +96,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
       form,
       openForm,
       closeForm,
+      noteEditor,
+      openNoteEditor,
+      closeNoteEditor,
       preview,
       openPreview,
       closePreview,

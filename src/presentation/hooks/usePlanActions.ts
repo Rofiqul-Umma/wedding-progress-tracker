@@ -22,6 +22,18 @@ import {
   cycleGuestRsvp,
 } from '@application/use-cases/guests';
 import {
+  addNote,
+  bringNoteToFront,
+  changeNoteColor,
+  deleteNote,
+  moveNote,
+  tidyNotesBoard,
+  toggleNotePin,
+  updateNote,
+  type AddNoteInput,
+  type UpdateNotePatch,
+} from '@application/use-cases/notes';
+import {
   emptyTrash,
   insertAndUntrash,
   moveToTrash,
@@ -33,7 +45,7 @@ import {
   nextSeserahanStatus,
   nextShoppingStatus,
 } from '@domain/value-objects/status';
-import type { PlanCollectionKey, PlanState } from '@domain/entities/types';
+import type { NoteColor, PlanCollectionKey, PlanState } from '@domain/entities/types';
 import { seed, sampleGuests } from '@infrastructure/persistence/seed';
 import { migrate } from '@infrastructure/persistence/migrate';
 import { clearData, serializePlan } from '@application/use-cases/data';
@@ -47,6 +59,7 @@ const ENTITY_LABEL_KEY: Record<PlanCollectionKey, string> = {
   shopping: 'entity.shopping',
   contacts: 'entity.contact',
   guests: 'entity.guest',
+  notes: 'entity.note',
 };
 
 /**
@@ -159,6 +172,46 @@ export function usePlanActions() {
     softDelete('guests', deleteGuest, id);
   }
 
+  function addNoteAction(input: AddNoteInput, boardWidth?: number) {
+    setState((s) => addNote(s, input, boardWidth));
+  }
+
+  function updateNoteAction(id: string, patch: UpdateNotePatch) {
+    setState((s) => updateNote(s, id, patch));
+  }
+
+  function moveNoteAction(
+    id: string,
+    x: number,
+    y: number,
+    bringToFront: boolean = true,
+    maxX?: number,
+    maxY?: number,
+  ) {
+    setState((s) => moveNote(s, id, x, y, bringToFront, maxX, maxY));
+  }
+
+  function bringNoteToFrontAction(id: string) {
+    setState((s) => bringNoteToFront(s, id));
+  }
+
+  function toggleNotePinAction(id: string) {
+    setState((s) => toggleNotePin(s, id));
+  }
+
+  function changeNoteColorAction(id: string, color: NoteColor) {
+    setState((s) => changeNoteColor(s, id, color));
+  }
+
+  function tidyNotesBoardAction(boardWidth?: number) {
+    setState((s) => tidyNotesBoard(s, boardWidth));
+    toast(t('notes.tidyDone'));
+  }
+
+  function deleteNoteAction(id: string) {
+    softDelete('notes', deleteNote, id);
+  }
+
   function restoreTrashItem(trashId: string) {
     const entry = (state.trash ?? []).find((t) => t.id === trashId);
     setState((s) => restoreFromTrash(s, trashId).state);
@@ -243,6 +296,14 @@ export function usePlanActions() {
     deleteContact: deleteContactAction,
     cycleGuestRsvp: cycleGuestRsvpAction,
     deleteGuest: deleteGuestAction,
+    addNote: addNoteAction,
+    updateNote: updateNoteAction,
+    moveNote: moveNoteAction,
+    bringNoteToFront: bringNoteToFrontAction,
+    toggleNotePin: toggleNotePinAction,
+    changeNoteColor: changeNoteColorAction,
+    tidyNotesBoard: tidyNotesBoardAction,
+    deleteNote: deleteNoteAction,
     loadSample,
     loadSampleGuests,
     clearAll,

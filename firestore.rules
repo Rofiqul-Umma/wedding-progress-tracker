@@ -9,12 +9,13 @@ rules_version = '2';
 //
 // Collections:
 //   users/{uid}              Private personal plan space, accessible only by the
-//                            matching active Email/Password user. Holds 8 plan
+//                            matching active Email/Password user. Holds 9 plan
 //                            subcollections (vendors, budget, tasks, seserahan,
-//                            shopping, contacts, guests, trash) and pushTokens.
+//                            shopping, contacts, guests, notes, trash) and
+//                            pushTokens.
 //   rooms/{roomId}           Shared collaborative plan space gated by an
 //                            unguessable roomId — any active Email/Password user
-//                            who knows the id may get/edit the room and its 8
+//                            who knows the id may get/edit the room and its 9
 //                            plan subcollections. `list` on /rooms is never
 //                            granted so rooms cannot be enumerated.
 //   userProfiles/{uid}       User directory record (uid, email, displayName,
@@ -95,6 +96,7 @@ service cloud.firestore {
             'shopping',
             'contacts',
             'guests',
+            'notes',
             'trash'
           ];
       }
@@ -123,6 +125,7 @@ service cloud.firestore {
       match /shopping/{docId}  { allow read, write: if isApprovedUser(); }
       match /contacts/{docId}  { allow read, write: if isApprovedUser(); }
       match /guests/{docId}    { allow read, write: if isApprovedUser(); }
+      match /notes/{docId}     { allow read, write: if isApprovedUser(); }
       match /trash/{docId}     { allow read, write: if isApprovedUser(); }
 
       // Presence: everyone in the room sees who else is here, but a client may

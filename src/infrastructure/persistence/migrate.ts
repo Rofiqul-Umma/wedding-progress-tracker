@@ -7,11 +7,14 @@ import type {
   SeserahanContent,
   SeserahanItem,
   ShoppingItem,
+  StickyNote,
   Task,
   TrashItem,
   Vendor,
   VendorItem,
 } from '@domain/entities/types';
+import { DEFAULT_NOTE_COLOR, isNoteColor } from '@domain/value-objects/noteColors';
+import { BOARD_PADDING, defaultSlotPosition } from '@application/use-cases/notes';
 import { uid } from '@application/use-cases/id';
 import { pruneExpiredTrash } from '@application/use-cases/trash';
 
@@ -23,6 +26,7 @@ const VALID_COLLECTIONS = new Set<PlanCollectionKey>([
   'shopping',
   'contacts',
   'guests',
+  'notes',
 ]);
 
 type Obj = Record<string, unknown>;
@@ -167,6 +171,36 @@ export function migrate(input: unknown): PlanState {
         cashAmount: positiveAmount(g.cashAmount),
         transferAmount: positiveAmount(g.transferAmount),
         giftDescription: str(g.giftDescription).trim(),
+      };
+    }),
+    notes: asObjArray(s.notes).map((n, index): StickyNote => {
+      const slot = defaultSlotPosition(index);
+      const x =
+        typeof n.x === 'number' && Number.isFinite(n.x)
+          ? Math.max(BOARD_PADDING, Math.round(n.x))
+          : slot.x;
+      const y =
+        typeof n.y === 'number' && Number.isFinite(n.y)
+          ? Math.max(BOARD_PADDING, Math.round(n.y))
+          : slot.y;
+      const zIndex =
+        typeof n.zIndex === 'number' && Number.isFinite(n.zIndex) && n.zIndex > 0
+          ? Math.round(n.zIndex)
+          : index + 1;
+      const createdAt = positiveAmount(n.createdAt);
+      const updatedAt = positiveAmount(n.updatedAt) || createdAt;
+      return {
+        id: str(n.id) || uid(),
+        title: str(n.title),
+        content: str(n.content),
+        color: isNoteColor(n.color) ? n.color : DEFAULT_NOTE_COLOR,
+        pinned: n.pinned === true,
+        tag: str(n.tag).trim(),
+        x,
+        y,
+        zIndex,
+        createdAt,
+        updatedAt,
       };
     }),
     trash: pruneExpiredTrash(

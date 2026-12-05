@@ -90,6 +90,35 @@
   --color-cat-6: #12876a;
   --color-cat-7: #b4657a;
   --color-cat-8: #4e7ca1;
+
+  /* ---- corkboard & sticky note paper tones (light) ---- */
+  --cork-bg: #f3efe6;
+  --cork-dot: rgba(92, 82, 66, 0.14);
+  --cork-border: #e3dccd;
+
+  --note-sand-bg: #fcfaf4;
+  --note-sand-border: #e6dfd0;
+  --note-sand-accent: #8b7a5e;
+
+  --note-butter-bg: #fef7cf;
+  --note-butter-border: #eadb8c;
+  --note-butter-accent: #9a7414;
+
+  --note-sage-bg: #eaf6d3;
+  --note-sage-border: #c5de95;
+  --note-sage-accent: #426114;
+
+  --note-blush-bg: #fde9e9;
+  --note-blush-border: #efc5c5;
+  --note-blush-accent: #a64147;
+
+  --note-sky-bg: #e7f2fd;
+  --note-sky-border: #bdd6f2;
+  --note-sky-accent: #2c5ea8;
+
+  --note-lavender-bg: #f1ebfc;
+  --note-lavender-border: #d5c7f0;
+  --note-lavender-accent: #63469e;
 }
 
 /* ============================================================
@@ -152,6 +181,35 @@
     --color-cat-6: #4cc3a6;
     --color-cat-7: #dd9aab;
     --color-cat-8: #8bb4d4;
+
+    /* ---- corkboard & sticky note paper tones (dark) ---- */
+    --cork-bg: #171a18;
+    --cork-dot: rgba(240, 241, 238, 0.09);
+    --cork-border: #2a2e2c;
+
+    --note-sand-bg: #262521;
+    --note-sand-border: #403d34;
+    --note-sand-accent: #c5b496;
+
+    --note-butter-bg: #2e2a18;
+    --note-butter-border: #5a4f25;
+    --note-butter-accent: #e5c65c;
+
+    --note-sage-bg: #1e2818;
+    --note-sage-border: #3d522c;
+    --note-sage-accent: #a4cf6a;
+
+    --note-blush-bg: #2e1d1f;
+    --note-blush-border: #593338;
+    --note-blush-accent: #eb9399;
+
+    --note-sky-bg: #192431;
+    --note-sky-border: #2f4968;
+    --note-sky-accent: #8cbaf2;
+
+    --note-lavender-bg: #241e31;
+    --note-lavender-border: #483b66;
+    --note-lavender-accent: #beabf2;
   }
 }
 
@@ -889,7 +947,118 @@ dialog::backdrop {
   }
 }
 
+/* ============================================================
+   Sticky Notes Corkboard
+   ============================================================ */
+.corkboard-viewport {
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 18px;
+  border: 1px solid var(--cork-border);
+  background-color: var(--cork-bg);
+  background-image: radial-gradient(var(--cork-dot) 1.25px, transparent 1.25px);
+  background-size: 20px 20px;
+}
+
+.corkboard-canvas {
+  position: relative;
+}
+
+.sticky-note-card {
+  container-type: inline-size;
+  position: absolute;
+  width: 248px;
+  border-radius: 14px;
+  border: 1px solid;
+  box-shadow:
+    0 6px 16px -8px rgba(20, 22, 20, 0.22),
+    0 1px 2px rgba(20, 22, 20, 0.06);
+  transition:
+    box-shadow 0.18s var(--ease-planner),
+    transform 0.18s var(--ease-planner);
+}
+
+.sticky-note-card:hover,
+.sticky-note-card:focus-within {
+  transform: rotate(0deg) !important;
+  box-shadow:
+    0 14px 28px -12px rgba(20, 22, 20, 0.28),
+    0 2px 6px rgba(20, 22, 20, 0.08);
+}
+
+.sticky-note-card[data-dragging='true'] {
+  transform: rotate(0deg) scale(1.02) !important;
+  box-shadow:
+    0 22px 38px -14px rgba(20, 22, 20, 0.36),
+    0 4px 12px rgba(20, 22, 20, 0.12);
+  transition: box-shadow 0.12s var(--ease-planner);
+}
+
+.sticky-note-handle {
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.sticky-note-handle.dragging,
+.corkboard-dragging,
+.corkboard-dragging * {
+  cursor: grabbing !important;
+}
+
+/* Auto-growing note body textarea (progressive enhancement) */
+.mwg-note-textarea {
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  min-block-size: 3lh;
+  max-block-size: 14lh;
+  resize: vertical;
+}
+
+/* Native [popover] panels (color picker, move menu, board help) */
+.note-popover {
+  border: 1px solid var(--color-line-2);
+  border-radius: 14px;
+  background: var(--color-app);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-md);
+  padding: 0.5rem;
+}
+
+.note-popover:is(:popover-open, .\:popover-open) {
+  display: block;
+}
+
+@supports not selector(:popover-open) {
+  [popover].note-popover:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+@supports (position-area: block-end) {
+  [popover].note-popover.note-popover-anchored {
+    inset: auto;
+    margin: 6px 0 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+@supports not (position-area: block-end) {
+  [popover].note-popover.note-popover-anchored {
+    position: fixed;
+    inset: auto 1rem calc(1rem + var(--sa-bottom)) 1rem;
+    max-inline-size: 320px;
+    margin-inline: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .sticky-note-card {
+    transform: none !important;
+  }
   * {
     transition: none !important;
     animation: none !important;

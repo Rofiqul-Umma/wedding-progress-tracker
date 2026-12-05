@@ -1,5 +1,64 @@
-import type { Guest, PlanState } from '@domain/entities/types';
+import type { Guest, PlanState, StickyNote } from '@domain/entities/types';
 import { uid } from '@application/use-cases/id';
+
+/** Sample sticky notes pinned onto the corkboard for new/sample plans. */
+export function sampleNotes(): StickyNote[] {
+  const now = Date.now();
+  return [
+    {
+      id: uid(),
+      title: 'Ceremony vibe ideas',
+      content: 'White garden roses, warm acoustic strings, and hand-lettered linen welcome sign.',
+      color: 'sage',
+      pinned: true,
+      tag: 'Ceremony',
+      x: 20,
+      y: 20,
+      zIndex: 4,
+      createdAt: now - 3600_000 * 48,
+      updatedAt: now - 3600_000 * 6,
+    },
+    {
+      id: uid(),
+      title: 'Questions for caterer',
+      content: '• Vegetarian & gluten-free plating\n• Cake cutting fee included?\n• Late-night snack timing at 9:30pm',
+      color: 'blush',
+      pinned: true,
+      tag: 'Catering',
+      x: 288,
+      y: 20,
+      zIndex: 3,
+      createdAt: now - 3600_000 * 36,
+      updatedAt: now - 3600_000 * 4,
+    },
+    {
+      id: uid(),
+      title: 'First dance shortlist',
+      content: '1. La Vie En Rose (acoustic)\n2. Beyond — Leon Bridges\n3. Can’t Help Falling in Love',
+      color: 'butter',
+      pinned: false,
+      tag: 'Music',
+      x: 556,
+      y: 20,
+      zIndex: 2,
+      createdAt: now - 3600_000 * 24,
+      updatedAt: now - 3600_000 * 2,
+    },
+    {
+      id: uid(),
+      title: 'Day-of emergency kit',
+      content: 'Safety pins, blotting paper, stain remover pen, blister bandaids, mints, portable phone charger.',
+      color: 'sky',
+      pinned: false,
+      tag: 'Logistics',
+      x: 20,
+      y: 236,
+      zIndex: 1,
+      createdAt: now - 3600_000 * 12,
+      updatedAt: now - 3600_000,
+    },
+  ];
+}
 
 /** A rich set of sample wedding guests across different groups and RSVP statuses. */
 export function sampleGuests(): Guest[] {
@@ -101,6 +160,7 @@ export function seed(): PlanState {
       { id: uid(), name: 'Mom (Diane)', role: 'Family / Helper', phone: '(707) 555-0043', social: 'tiktok.com/@dianehelps', notes: 'Coordinating the rehearsal dinner.' },
     ],
     guests: sampleGuests(),
+    notes: sampleNotes(),
     trash: [],
   };
 }

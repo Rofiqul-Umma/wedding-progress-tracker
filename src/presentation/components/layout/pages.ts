@@ -16,6 +16,7 @@ export const PAGES: PageDef[] = [
   { id: 'seserahan', icon: 'redeem' },
   { id: 'contacts', icon: 'contacts' },
   { id: 'guests', icon: 'groups' },
+  { id: 'notes', icon: 'sticky_note_2' },
   { id: 'reports', icon: 'summarize' },
   { id: 'users', icon: 'admin_panel_settings', adminOnly: true },
 ];

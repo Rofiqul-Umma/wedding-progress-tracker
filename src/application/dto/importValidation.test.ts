@@ -41,5 +41,11 @@ describe('isValidImport', () => {
     expect(isValidImport({ wedding: {}, tasks: ['bad'] })).toBe(false);
     expect(isValidImport({ wedding: {}, budget: [123] })).toBe(false);
     expect(isValidImport({ wedding: {}, guests: [[]] })).toBe(false);
+    expect(isValidImport({ wedding: {}, notes: ['bad'] })).toBe(false);
+  });
+
+  it('accepts an array notes collection but rejects a non-array one', () => {
+    expect(isValidImport({ wedding: {}, notes: [] })).toBe(true);
+    expect(isValidImport({ wedding: {}, notes: 'nope' })).toBe(false);
   });
 });

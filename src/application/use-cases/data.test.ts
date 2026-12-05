@@ -34,6 +34,7 @@ function sample(): PlanState {
     shopping: [],
     contacts: [],
     guests: [],
+    notes: [],
   };
 }
 

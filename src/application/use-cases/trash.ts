@@ -13,6 +13,10 @@ function extractTrashLabel(item: Record<string, unknown>): string {
   if (typeof item.name === 'string' && item.name.trim()) return item.name.trim();
   if (typeof item.title === 'string' && item.title.trim()) return item.title.trim();
   if (typeof item.item === 'string' && item.item.trim()) return item.item.trim();
+  if (typeof item.content === 'string' && item.content.trim()) {
+    const firstLine = item.content.trim().split(/\r?\n/)[0]?.trim() ?? '';
+    return firstLine.length > 60 ? `${firstLine.slice(0, 57)}...` : firstLine;
+  }
   return '';
 }
 

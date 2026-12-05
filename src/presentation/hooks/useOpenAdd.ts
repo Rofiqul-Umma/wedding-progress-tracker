@@ -5,7 +5,7 @@ import { useNav } from '@presentation/state/NavStore';
 /** Opens the "add" form appropriate to the current page. */
 export function useOpenAdd(): () => void {
   const { page } = useNav();
-  const { openForm } = useUi();
+  const { openForm, openNoteEditor } = useUi();
   const forms = useForms();
 
   return () => {
@@ -22,6 +22,8 @@ export function useOpenAdd(): () => void {
         return openForm(forms.contactForm());
       case 'guests':
         return openForm(forms.guestForm());
+      case 'notes':
+        return openNoteEditor();
       case 'dashboard':
       case 'tasks':
       default:

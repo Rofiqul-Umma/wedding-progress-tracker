@@ -50,6 +50,7 @@ function base(): PlanState {
     shopping: [],
     contacts: [],
     guests: [],
+    notes: [],
   };
 }
 

@@ -1,0 +1,210 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Providers } from '@presentation/app/providers';
+import { NoteEditorModal } from '@presentation/components/notes/NoteEditorModal';
+import { Topbar } from '@presentation/components/layout/Topbar';
+import { Sidebar } from '@presentation/components/layout/Sidebar';
+import { usePlan } from '@presentation/state/PlanStore';
+import { useNav } from '@presentation/state/NavStore';
+import { useUi } from '@presentation/state/UiStore';
+import { seed } from '@infrastructure/persistence/seed';
+import { STORE_KEY } from '@infrastructure/persistence/storeKey';
+import { renderWithProviders } from '../../test/renderWithProviders';
+import { NotesPage } from './NotesPage';
+
+function NotesWithChrome() {
+  const { noteEditor } = useUi();
+  const { setState } = usePlan();
+  const { go } = useNav();
+  return (
+    <>
+      <button type="button" onClick={() => go('notes')}>
+        go-notes
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          setState((s) => ({ ...s, settings: { ...s.settings, lang: 'id' } }))
+        }
+      >
+        switch-id
+      </button>
+      <Sidebar />
+      <Topbar />
+      <NotesPage />
+      {noteEditor && <NoteEditorModal />}
+    </>
+  );
+}
+
+describe('NotesPage (corkboard)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('renders seeded sticky notes on the corkboard canvas', () => {
+    renderWithProviders(<NotesWithChrome />);
+    expect(screen.getByTestId('corkboard-viewport')).toBeInTheDocument();
+    expect(screen.getByText('Ceremony vibe ideas')).toBeInTheDocument();
+    expect(screen.getByText('Questions for caterer')).toBeInTheDocument();
+    expect(screen.getByText('First dance shortlist')).toBeInTheDocument();
+  });
+
+  it('renders empty state when there are no notes and opens editor modal on click', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(STORE_KEY, JSON.stringify({ ...seed(), notes: [] }));
+    render(
+      <Providers>
+        <NotesWithChrome />
+      </Providers>,
+    );
+
+    expect(screen.getByText('Your corkboard is empty')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add note' }));
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('New sticky note')).toBeInTheDocument();
+  });
+
+  it('creates a sticky note via quick composer and guards IME Enter in title', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(STORE_KEY, JSON.stringify({ ...seed(), notes: [] }));
+    render(
+      <Providers>
+        <NotesWithChrome />
+      </Providers>,
+    );
+
+    const collapsedInput = screen.getByPlaceholderText('Take a note for your wedding board…');
+    await user.click(collapsedInput);
+
+    const titleInput = screen.getByPlaceholderText('Title (optional)');
+    const bodyInput = screen.getByPlaceholderText('Take a note for your wedding board…');
+
+    await user.type(titleInput, 'Seating');
+    // IME composition Enter should NOT jump focus away from title.
+    fireEvent.keyDown(titleInput, { key: 'Enter', isComposing: true, keyCode: 229 });
+    expect(titleInput).toHaveFocus();
+
+    await user.type(bodyInput, 'Keep kids near parents');
+    await user.click(screen.getByRole('radio', { name: 'Sage' }));
+    await user.click(screen.getByRole('button', { name: 'Pin to board' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Seating')).toBeInTheDocument();
+      expect(screen.getByText('Keep kids near parents')).toBeInTheDocument();
+    });
+  });
+
+  it('moves a note with keyboard arrow keys on the drag handle and announces direction', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<NotesWithChrome />);
+
+    const card = screen.getAllByTestId(/^sticky-note-/)[0];
+    const initialLeft = parseInt(card.style.left, 10);
+    const initialTop = parseInt(card.style.top, 10);
+
+    const handle = within(card).getByRole('button', {
+      name: /focus and use arrow keys to reposition/i,
+    });
+    handle.focus();
+
+    await user.keyboard('{ArrowRight}{ArrowDown}');
+
+    expect(parseInt(card.style.left, 10)).toBeGreaterThan(initialLeft);
+    expect(parseInt(card.style.top, 10)).toBeGreaterThan(initialTop);
+
+    await waitFor(() => {
+      const liveRegion = document.querySelector('[aria-live="polite"]');
+      expect(liveRegion?.textContent).toMatch(/moved down/i);
+      expect(liveRegion?.textContent).not.toMatch(/\d+px/);
+    });
+  });
+
+  it('supports single-pointer move controls and Tidy board', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<NotesWithChrome />);
+
+    const cards = screen.getAllByTestId(/^sticky-note-/);
+    const firstCard = cards[0];
+    const startLeft = parseInt(firstCard.style.left, 10);
+
+    await user.click(within(firstCard).getByRole('button', { name: /^Reposition /i }));
+    await user.click(within(firstCard).getByRole('button', { name: 'Move right' }));
+
+    expect(parseInt(firstCard.style.left, 10)).toBe(startLeft + 80);
+
+    await user.click(screen.getByRole('button', { name: 'Tidy board' }));
+    // Both pinned notes snap to the top grid slots (20px and 288px, newest updated first).
+    const sortedLefts = cards.map((c) => parseInt(c.style.left, 10)).slice(0, 2).sort((a, b) => a - b);
+    expect(sortedLefts).toEqual([20, 288]);
+  });
+
+  it('filters by pinned/color/search, edits via modal, and soft-deletes with Undo', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<NotesWithChrome />);
+
+    await user.click(screen.getByRole('button', { name: 'go-notes' }));
+
+    // Filter to Pinned
+    await user.click(screen.getByRole('button', { name: /Pinned \(2\)/i }));
+    expect(screen.getByText('Ceremony vibe ideas')).toBeInTheDocument();
+    expect(screen.queryByText('First dance shortlist')).not.toBeInTheDocument();
+
+    // Reset filter to All notes
+    await user.click(screen.getByRole('button', { name: 'All notes' }));
+    expect(screen.getByText('First dance shortlist')).toBeInTheDocument();
+
+    // Edit a note
+    await user.click(
+      screen.getByRole('button', { name: 'Edit Ceremony vibe ideas' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => {
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement).not.toBe(dialog);
+    });
+    const titleField = within(dialog).getByLabelText('Title');
+    await user.clear(titleField);
+    await user.type(titleField, 'Outdoor ceremony vision');
+    await user.click(within(dialog).getByRole('button', { name: 'Save note' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Outdoor ceremony vision')).toBeInTheDocument();
+    });
+
+    // Search via Topbar
+    const searchbox = screen.getByRole('searchbox', { name: /search/i });
+    await user.type(searchbox, 'Outdoor');
+    expect(screen.getByText('Outdoor ceremony vision')).toBeInTheDocument();
+    expect(screen.queryByText('First dance shortlist')).not.toBeInTheDocument();
+    await user.clear(searchbox);
+
+    // Delete + Undo
+    await user.click(
+      screen.getByRole('button', { name: 'Delete Outdoor ceremony vision' }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByText('Outdoor ceremony vision')).not.toBeInTheDocument();
+    });
+    const undoBtn = screen.getByRole('button', { name: 'Undo' });
+    await user.click(undoBtn);
+    await waitFor(() => {
+      expect(screen.getByText('Outdoor ceremony vision')).toBeInTheDocument();
+    });
+  });
+
+  it('switches labels to Indonesian cleanly', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<NotesWithChrome />);
+
+    await user.click(screen.getByRole('button', { name: 'go-notes' }));
+    await user.click(screen.getByRole('button', { name: 'switch-id' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Catatan Tempel');
+      expect(screen.getByRole('button', { name: 'Rapikan papan' })).toBeInTheDocument();
+    });
+  });
+});

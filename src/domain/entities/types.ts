@@ -166,6 +166,30 @@ export interface Guest {
   giftDescription?: string;
 }
 
+/** Paper color tone for a sticky note. */
+export type NoteColor = 'sand' | 'butter' | 'sage' | 'blush' | 'sky' | 'lavender';
+
+/** A freeform sticky note pinned on the corkboard. */
+export interface StickyNote {
+  id: string;
+  title: string;
+  content: string;
+  color: NoteColor;
+  pinned: boolean;
+  /** Optional short category/tag label (e.g. "Venue", "Vows", "Ideas"). */
+  tag?: string;
+  /** Freeform corkboard X coordinate in px (>= 16). */
+  x: number;
+  /** Freeform corkboard Y coordinate in px (>= 16). */
+  y: number;
+  /** Stacking order on the corkboard (higher = closer to front). */
+  zIndex: number;
+  /** Unix timestamp (ms) when created. */
+  createdAt: number;
+  /** Unix timestamp (ms) when last updated. */
+  updatedAt: number;
+}
+
 /** Top-level wedding details. */
 export interface Wedding {
   p1: string;
@@ -206,6 +230,7 @@ export interface PlanState {
   shopping: ShoppingItem[];
   contacts: Contact[];
   guests: Guest[];
+  notes: StickyNote[];
   trash?: TrashItem[];
 }
 
@@ -217,7 +242,8 @@ export type PlanCollectionKey =
   | 'seserahan'
   | 'shopping'
   | 'contacts'
-  | 'guests';
+  | 'guests'
+  | 'notes';
 
 /** Collections synced as per-item documents in remote plan spaces. */
 export type SyncCollectionKey = PlanCollectionKey | 'trash';

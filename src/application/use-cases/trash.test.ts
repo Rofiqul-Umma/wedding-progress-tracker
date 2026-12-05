@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { blankState } from './data';
 import { addSeserahan, deleteSeserahan } from './seserahan';
+import { addNote, deleteNote } from './notes';
 import {
   emptyTrash,
   insertAndUntrash,
@@ -133,5 +134,21 @@ describe('trash use cases', () => {
       now,
     );
     expect(kept.map((e) => e.id)).toEqual(['1']);
+  });
+
+  it('extracts a readable label from untitled sticky notes on soft-delete and restore', () => {
+    let s = blankState({ currency: 'USD', lang: 'en' });
+    s = addNote(s, { content: 'Call florist on Friday\nConfirm peonies' }, 900, 100);
+    const note = s.notes[0];
+    const removed = deleteNote(s, note.id);
+    const trashed = moveToTrash(removed.state, 'notes', note, 2_000);
+    expect(trashed.trash?.[0]).toMatchObject({
+      collection: 'notes',
+      label: 'Call florist on Friday',
+    });
+
+    const restored = restoreFromTrash(trashed, trashIdFor('notes', note.id));
+    expect(restored.state.notes).toEqual([note]);
+    expect(restored.state.trash).toEqual([]);
   });
 });

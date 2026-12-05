@@ -35,6 +35,7 @@ const TRASH_ENTITY_KEY: Record<PlanCollectionKey, string> = {
   shopping: 'entity.shopping',
   contacts: 'entity.contact',
   guests: 'entity.guest',
+  notes: 'entity.note',
 };
 
 const THEME_ICONS: Record<ThemeMode, string> = {

@@ -21,6 +21,7 @@ describe('migrate', () => {
     expect(s.shopping).toEqual([]);
     expect(s.contacts).toEqual([]);
     expect(s.guests).toEqual([]);
+    expect(s.notes).toEqual([]);
   });
 
   it('never throws on garbage input', () => {
@@ -322,5 +323,61 @@ describe('migrate', () => {
     expect(s.contacts.map((c) => c.name)).toEqual(['Coordinator']);
     expect(s.guests.map((g) => g.name)).toEqual(['Guest']);
     expect(s.trash).toEqual([]);
+  });
+
+  it('migrates and sanitizes sticky notes with deterministic default coords and colors', () => {
+    const s = migrate({
+      notes: [
+        {
+          id: 'n1',
+          title: 'Ceremony',
+          content: 'Strings quartet',
+          color: 'sage',
+          pinned: true,
+          tag: '  Music  ',
+          x: 120,
+          y: 80,
+          zIndex: 4,
+          createdAt: 1000,
+          updatedAt: 2000,
+        },
+        {
+          id: 'n2',
+          content: 'Fallback note',
+          color: 'unknown-color',
+          x: -20,
+          createdAt: -5,
+        },
+        null,
+        'bad',
+      ],
+    });
+    expect(s.notes).toHaveLength(2);
+    expect(s.notes[0]).toEqual({
+      id: 'n1',
+      title: 'Ceremony',
+      content: 'Strings quartet',
+      color: 'sage',
+      pinned: true,
+      tag: 'Music',
+      x: 120,
+      y: 80,
+      zIndex: 4,
+      createdAt: 1000,
+      updatedAt: 2000,
+    });
+    expect(s.notes[1]).toMatchObject({
+      id: 'n2',
+      title: '',
+      content: 'Fallback note',
+      color: 'sand',
+      pinned: false,
+      tag: '',
+      x: 20,
+      zIndex: 2,
+      createdAt: 0,
+      updatedAt: 0,
+    });
+    expect(s.notes[1].y).toBeGreaterThanOrEqual(20);
   });
 });

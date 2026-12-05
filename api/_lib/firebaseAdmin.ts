@@ -509,6 +509,7 @@ const USER_PLAN_SUBCOLLECTIONS = [
   'shopping',
   'contacts',
   'guests',
+  'notes',
   'trash',
   'pushTokens',
 ] as const;

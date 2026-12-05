@@ -22,6 +22,7 @@ export function useNavCounts(): Record<PageId, number> {
     seserahan: sesOpen(state.seserahan),
     contacts: state.contacts.length,
     guests: (state.guests ?? []).length,
+    notes: (state.notes ?? []).length,
     reports: 0,
     users: account.user?.role === 'admin' ? account.pendingUsersCount : 0,
     settings: 0,

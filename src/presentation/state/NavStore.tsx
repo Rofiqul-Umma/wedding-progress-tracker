@@ -16,6 +16,7 @@ export type PageId =
   | 'seserahan'
   | 'contacts'
   | 'guests'
+  | 'notes'
   | 'reports'
   | 'users'
   | 'settings';

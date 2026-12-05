@@ -121,6 +121,14 @@ export function Topbar() {
       addLabel = t('topbar.addGuest');
       break;
     }
+    case 'notes': {
+      const notes = state.notes ?? [];
+      const pinned = notes.filter((n) => n.pinned).length;
+      title = t('topbar.notesTitle');
+      sub = t('topbar.notesSub', { count: notes.length, pinned });
+      addLabel = t('topbar.addNote');
+      break;
+    }
     case 'reports':
       title = t('topbar.reportsTitle');
       sub = t('topbar.reportsSub');

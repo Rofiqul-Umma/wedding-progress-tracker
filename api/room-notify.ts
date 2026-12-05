@@ -36,6 +36,7 @@ const VALID_PAGES = new Set([
   'seserahan',
   'contacts',
   'guests',
+  'notes',
   'reports',
 ]);
 

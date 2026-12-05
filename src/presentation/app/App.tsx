@@ -6,6 +6,7 @@ import { MobileDrawer } from '@presentation/components/layout/MobileDrawer';
 import { TaskDetail } from '@presentation/components/dashboard/TaskDetail';
 import birdsJasmine from '@presentation/components/dashboard/assets/birds-jasmine.webp';
 import { Modal } from '@presentation/components/ui/Modal';
+import { NoteEditorModal } from '@presentation/components/notes/NoteEditorModal';
 import { PreviewModal } from '@presentation/components/ui/PreviewModal';
 import { ImageViewer } from '@presentation/components/ui/ImageViewer';
 import { ShareModal } from '@presentation/components/ShareModal';
@@ -18,6 +19,7 @@ import { ShoppingPage } from '@presentation/pages/ShoppingPage';
 import { SeserahanPage } from '@presentation/pages/SeserahanPage';
 import { ContactsPage } from '@presentation/pages/ContactsPage';
 import { GuestsPage } from '@presentation/pages/GuestsPage';
+import { NotesPage } from '@presentation/pages/NotesPage';
 import { ReportsPage } from '@presentation/pages/ReportsPage';
 import { SettingsPage } from '@presentation/pages/SettingsPage';
 import { usePlan } from '@presentation/state/PlanStore';
@@ -37,6 +39,7 @@ const PAGE_COMPONENTS = {
   seserahan: SeserahanPage,
   contacts: ContactsPage,
   guests: GuestsPage,
+  notes: NotesPage,
   reports: ReportsPage,
   settings: SettingsPage,
 } as const;
@@ -48,6 +51,7 @@ function Shell() {
   const {
     form,
     closeForm,
+    noteEditor,
     shareOpen,
     closeShare,
     openForm,
@@ -112,6 +116,7 @@ function Shell() {
       <MobileDrawer />
 
       {form && <Modal form={form} onClose={closeForm} />}
+      {noteEditor && <NoteEditorModal />}
       <PreviewModal />
       {shareOpen && <ShareModal onClose={closeShare} />}
       <ImageViewer />

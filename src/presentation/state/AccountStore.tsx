@@ -142,6 +142,7 @@ function hasAnyPlanContent(state: PlanState): boolean {
     state.shopping.length > 0 ||
     state.contacts.length > 0 ||
     (state.guests ?? []).length > 0 ||
+    (state.notes ?? []).length > 0 ||
     (state.trash ?? []).length > 0 ||
     Boolean(state.wedding.date) ||
     Boolean(state.wedding.venue) ||
