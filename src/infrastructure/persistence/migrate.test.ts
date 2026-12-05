@@ -380,4 +380,17 @@ describe('migrate', () => {
     });
     expect(s.notes[1].y).toBeGreaterThanOrEqual(20);
   });
+
+  it('preserves positive shopping statusUpdatedAt and drops invalid values', () => {
+    const s = migrate({
+      shopping: [
+        { id: 's1', name: 'Valid', statusUpdatedAt: 1700000000000 },
+        { id: 's2', name: 'Negative', statusUpdatedAt: -10 },
+        { id: 's3', name: 'Missing' },
+      ],
+    });
+    expect(s.shopping[0].statusUpdatedAt).toBe(1700000000000);
+    expect('statusUpdatedAt' in s.shopping[1]).toBe(false);
+    expect('statusUpdatedAt' in s.shopping[2]).toBe(false);
+  });
 });

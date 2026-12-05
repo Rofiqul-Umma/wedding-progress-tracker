@@ -203,7 +203,7 @@ describe('NotesPage (corkboard)', () => {
     await user.click(screen.getByRole('button', { name: 'switch-id' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Catatan Tempel');
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Catatan');
       expect(screen.getByRole('button', { name: 'Rapikan papan' })).toBeInTheDocument();
     });
   });

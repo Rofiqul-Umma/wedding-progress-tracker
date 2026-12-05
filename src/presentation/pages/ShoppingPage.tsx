@@ -11,6 +11,11 @@ import { Chip, type ChipVariant } from '@presentation/components/ui/Chip';
 import { ProgressBar } from '@presentation/components/ui/ProgressBar';
 import { RowActions } from '@presentation/components/ui/RowActions';
 import { Select } from '@presentation/components/ui/Select';
+import { SortSelect } from '@presentation/components/ui/SortSelect';
+import {
+  sortShoppingItems,
+  type ShoppingSort,
+} from '@application/use-cases/shopping';
 import { usePlan } from '@presentation/state/PlanStore';
 import { useSearchMatch } from '@presentation/state/NavStore';
 import { useUi } from '@presentation/state/UiStore';
@@ -49,6 +54,7 @@ export function ShoppingPage() {
 
   const [filter, setFilter] = useState<ShopFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [sort, setSort] = useState<ShoppingSort>('status-recent');
 
   const items = state.shopping;
   const total = items.length;
@@ -88,15 +94,18 @@ export function ShoppingPage() {
   const groups = SHOP_ORDER.filter((k) => filter === 'all' || k === filter).map((k) => ({
     key: k,
     label: t(`status.shop.${k}`),
-    rows: items.filter(
-      (i) =>
-        i.status === k &&
-        (categoryFilter === 'all' || (i.category?.trim() || '') === categoryFilter) &&
-        // The translated category joins the stored one, so "uniforms" finds a
-        // "Seragam" item while the UI is in English.
-        matches(
-          `${i.name} ${i.category || ''} ${catLabel(i.category)} ${i.store || ''} ${i.notes || ''}`,
-        ),
+    rows: sortShoppingItems(
+      items.filter(
+        (i) =>
+          i.status === k &&
+          (categoryFilter === 'all' || (i.category?.trim() || '') === categoryFilter) &&
+          // The translated category joins the stored one, so "uniforms" finds a
+          // "Seragam" item while the UI is in English.
+          matches(
+            `${i.name} ${i.category || ''} ${catLabel(i.category)} ${i.store || ''} ${i.notes || ''}`,
+          ),
+      ),
+      sort,
     ),
   }));
 
@@ -113,17 +122,32 @@ export function ShoppingPage() {
 
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5 max-[560px]:mb-2 max-[560px]:flex-col max-[560px]:items-stretch max-[560px]:gap-2">
         <SegmentedFilter options={segments} value={filter} onChange={setFilter} />
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-3 max-[560px]:w-full max-[560px]:justify-between max-[560px]:gap-2.5">
-          <Select
-            id="shoppingCategoryFilter"
-            variant="compact"
-            value={categoryFilter}
-            aria-label={t('common.filterCategoryAria')}
-            options={categoryOptions}
-            containerClassName="max-[560px]:flex-1 max-[560px]:min-w-0"
-            onChange={(e) => setCategoryFilter(e.target.value)}
-          />
-          <div className="flex min-w-[140px] flex-[0_1_220px] items-center gap-2.5 max-[560px]:min-w-[84px] max-[560px]:flex-[0_0_96px] max-[560px]:gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2.5 max-[560px]:w-full max-[560px]:flex-col max-[560px]:items-stretch max-[560px]:gap-2">
+          <div className="flex items-center gap-2 max-[560px]:grid max-[560px]:w-full max-[560px]:grid-cols-2">
+            <Select
+              id="shoppingCategoryFilter"
+              variant="compact"
+              value={categoryFilter}
+              aria-label={t('common.filterCategoryAria')}
+              options={categoryOptions}
+              containerClassName="max-[560px]:w-full max-[560px]:min-w-0"
+              onChange={(e) => setCategoryFilter(e.target.value)}
+            />
+            <SortSelect
+              id="shoppingSort"
+              label={t('common.sort')}
+              value={sort}
+              options={[
+                { value: 'status-recent', label: t('shopping.sortRecentStatus') },
+                { value: 'name-asc', label: t('shopping.sortNameAsc') },
+                { value: 'name-desc', label: t('shopping.sortNameDesc') },
+                { value: 'price-asc', label: t('shopping.sortPriceAsc') },
+                { value: 'price-desc', label: t('shopping.sortPriceDesc') },
+              ]}
+              onChange={(v) => setSort(v as ShoppingSort)}
+            />
+          </div>
+          <div className="flex min-w-[140px] flex-[0_1_220px] items-center gap-2.5 max-[560px]:w-full max-[560px]:flex-none max-[560px]:gap-2">
             <ProgressBar value={pct} color="var(--color-lime-2)" height={9} className="flex-1" />
             <span className="text-[13px] font-bold tnum">{pct}%</span>
           </div>

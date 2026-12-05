@@ -29,6 +29,7 @@ import {
   deleteShopping,
   insertShopping,
   cycleShoppingStatus,
+  sortShoppingItems,
 } from './shopping';
 import { addContact, deleteContact } from './contacts';
 import {
@@ -361,6 +362,46 @@ describe('shopping use cases', () => {
 
     const restored = insertShopping(r.state, r.removed!, r.index);
     expect(restored.shopping.map((i) => i.name)).toEqual(['A', 'B', 'C']);
+  });
+
+  it('stamps statusUpdatedAt on status changes and sorts with last changed first by default', () => {
+    let s = base();
+    s = addShopping(s, shopInput({ name: 'Zebra veil', price: 100, qty: 1 }));
+    s = addShopping(s, shopInput({ name: 'Alpha candles', price: 20, qty: 2 }));
+    s = addShopping(s, shopInput({ name: 'Mid bouquet', price: 75, qty: 1 }));
+
+    const [z, a, m] = s.shopping;
+    s = cycleShoppingStatus(s, a.id, 1000);
+    s = cycleShoppingStatus(s, m.id, 1000);
+    s = updateShopping(s, z.id, { status: 'ordered' }, 1000);
+
+    // Most recently changed status (Zebra veil) appears first at index 0.
+    expect(sortShoppingItems(s.shopping, 'status-recent').map((i) => i.name)).toEqual([
+      'Zebra veil',
+      'Mid bouquet',
+      'Alpha candles',
+    ]);
+    expect(sortShoppingItems(s.shopping, 'name-asc').map((i) => i.name)).toEqual([
+      'Alpha candles',
+      'Mid bouquet',
+      'Zebra veil',
+    ]);
+    expect(sortShoppingItems(s.shopping, 'name-desc').map((i) => i.name)).toEqual([
+      'Zebra veil',
+      'Mid bouquet',
+      'Alpha candles',
+    ]);
+    // Line totals: Alpha candles = 40, Mid bouquet = 75, Zebra veil = 100.
+    expect(sortShoppingItems(s.shopping, 'price-asc').map((i) => i.name)).toEqual([
+      'Alpha candles',
+      'Mid bouquet',
+      'Zebra veil',
+    ]);
+    expect(sortShoppingItems(s.shopping, 'price-desc').map((i) => i.name)).toEqual([
+      'Zebra veil',
+      'Mid bouquet',
+      'Alpha candles',
+    ]);
   });
 });
 

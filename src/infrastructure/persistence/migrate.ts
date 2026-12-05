@@ -135,12 +135,21 @@ export function migrate(input: unknown): PlanState {
       contents: seserahanContents(i.contents),
       icon: str(i.icon),
     })),
-    shopping: asObjArray(s.shopping).map((i) => ({
-      ...(i as unknown as ShoppingItem),
-      id: str(i.id) || uid(),
-      name: str(i.name),
-      icon: str(i.icon),
-    })),
+    shopping: asObjArray(s.shopping).map((i) => {
+      const statusUpdatedAt = positiveAmount(i.statusUpdatedAt);
+      const baseItem: ShoppingItem = {
+        ...(i as unknown as ShoppingItem),
+        id: str(i.id) || uid(),
+        name: str(i.name),
+        icon: str(i.icon),
+      };
+      if (statusUpdatedAt > 0) {
+        baseItem.statusUpdatedAt = statusUpdatedAt;
+      } else {
+        delete baseItem.statusUpdatedAt;
+      }
+      return baseItem;
+    }),
     contacts: asObjArray(s.contacts).map((c) => ({
       ...(c as unknown as Contact),
       id: str(c.id) || uid(),

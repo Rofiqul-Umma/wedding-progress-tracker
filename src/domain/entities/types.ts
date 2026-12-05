@@ -133,6 +133,8 @@ export interface ShoppingItem {
   /** Optional reference photo, stored inline as a data URL. */
   image: string;
   notes: string;
+  /** Unix timestamp (ms) when status was last changed. */
+  statusUpdatedAt?: number;
 }
 
 /** An important person (vendor coordinator, officiant, family…). */

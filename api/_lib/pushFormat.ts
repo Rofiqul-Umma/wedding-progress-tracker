@@ -93,7 +93,7 @@ const COLLECTION_LABELS: Record<string, { en: string; id: string }> = {
   seserahan: { en: 'Gift Trays', id: 'Seserahan' },
   contacts: { en: 'Contacts', id: 'Kontak' },
   guests: { en: 'Guest List', id: 'Daftar Tamu' },
-  notes: { en: 'Sticky Notes', id: 'Catatan Tempel' },
+  notes: { en: 'Notes', id: 'Catatan' },
   plan: { en: 'Wedding Plan', id: 'Rencana Pernikahan' },
 };
 
