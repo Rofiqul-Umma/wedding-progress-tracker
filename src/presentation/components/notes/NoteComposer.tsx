@@ -86,7 +86,7 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
     <form
       onSubmit={handleSubmit}
       style={{ backgroundColor: vars.bg, borderColor: vars.border }}
-      className="rounded-2xl border p-3 shadow-sm transition-colors duration-150"
+      className="note-composer rounded-2xl border p-3 shadow-sm transition-colors duration-150"
     >
       {!expanded ? (
         <div className="flex items-center gap-2">
@@ -105,19 +105,21 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
               setExpanded(true);
             }}
             placeholder={t('notes.composerPlaceholderBody')}
-            className="min-w-0 flex-1 border-0 bg-transparent text-sm text-ink placeholder:text-faint focus:outline-none"
+            className="min-w-0 flex-1 border-0 bg-transparent text-[16px] sm:text-sm text-ink placeholder:text-faint focus:outline-none"
           />
           <Button
             type="button"
             variant="ghost"
             size="sm"
             icon="add"
+            aria-label={t('common.add')}
             onClick={() => {
               setExpanded(true);
               window.setTimeout(() => bodyRef.current?.focus(), 0);
             }}
+            className="flex-none"
           >
-            {t('common.add')}
+            <span className="max-[360px]:hidden">{t('common.add')}</span>
           </Button>
         </div>
       ) : (
@@ -134,7 +136,7 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
               onKeyDown={handleTitleKeyDown}
               placeholder={t('notes.composerPlaceholderTitle')}
               maxLength={80}
-              className="min-w-0 flex-1 border-0 bg-transparent text-sm font-bold text-ink placeholder:font-medium placeholder:text-faint focus:outline-none"
+              className="min-w-0 flex-1 border-0 bg-transparent text-[16px] sm:text-sm font-bold text-ink placeholder:font-medium placeholder:text-faint focus:outline-none"
             />
             <button
               type="button"
@@ -143,7 +145,7 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
               aria-label={pinned ? t('notes.composerUnpin') : t('notes.composerPin')}
               title={pinned ? t('notes.composerUnpin') : t('notes.composerPin')}
               className={cn(
-                'grid h-8 w-8 flex-none place-items-center rounded-lg border transition-colors',
+                'sticky-note-action grid h-8 w-8 flex-none place-items-center rounded-lg border transition-colors',
                 pinned
                   ? 'border-ink bg-ink text-on-ink'
                   : 'border-transparent text-muted hover:bg-black/5 hover:text-ink',
@@ -165,16 +167,16 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
               onKeyDown={handleBodyKeyDown}
               placeholder={t('notes.composerPlaceholderBody')}
               rows={3}
-              className="mwg-note-textarea border-0 bg-transparent text-sm leading-relaxed text-ink placeholder:text-faint focus:outline-none"
+              className="mwg-note-textarea border-0 bg-transparent text-[16px] sm:text-sm leading-relaxed text-ink placeholder:text-faint focus:outline-none"
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-2">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="note-composer-footer border-t border-black/10 pt-2">
+            <div className="note-composer-meta">
               <div
                 role="radiogroup"
                 aria-label={t('notes.fieldColor')}
-                className="flex items-center gap-1.5"
+                className="flex flex-wrap items-center gap-1.5"
               >
                 {NOTE_COLORS.map((c) => {
                   const swatch = noteSurfaceVars(c);
@@ -193,7 +195,7 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
                         borderColor: selected ? 'var(--color-ink)' : swatch.border,
                       }}
                       className={cn(
-                        'grid h-6 w-6 place-items-center rounded-full border-2 transition-transform',
+                        'note-color-swatch grid h-6 w-6 place-items-center rounded-full border-2 transition-transform',
                         selected && 'scale-110',
                       )}
                     >
@@ -213,11 +215,11 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
                 onChange={(e) => setTag(e.target.value)}
                 placeholder={t('notes.composerTagPlaceholder')}
                 maxLength={24}
-                className="w-36 rounded-lg border border-black/10 bg-white/40 px-2.5 py-1 text-xs font-medium text-ink placeholder:text-faint focus:border-ink focus:outline-none"
+                className="note-composer-tag rounded-lg border border-black/10 bg-white/40 px-2.5 py-1 text-[16px] sm:text-xs font-medium text-ink placeholder:text-faint focus:border-ink focus:outline-none"
               />
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="note-composer-actions">
               <Button type="button" variant="ghost" size="sm" onClick={reset}>
                 {t('notes.composerCancel')}
               </Button>

@@ -279,18 +279,18 @@ export function StickyNoteCard({
           onKeyDown={onHandleKeyDown}
           aria-label={t('notes.dragHandleAria', { title: noteLabel })}
           className={cn(
-            'sticky-note-handle inline-flex h-7 items-center gap-1 rounded-lg px-1.5 text-xs font-semibold text-muted transition-colors hover:bg-black/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-ink',
+            'sticky-note-handle inline-flex h-7 min-w-[48px] flex-1 items-center justify-start gap-1 rounded-lg px-2 text-xs font-semibold text-muted transition-colors hover:bg-black/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-ink',
             dragging && 'dragging bg-black/5 text-ink',
           )}
         >
           <Icon name="drag_indicator" size={16} />
         </button>
 
-        <div className="flex items-center gap-1">
+        <div className="flex flex-none items-center gap-1">
           {note.tag && (
             <span
               style={{ color: vars.accent }}
-              className="max-w-[110px] truncate rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-bold"
+              className="max-w-[96px] truncate rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-bold"
             >
               {note.tag}
             </span>
@@ -310,7 +310,7 @@ export function StickyNoteCard({
                 : t('notes.pinAria', { title: noteLabel })
             }
             className={cn(
-              'grid h-7 w-7 place-items-center rounded-lg transition-colors',
+              'sticky-note-action grid h-7 w-7 place-items-center rounded-lg transition-colors',
               note.pinned
                 ? 'bg-ink text-on-ink'
                 : 'text-muted opacity-80 hover:bg-black/5 hover:text-ink group-hover:opacity-100',
@@ -347,7 +347,7 @@ export function StickyNoteCard({
             }
             aria-label={t('notes.colorAria', { title: noteLabel })}
             title={t('notes.colorAria', { title: noteLabel })}
-            className="grid h-7 w-7 place-items-center rounded-lg text-muted transition-colors hover:bg-black/5 hover:text-ink"
+            className="sticky-note-action grid h-7 w-7 place-items-center rounded-lg text-muted transition-colors hover:bg-black/5 hover:text-ink"
           >
             <Icon name="palette" size={15} />
           </button>
@@ -381,7 +381,7 @@ export function StickyNoteCard({
                         borderColor: selected ? 'var(--color-ink)' : swatch.border,
                       }}
                       className={cn(
-                        'grid h-6 w-6 place-items-center rounded-full border-2 transition-transform',
+                        'note-color-swatch grid h-6 w-6 place-items-center rounded-full border-2 transition-transform',
                         selected && 'scale-110',
                       )}
                     >
@@ -404,7 +404,7 @@ export function StickyNoteCard({
             }
             aria-label={t('notes.moveMenuAria', { title: noteLabel })}
             title={t('notes.moveMenuAria', { title: noteLabel })}
-            className="grid h-7 w-7 place-items-center rounded-lg text-muted transition-colors hover:bg-black/5 hover:text-ink"
+            className="sticky-note-action grid h-7 w-7 place-items-center rounded-lg text-muted transition-colors hover:bg-black/5 hover:text-ink"
           >
             <Icon name="flip_to_front" size={15} />
           </button>
@@ -492,7 +492,7 @@ export function StickyNoteCard({
             onClick={() => onEdit(note.id)}
             aria-label={t('notes.editAria', { title: noteLabel })}
             title={t('notes.editAria', { title: noteLabel })}
-            className="grid h-7 w-7 place-items-center rounded-lg text-muted transition-colors hover:bg-black/5 hover:text-ink"
+            className="sticky-note-action grid h-7 w-7 place-items-center rounded-lg text-muted transition-colors hover:bg-black/5 hover:text-ink"
           >
             <Icon name="edit" size={15} />
           </button>
@@ -501,7 +501,7 @@ export function StickyNoteCard({
             onClick={() => onDelete(note.id)}
             aria-label={t('notes.deleteAria', { title: noteLabel })}
             title={t('notes.deleteAria', { title: noteLabel })}
-            className="grid h-7 w-7 place-items-center rounded-lg text-muted transition-colors hover:bg-bad-soft hover:text-bad"
+            className="sticky-note-action grid h-7 w-7 place-items-center rounded-lg text-muted transition-colors hover:bg-bad-soft hover:text-bad"
           >
             <Icon name="delete" size={15} />
           </button>

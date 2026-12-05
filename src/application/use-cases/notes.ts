@@ -49,6 +49,12 @@ export function nextZIndex(notes: readonly StickyNote[]): number {
   return max + 1;
 }
 
+/** Effective sticky note card width for narrow or curved-edge mobile viewports. */
+export function effectiveNoteWidth(boardWidth: number = 900): number {
+  if (!Number.isFinite(boardWidth) || boardWidth <= 0) return NOTE_CARD_WIDTH;
+  return Math.min(NOTE_CARD_WIDTH, Math.max(200, Math.floor(boardWidth - 32)));
+}
+
 /** Compute how many note columns comfortably fit inside a given board width. */
 export function columnsForBoardWidth(boardWidth: number = 900): number {
   const safeWidth = Number.isFinite(boardWidth) && boardWidth > 0 ? boardWidth : 900;
@@ -62,13 +68,26 @@ export function columnsForBoardWidth(boardWidth: number = 900): number {
 export function defaultSlotPosition(
   index: number,
   columns: number = 3,
+  boardWidth?: number,
 ): { x: number; y: number } {
   const safeCols = Math.max(1, Math.floor(columns));
   const safeIdx = Math.max(0, Math.floor(index));
   const col = safeIdx % safeCols;
   const row = Math.floor(safeIdx / safeCols);
+  let x: number;
+  if (
+    safeCols === 1 &&
+    typeof boardWidth === 'number' &&
+    Number.isFinite(boardWidth) &&
+    boardWidth > 0
+  ) {
+    const cardW = effectiveNoteWidth(boardWidth);
+    x = Math.max(BOARD_PADDING, Math.round((boardWidth - cardW) / 2));
+  } else {
+    x = BOARD_PADDING + col * (NOTE_CARD_WIDTH + BOARD_GAP);
+  }
   return {
-    x: BOARD_PADDING + col * (NOTE_CARD_WIDTH + BOARD_GAP),
+    x,
     y: BOARD_PADDING + row * (NOTE_CARD_MIN_HEIGHT + 36),
   };
 }
@@ -82,7 +101,7 @@ export function nextNotePosition(
   const list = notes ?? [];
   const limit = list.length + cols * 2 + 4;
   for (let i = 0; i < limit; i++) {
-    const slot = defaultSlotPosition(i, cols);
+    const slot = defaultSlotPosition(i, cols, boardWidth);
     const occupied = list.some(
       (n) => Math.abs(n.x - slot.x) < 48 && Math.abs(n.y - slot.y) < 48,
     );
@@ -250,7 +269,7 @@ export function tidyNotesBoard(
   });
   const coordsById = new Map<string, { x: number; y: number; zIndex: number }>();
   ordered.forEach((note, index) => {
-    const pos = defaultSlotPosition(index, cols);
+    const pos = defaultSlotPosition(index, cols, boardWidth);
     coordsById.set(note.id, { x: pos.x, y: pos.y, zIndex: index + 1 });
   });
   return {

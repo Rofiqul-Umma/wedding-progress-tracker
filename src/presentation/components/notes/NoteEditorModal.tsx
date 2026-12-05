@@ -96,7 +96,7 @@ export function NoteEditorModal() {
       <form onSubmit={onSubmit} className="flex flex-col">
         <div
           style={{ backgroundColor: vars.bg, borderColor: vars.border }}
-          className="flex items-center justify-between gap-3 border-b px-6 py-4"
+          className="flex items-center justify-between gap-3 border-b px-4 py-4 sm:px-6"
         >
           <h2 id={headingId} className="text-lg font-bold tracking-tight text-ink">
             {existing ? t('notes.modalEditTitle') : t('notes.modalCreateTitle')}
@@ -109,7 +109,7 @@ export function NoteEditorModal() {
               aria-label={pinned ? t('notes.composerUnpin') : t('notes.composerPin')}
               title={pinned ? t('notes.composerUnpin') : t('notes.composerPin')}
               className={cn(
-                'grid h-8 w-8 place-items-center rounded-lg border transition-colors',
+                'sticky-note-action grid h-8 w-8 place-items-center rounded-lg border transition-colors',
                 pinned
                   ? 'border-ink bg-ink text-on-ink'
                   : 'border-transparent text-muted hover:bg-black/5 hover:text-ink',
@@ -121,7 +121,7 @@ export function NoteEditorModal() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-4 px-6 py-5">
+        <div className="flex flex-col gap-4 px-4 py-5 sm:px-6">
           <div>
             <label htmlFor={titleId} className="mb-1 block text-xs font-bold text-muted">
               {t('notes.fieldTitle')}
@@ -134,7 +134,7 @@ export function NoteEditorModal() {
               onKeyDown={onTitleKeyDown}
               placeholder={t('notes.composerPlaceholderTitle')}
               maxLength={80}
-              className="w-full rounded-xl border border-line-2 bg-panel px-3.5 py-2.5 text-sm font-semibold text-ink placeholder:font-normal placeholder:text-faint focus:border-ink focus:bg-app focus:outline-none"
+              className="w-full rounded-xl border border-line-2 bg-panel px-3.5 py-2.5 text-[16px] sm:text-sm font-semibold text-ink placeholder:font-normal placeholder:text-faint focus:border-ink focus:bg-app focus:outline-none"
             />
           </div>
 
@@ -155,7 +155,7 @@ export function NoteEditorModal() {
               rows={4}
               aria-invalid={error || undefined}
               className={cn(
-                'mwg-note-textarea rounded-xl border bg-panel px-3.5 py-2.5 text-sm leading-relaxed text-ink placeholder:text-faint focus:border-ink focus:bg-app focus:outline-none',
+                'mwg-note-textarea rounded-xl border bg-panel px-3.5 py-2.5 text-[16px] sm:text-sm leading-relaxed text-ink placeholder:text-faint focus:border-ink focus:bg-app focus:outline-none',
                 error ? 'border-bad bg-bad-soft' : 'border-line-2',
               )}
             />
@@ -178,7 +178,7 @@ export function NoteEditorModal() {
                 onChange={(e) => setTag(e.target.value)}
                 placeholder={t('notes.composerTagPlaceholder')}
                 maxLength={24}
-                className="w-full rounded-xl border border-line-2 bg-panel px-3.5 py-2 text-sm text-ink placeholder:text-faint focus:border-ink focus:bg-app focus:outline-none"
+                className="w-full rounded-xl border border-line-2 bg-panel px-3.5 py-2 text-[16px] sm:text-sm text-ink placeholder:text-faint focus:border-ink focus:bg-app focus:outline-none"
               />
             </div>
 
@@ -208,7 +208,7 @@ export function NoteEditorModal() {
                         borderColor: selected ? 'var(--color-ink)' : swatch.border,
                       }}
                       className={cn(
-                        'grid h-7 w-7 place-items-center rounded-full border-2 transition-transform',
+                        'note-color-swatch grid h-7 w-7 place-items-center rounded-full border-2 transition-transform',
                         selected && 'scale-110',
                       )}
                     >
@@ -229,7 +229,7 @@ export function NoteEditorModal() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-4 sm:px-6">
           {existing ? (
             <Button
               type="button"

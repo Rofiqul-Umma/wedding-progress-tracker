@@ -207,4 +207,24 @@ describe('NotesPage (corkboard)', () => {
       expect(screen.getByRole('button', { name: 'Rapikan papan' })).toBeInTheDocument();
     });
   });
+
+  it('uses mobile-friendly non-zooming inputs and responsive corkboard classes', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<NotesWithChrome />);
+
+    const collapsedInput = screen.getByPlaceholderText('Take a note for your wedding board…');
+    expect(collapsedInput.className).toContain('text-[16px]');
+    await user.click(collapsedInput);
+
+    const titleInput = screen.getByPlaceholderText('Title (optional)');
+    const tagInput = screen.getByPlaceholderText('Tag (e.g. Vows, Venue)');
+    expect(titleInput.className).toContain('text-[16px]');
+    expect(tagInput.className).toContain('note-composer-tag');
+    expect(tagInput.className).toContain('text-[16px]');
+
+    const toolbar = document.querySelector('.notes-toolbar');
+    const chips = document.querySelector('.notes-filter-chips');
+    expect(toolbar).toBeInTheDocument();
+    expect(chips).toBeInTheDocument();
+  });
 });

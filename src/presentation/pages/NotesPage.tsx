@@ -6,7 +6,7 @@ import {
   BOARD_MAX_COORD,
   BOARD_PADDING,
   NOTE_CARD_MIN_HEIGHT,
-  NOTE_CARD_WIDTH,
+  effectiveNoteWidth,
 } from '@application/use-cases/notes';
 import { StatStrip } from '@presentation/components/ui/StatStrip';
 import { EmptyRow, EmptyState } from '@presentation/components/ui/EmptyState';
@@ -103,16 +103,17 @@ export function NotesPage() {
   }, [notes, filter, matches]);
 
   const canvasDimensions = useMemo(() => {
-    let maxRight = Math.max(boardWidth - 2, NOTE_CARD_WIDTH + BOARD_PADDING * 2);
-    let maxBottom = 520;
+    const cardW = effectiveNoteWidth(boardWidth);
+    let maxRight = Math.max(boardWidth - 2, cardW + BOARD_PADDING * 2);
+    let maxBottom = 420;
     for (const n of visible) {
-      maxRight = Math.max(maxRight, n.x + NOTE_CARD_WIDTH + BOARD_PADDING * 2);
+      maxRight = Math.max(maxRight, n.x + cardW + BOARD_PADDING);
       maxBottom = Math.max(maxBottom, n.y + NOTE_CARD_MIN_HEIGHT + 80);
     }
     return {
       width: maxRight,
       height: maxBottom,
-      maxX: Math.max(BOARD_MAX_COORD, maxRight - NOTE_CARD_WIDTH - BOARD_PADDING),
+      maxX: Math.max(BOARD_MAX_COORD, maxRight - cardW - BOARD_PADDING),
       maxY: Math.max(BOARD_MAX_COORD, maxBottom - NOTE_CARD_MIN_HEIGHT - BOARD_PADDING),
     };
   }, [visible, boardWidth]);
@@ -145,11 +146,11 @@ export function NotesPage() {
       </div>
 
       {notes.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="notes-toolbar">
           <div
             role="group"
             aria-label={t('notes.filterColorAria')}
-            className="flex flex-wrap items-center gap-1.5"
+            className="notes-filter-chips"
           >
             <button
               type="button"
@@ -207,7 +208,7 @@ export function NotesPage() {
             })}
           </div>
 
-          <div className="relative flex items-center gap-1.5">
+          <div className="notes-toolbar-actions relative">
             <Button
               type="button"
               variant="default"
@@ -229,7 +230,7 @@ export function NotesPage() {
               }
               aria-label={t('notes.helpAria')}
               title={t('notes.helpAria')}
-              className="grid h-9 w-9 place-items-center rounded-xl border border-line-2 bg-app text-muted transition-colors hover:bg-panel hover:text-ink"
+              className="sticky-note-action grid h-9 w-9 place-items-center rounded-xl border border-line-2 bg-app text-muted transition-colors hover:bg-panel hover:text-ink"
             >
               <Icon name="help_outline" size={17} />
             </button>
@@ -239,7 +240,7 @@ export function NotesPage() {
                 id={helpPopoverId}
                 {...helpPopoverAttrProps}
                 className={cn(
-                  'note-popover note-popover-anchored w-72 p-3.5 text-xs leading-relaxed',
+                  'note-popover note-popover-anchored w-[min(18rem,calc(100vw-2rem-var(--sa-left)-var(--sa-right)))] p-3.5 text-xs leading-relaxed',
                   !nativePopover && 'absolute right-0 top-full z-30 mt-1.5',
                 )}
               >
@@ -269,7 +270,7 @@ export function NotesPage() {
         <div
           ref={viewportRef}
           data-testid="corkboard-viewport"
-          className="corkboard-viewport min-h-[540px] w-full"
+          className="corkboard-viewport min-h-[min(62dvh,540px)] w-full"
         >
           <div
             data-testid="corkboard-canvas"

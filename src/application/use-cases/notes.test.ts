@@ -6,7 +6,9 @@ import {
   bringNoteToFront,
   changeNoteColor,
   clampNotePosition,
+  columnsForBoardWidth,
   deleteNote,
+  effectiveNoteWidth,
   moveNote,
   nextNotePosition,
   tidyNotesBoard,
@@ -117,5 +119,23 @@ describe('notes use cases', () => {
     expect(removedRes.removed?.content).toBe('Remove');
     expect(removedRes.index).toBe(1);
     expect(removedRes.state.notes).toHaveLength(1);
+  });
+
+  it('centers single-column notes and adapts card width on narrow curved screens', () => {
+    expect(effectiveNoteWidth(300)).toBe(248);
+    expect(effectiveNoteWidth(260)).toBe(228);
+    expect(effectiveNoteWidth(210)).toBe(200);
+    expect(columnsForBoardWidth(300)).toBe(1);
+    expect(columnsForBoardWidth(340)).toBe(1);
+
+    let s = addNote(base(), { title: 'Note A', content: 'A', x: 20, y: 20 }, 300, 100);
+    s = addNote(s, { title: 'Note B', content: 'B', x: 288, y: 20 }, 300, 200);
+
+    const tidied = tidyNotesBoard(s, 300);
+    const cardW = effectiveNoteWidth(300);
+    const expectedX = Math.round((300 - cardW) / 2);
+    expect(tidied.notes.every((n) => n.x === expectedX)).toBe(true);
+    expect(expectedX).toBeGreaterThanOrEqual(BOARD_PADDING);
+    expect(300 - (expectedX + cardW)).toBeGreaterThanOrEqual(BOARD_PADDING);
   });
 });

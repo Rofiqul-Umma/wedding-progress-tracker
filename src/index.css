@@ -951,6 +951,7 @@ dialog::backdrop {
    Sticky Notes Corkboard
    ============================================================ */
 .corkboard-viewport {
+  container: corkboard / inline-size;
   overflow: auto;
   overscroll-behavior: contain;
   border-radius: 18px;
@@ -967,7 +968,7 @@ dialog::backdrop {
 .sticky-note-card {
   container-type: inline-size;
   position: absolute;
-  width: 248px;
+  width: min(248px, calc(100% - 32px));
   border-radius: 14px;
   border: 1px solid;
   box-shadow:
@@ -976,6 +977,12 @@ dialog::backdrop {
   transition:
     box-shadow 0.18s var(--ease-planner),
     transform 0.18s var(--ease-planner);
+}
+
+@supports (container-type: inline-size) {
+  .sticky-note-card {
+    width: min(248px, calc(100cqi - 32px));
+  }
 }
 
 .sticky-note-card:hover,
@@ -1049,9 +1056,119 @@ dialog::backdrop {
 @supports not (position-area: block-end) {
   [popover].note-popover.note-popover-anchored {
     position: fixed;
-    inset: auto 1rem calc(1rem + var(--sa-bottom)) 1rem;
-    max-inline-size: 320px;
+    inset: auto calc(0.75rem + var(--sa-right)) calc(0.75rem + var(--sa-bottom)) calc(0.75rem + var(--sa-left));
+    max-inline-size: min(320px, calc(100vw - 1.5rem - var(--sa-left) - var(--sa-right)));
     margin-inline: auto;
+  }
+}
+
+/* Container-aware composer & toolbar for narrow and curved-edge mobile screens */
+.note-composer {
+  container: note-composer / inline-size;
+}
+
+.note-composer-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.note-composer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.note-composer-tag {
+  width: 9rem;
+  min-inline-size: 0;
+}
+
+.note-composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+@container note-composer (inline-size < 440px) {
+  .note-composer-meta {
+    width: 100%;
+  }
+  .note-composer-tag {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .note-composer-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .note-composer-actions > button {
+    min-inline-size: 0;
+  }
+}
+
+.notes-toolbar {
+  container: notes-toolbar / inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+}
+
+.notes-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  min-inline-size: 0;
+}
+
+.notes-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+@container notes-toolbar (inline-size < 520px) {
+  .notes-filter-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-inline-size: 100%;
+    scrollbar-width: none;
+    padding-block-end: 2px;
+  }
+  .notes-filter-chips::-webkit-scrollbar {
+    display: none;
+  }
+  .notes-filter-chips > button {
+    flex: none;
+    white-space: nowrap;
+  }
+  .notes-toolbar-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+@media (pointer: coarse) {
+  .sticky-note-handle {
+    min-block-size: 40px;
+  }
+  .sticky-note-action {
+    min-block-size: 40px;
+    min-inline-size: 40px;
+  }
+  .note-color-swatch {
+    min-block-size: 34px;
+    min-inline-size: 34px;
+  }
+  .notes-filter-chips > button {
+    min-block-size: 38px;
   }
 }
 
