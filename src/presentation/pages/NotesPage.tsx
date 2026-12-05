@@ -11,8 +11,12 @@ import {
 import { StatStrip } from '@presentation/components/ui/StatStrip';
 import { EmptyRow, EmptyState } from '@presentation/components/ui/EmptyState';
 import { Button } from '@presentation/components/ui/Button';
+import { Card } from '@presentation/components/ui/Card';
 import { Icon } from '@presentation/components/ui/Icon';
+import { SegmentedFilter, type Segment } from '@presentation/components/ui/SegmentedFilter';
+import { Select } from '@presentation/components/ui/Select';
 import { NoteComposer } from '@presentation/components/notes/NoteComposer';
+import { NoteListRow } from '@presentation/components/notes/NoteListRow';
 import { StickyNoteCard } from '@presentation/components/notes/StickyNoteCard';
 import { usePlan } from '@presentation/state/PlanStore';
 import { useSearchMatch } from '@presentation/state/NavStore';
@@ -21,15 +25,41 @@ import { usePlanActions } from '@presentation/hooks/usePlanActions';
 import { cn } from '@presentation/lib/cn';
 
 type BoardFilter = 'all' | 'pinned' | NoteColor;
+type MobileSegment = 'all' | 'pinned';
+type MobileColorFilter = 'all' | NoteColor;
+
+const MOBILE_QUERY = '(max-width: 640px)';
 
 function supportsNativePopover(): boolean {
   return typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
 }
 
+function useIsMobileNotes(): boolean {
+  const [isMobile, setIsMobile] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia(MOBILE_QUERY).matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const mq = window.matchMedia(MOBILE_QUERY);
+    setIsMobile(mq.matches);
+    const onChange = (event: MediaQueryListEvent) => setIsMobile(event.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return isMobile;
+}
+
 export function NotesPage() {
   const { t } = useTranslation();
   const { state } = usePlan();
-  const { openNoteEditor } = useUi();
+  const { openNoteEditor, openPreview } = useUi();
   const matches = useSearchMatch();
   const {
     addNote,
@@ -41,7 +71,11 @@ export function NotesPage() {
     deleteNote,
   } = usePlanActions();
 
+  const isMobile = useIsMobileNotes();
+
   const [filter, setFilter] = useState<BoardFilter>('all');
+  const [mobileSegment, setMobileSegment] = useState<MobileSegment>('all');
+  const [mobileColor, setMobileColor] = useState<MobileColorFilter>('all');
   const [boardWidth, setBoardWidth] = useState<number>(900);
   const [announcement, setAnnouncement] = useState('');
   const [helpOpenFallback, setHelpOpenFallback] = useState(false);
@@ -55,8 +89,9 @@ export function NotesPage() {
   const pinnedCount = useMemo(() => notes.filter((n) => n.pinned).length, [notes]);
 
   useEffect(() => {
+    if (isMobile) return undefined;
     const el = viewportRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
     const updateWidth = () => {
       const w = el.clientWidth;
       if (w > 0) setBoardWidth(w);
@@ -65,7 +100,7 @@ export function NotesPage() {
     const ro = new ResizeObserver(updateWidth);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [notes.length]);
+  }, [isMobile, notes.length]);
 
   useEffect(() => {
     return () => {
@@ -102,6 +137,14 @@ export function NotesPage() {
       .filter((n) => matches(`${n.title} ${n.content} ${n.tag || ''}`));
   }, [notes, filter, matches]);
 
+  const mobileVisible = useMemo(() => {
+    return notes
+      .filter((n) => (mobileSegment === 'pinned' ? n.pinned : true))
+      .filter((n) => (mobileColor === 'all' ? true : n.color === mobileColor))
+      .filter((n) => matches(`${n.title} ${n.content} ${n.tag || ''}`))
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  }, [notes, mobileSegment, mobileColor, matches]);
+
   const canvasDimensions = useMemo(() => {
     const cardW = effectiveNoteWidth(boardWidth);
     let maxRight = Math.max(boardWidth - 2, cardW + BOARD_PADDING * 2);
@@ -117,6 +160,117 @@ export function NotesPage() {
       maxY: Math.max(BOARD_MAX_COORD, maxBottom - NOTE_CARD_MIN_HEIGHT - BOARD_PADDING),
     };
   }, [visible, boardWidth]);
+
+  if (isMobile) {
+    const mobileSegments: Segment<MobileSegment>[] = [
+      { value: 'all', label: t('common.all'), count: notes.length },
+      { value: 'pinned', label: t('notes.filterPinned'), count: pinnedCount },
+    ];
+    const colorOptions = [
+      { value: 'all', label: t('notes.colorAll') },
+      ...colorsInUse.map((c) => ({
+        value: c,
+        label: t(`notes.colors.${c}`),
+      })),
+    ];
+    const pinnedRows = mobileVisible.filter((n) => n.pinned);
+    const otherRows = mobileVisible.filter((n) => !n.pinned);
+    const showGroupedSections =
+      mobileSegment === 'all' && pinnedRows.length > 0 && otherRows.length > 0;
+
+    return (
+      <>
+        <StatStrip
+          items={[
+            { label: t('notes.stripTotal'), value: notes.length },
+            { label: t('notes.stripPinned'), value: pinnedCount },
+          ]}
+        />
+
+        {!notes.length ? (
+          <EmptyState
+            icon="sticky_note_2"
+            title={t('notes.emptyTitle')}
+            text={t('notes.emptyText')}
+            actionLabel={t('topbar.addNote')}
+            onAction={() => openNoteEditor()}
+          />
+        ) : (
+          <>
+            <div className="my-2.5 mb-2 flex flex-col items-stretch gap-2">
+              <SegmentedFilter
+                options={mobileSegments}
+                value={mobileSegment}
+                onChange={setMobileSegment}
+              />
+              {colorsInUse.length > 1 && (
+                <Select
+                  id="notesColorFilter"
+                  variant="compact"
+                  value={mobileColor}
+                  aria-label={t('notes.filterColorAria')}
+                  options={colorOptions}
+                  containerClassName="w-full"
+                  onChange={(e) => setMobileColor(e.target.value as MobileColorFilter)}
+                />
+              )}
+            </div>
+
+            {mobileVisible.length === 0 ? (
+              <EmptyRow>{t('notes.noFilter')}</EmptyRow>
+            ) : showGroupedSections ? (
+              <>
+                <h3 className="mb-1 mt-3 text-base font-bold">
+                  {t('notes.sectionPinned')}
+                  <span className="ml-1 inline-grid h-5 min-w-[20px] place-items-center rounded-full bg-panel px-1.5 align-middle text-[11px] font-bold text-muted">
+                    {pinnedRows.length}
+                  </span>
+                </h3>
+                <Card>
+                  {pinnedRows.map((note) => (
+                    <NoteListRow
+                      key={note.id}
+                      note={note}
+                      onOpen={(id) => openPreview({ kind: 'note', id })}
+                      onTogglePin={toggleNotePin}
+                    />
+                  ))}
+                </Card>
+
+                <h3 className="mb-1 mt-4 text-base font-bold">
+                  {t('notes.sectionOthers')}
+                  <span className="ml-1 inline-grid h-5 min-w-[20px] place-items-center rounded-full bg-panel px-1.5 align-middle text-[11px] font-bold text-muted">
+                    {otherRows.length}
+                  </span>
+                </h3>
+                <Card>
+                  {otherRows.map((note) => (
+                    <NoteListRow
+                      key={note.id}
+                      note={note}
+                      onOpen={(id) => openPreview({ kind: 'note', id })}
+                      onTogglePin={toggleNotePin}
+                    />
+                  ))}
+                </Card>
+              </>
+            ) : (
+              <Card className="mt-2.5">
+                {mobileVisible.map((note) => (
+                  <NoteListRow
+                    key={note.id}
+                    note={note}
+                    onOpen={(id) => openPreview({ kind: 'note', id })}
+                    onTogglePin={toggleNotePin}
+                  />
+                ))}
+              </Card>
+            )}
+          </>
+        )}
+      </>
+    );
+  }
 
   const helpTriggerProps = nativePopover
     ? ({ popovertarget: helpPopoverId } as Record<string, string>)
@@ -290,6 +444,7 @@ export function NotesPage() {
                 onBringToFront={bringNoteToFront}
                 onTogglePin={toggleNotePin}
                 onChangeColor={changeNoteColor}
+                onOpen={(id) => openPreview({ kind: 'note', id })}
                 onEdit={(id) => openNoteEditor(id)}
                 onDelete={deleteNote}
                 onAnnounce={announce}

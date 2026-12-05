@@ -17,6 +17,7 @@ import { useFormat } from '@presentation/hooks/useFormat';
 import { categoryColor } from '@domain/value-objects/status';
 import { categoryLabel } from '@domain/value-objects/categories';
 import { itemIcon } from '@domain/value-objects/icons';
+import { noteSurfaceVars } from '@domain/value-objects/noteColors';
 import { contentsProgress, effectiveGuestInvitationType, effectiveGuestSide, effectiveSeserahanStatus } from '@domain/services/progress';
 import { effectiveVendorCost } from '@domain/services/budget';
 import { safeExternalUrl } from '@presentation/lib/safeUrl';
@@ -28,9 +29,16 @@ import {
   type SeserahanStatus,
   type ShoppingStatus,
 } from '@domain/value-objects/status';
-import type { Guest, Vendor, ShoppingItem, SeserahanItem } from '@domain/entities/types';
+import type {
+  Guest,
+  Vendor,
+  ShoppingItem,
+  SeserahanItem,
+  StickyNote,
+} from '@domain/entities/types';
 
 type Money = ReturnType<typeof useFormat>['money'];
+type FormatDate = ReturnType<typeof useFormat>['date'];
 
 const VENDOR_CHIP: Record<VendorStatus, ChipVariant> = {
   paid: 'dark',
@@ -500,9 +508,101 @@ function GuestBody({
   );
 }
 
+function NoteBody({
+  note,
+  onTogglePin,
+  t,
+  date,
+}: {
+  note: StickyNote;
+  onTogglePin: () => void;
+  t: TFunction;
+  date: FormatDate;
+}) {
+  const vars = noteSurfaceVars(note.color);
+  const title = note.title.trim() || t('notes.untitled');
+
+  return (
+    <>
+      <div className="mb-5 flex items-start gap-3">
+        <div
+          aria-hidden="true"
+          style={{
+            backgroundColor: vars.bg,
+            borderColor: vars.border,
+            color: vars.accent,
+          }}
+          className="grid h-[42px] w-[42px] flex-none place-items-center rounded-[12px] border"
+        >
+          <Icon name={note.pinned ? 'push_pin' : 'sticky_note_2'} size={20} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-[11px] font-bold uppercase tracking-wide text-muted">
+            {t('entity.note')}
+          </div>
+          <h3 className="break-words text-lg font-bold leading-tight text-ink">{title}</h3>
+        </div>
+        <button
+          type="button"
+          onClick={onTogglePin}
+          aria-pressed={note.pinned}
+          aria-label={
+            note.pinned
+              ? t('notes.unpinAria', { title })
+              : t('notes.pinAria', { title })
+          }
+          title={
+            note.pinned
+              ? t('notes.unpinAria', { title })
+              : t('notes.pinAria', { title })
+          }
+          className={cn(
+            'grid h-9 w-9 flex-none place-items-center rounded-xl border transition-colors',
+            note.pinned
+              ? 'border-ink bg-ink text-on-ink'
+              : 'border-line-2 bg-app text-muted hover:bg-panel hover:text-ink',
+          )}
+        >
+          <Icon name="push_pin" size={16} />
+        </button>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Chip variant="gray">
+          <span
+            aria-hidden="true"
+            style={{ backgroundColor: vars.bg, borderColor: vars.border }}
+            className="h-2.5 w-2.5 rounded-full border"
+          />
+          {t(`notes.colors.${note.color}`)}
+        </Chip>
+        {note.tag && <Chip variant="gray">{note.tag}</Chip>}
+        {note.pinned && <Chip variant="lime">{t('notes.sectionPinned')}</Chip>}
+      </div>
+
+      <div
+        style={{ backgroundColor: vars.bg, borderColor: vars.border }}
+        className="rounded-2xl border p-4"
+      >
+        <p className="whitespace-pre-wrap break-words text-[14px] leading-relaxed text-ink">
+          {note.content}
+        </p>
+      </div>
+
+      {note.updatedAt > 0 && (
+        <p className="mt-3 text-xs text-faint">
+          {t('notes.updatedLabel', {
+            date: date(new Date(note.updatedAt).toISOString().slice(0, 10)),
+          })}
+        </p>
+      )}
+    </>
+  );
+}
+
 /** Read-only detail dialog opened by clicking a list row. */
 export function PreviewModal() {
-  const { preview, closePreview, openForm, openImage } = useUi();
+  const { preview, closePreview, openForm, openNoteEditor, openImage } = useUi();
   const { state } = usePlan();
   const { gotoContact } = useNav();
   const { taskForm, vendorForm, shoppingForm, seserahanForm, guestForm } = useForms();
@@ -512,10 +612,12 @@ export function PreviewModal() {
     deleteShopping,
     deleteSeserahan,
     deleteGuest,
+    deleteNote,
+    toggleNotePin,
     toggleSeserahanContent,
   } = usePlanActions();
   const { t } = useTranslation();
-  const { money } = useFormat();
+  const { money, date } = useFormat();
 
   if (!preview) return null;
 
@@ -578,6 +680,19 @@ export function PreviewModal() {
     body = <GuestBody g={g} sideLabel={sideLabel} t={t} money={money} />;
     onEdit = () => editAndClose(() => openForm(guestForm(g)));
     onDelete = () => deleteAndClose(() => deleteGuest(g.id));
+  } else if (preview.kind === 'note') {
+    const note = (state.notes ?? []).find((x) => x.id === preview.id);
+    if (!note) return null;
+    body = (
+      <NoteBody
+        note={note}
+        onTogglePin={() => toggleNotePin(note.id)}
+        t={t}
+        date={date}
+      />
+    );
+    onEdit = () => editAndClose(() => openNoteEditor(note.id));
+    onDelete = () => deleteAndClose(() => deleteNote(note.id));
   } else {
     const item = state.seserahan.find((x) => x.id === preview.id);
     if (!item) return null;

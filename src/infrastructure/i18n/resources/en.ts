@@ -351,6 +351,9 @@ export const en = {
   notes: {
     stripTotal: 'Total notes',
     stripPinned: 'Pinned',
+    colorAll: 'All colors',
+    sectionPinned: 'Pinned',
+    sectionOthers: 'Others',
     composerPlaceholderTitle: 'Title (optional)',
     composerPlaceholderBody: 'Take a note for your wedding board…',
     composerTagPlaceholder: 'Tag (e.g. Vows, Venue)',

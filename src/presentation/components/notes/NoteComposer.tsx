@@ -1,4 +1,11 @@
-import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import type { NoteColor } from '@domain/entities/types';
 import {
@@ -34,6 +41,17 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
   const bodyId = useId();
   const tagId = useId();
   const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const shouldFocusBodyRef = useRef(false);
+
+  useEffect(() => {
+    if (!expanded || !shouldFocusBodyRef.current) return;
+    shouldFocusBodyRef.current = false;
+    const el = bodyRef.current;
+    if (!el) return;
+    el.focus();
+    const len = el.value.length;
+    el.setSelectionRange?.(len, len);
+  }, [expanded]);
 
   const vars = noteSurfaceVars(color);
 
@@ -98,9 +116,16 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
             id={bodyId}
             type="text"
             value={content}
-            onFocus={() => setExpanded(true)}
-            onClick={() => setExpanded(true)}
+            onFocus={() => {
+              shouldFocusBodyRef.current = true;
+              setExpanded(true);
+            }}
+            onClick={() => {
+              shouldFocusBodyRef.current = true;
+              setExpanded(true);
+            }}
             onChange={(e) => {
+              shouldFocusBodyRef.current = true;
               setContent(e.target.value);
               setExpanded(true);
             }}
@@ -114,8 +139,8 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
             icon="add"
             aria-label={t('common.add')}
             onClick={() => {
+              shouldFocusBodyRef.current = true;
               setExpanded(true);
-              window.setTimeout(() => bodyRef.current?.focus(), 0);
             }}
             className="flex-none"
           >
@@ -148,7 +173,7 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
                 'sticky-note-action grid h-8 w-8 flex-none place-items-center rounded-lg border transition-colors',
                 pinned
                   ? 'border-ink bg-ink text-on-ink'
-                  : 'border-transparent text-muted hover:bg-black/5 hover:text-ink',
+                  : 'border-transparent text-muted hover:bg-ink/10 hover:text-ink',
               )}
             >
               <Icon name={pinned ? 'push_pin' : 'push_pin'} size={16} />
@@ -171,7 +196,10 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
             />
           </div>
 
-          <div className="note-composer-footer border-t border-black/10 pt-2">
+          <div
+            style={{ borderColor: vars.border }}
+            className="note-composer-footer border-t pt-2"
+          >
             <div className="note-composer-meta">
               <div
                 role="radiogroup"
@@ -215,7 +243,8 @@ export function NoteComposer({ onCreate }: NoteComposerProps) {
                 onChange={(e) => setTag(e.target.value)}
                 placeholder={t('notes.composerTagPlaceholder')}
                 maxLength={24}
-                className="note-composer-tag rounded-lg border border-black/10 bg-white/40 px-2.5 py-1 text-[16px] sm:text-xs font-medium text-ink placeholder:text-faint focus:border-ink focus:outline-none"
+                style={{ borderColor: vars.border }}
+                className="note-composer-tag rounded-lg border bg-app/50 px-2.5 py-1 text-[16px] sm:text-xs font-medium text-ink placeholder:text-faint focus:border-ink focus:outline-none"
               />
             </div>
 

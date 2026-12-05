@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Providers } from '@presentation/app/providers';
 import { NoteEditorModal } from '@presentation/components/notes/NoteEditorModal';
+import { PreviewModal } from '@presentation/components/ui/PreviewModal';
 import { Topbar } from '@presentation/components/layout/Topbar';
 import { Sidebar } from '@presentation/components/layout/Sidebar';
 import { usePlan } from '@presentation/state/PlanStore';
@@ -33,14 +34,25 @@ function NotesWithChrome() {
       <Sidebar />
       <Topbar />
       <NotesPage />
+      <PreviewModal />
       {noteEditor && <NoteEditorModal />}
     </>
   );
 }
 
 describe('NotesPage (corkboard)', () => {
+  const originalMatchMedia = window.matchMedia;
+
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  afterEach(() => {
+    Object.defineProperty(window, 'matchMedia', {
+      value: originalMatchMedia,
+      configurable: true,
+      writable: true,
+    });
   });
 
   it('renders seeded sticky notes on the corkboard canvas', () => {
@@ -216,6 +228,11 @@ describe('NotesPage (corkboard)', () => {
     expect(collapsedInput.className).toContain('text-[16px]');
     await user.click(collapsedInput);
 
+    // Expanding moves focus straight to the multiline textarea for single-tap mobile typing.
+    const bodyTextarea = screen.getByPlaceholderText('Take a note for your wedding board…');
+    expect(bodyTextarea.tagName).toBe('TEXTAREA');
+    expect(bodyTextarea).toHaveFocus();
+
     const titleInput = screen.getByPlaceholderText('Title (optional)');
     const tagInput = screen.getByPlaceholderText('Tag (e.g. Vows, Venue)');
     expect(titleInput.className).toContain('text-[16px]');
@@ -226,5 +243,71 @@ describe('NotesPage (corkboard)', () => {
     const chips = document.querySelector('.notes-filter-chips');
     expect(toolbar).toBeInTheDocument();
     expect(chips).toBeInTheDocument();
+  });
+
+  it('renders regular grouped list items on mobile (<= 640px) with tap-to-edit and filters', async () => {
+    Object.defineProperty(window, 'matchMedia', {
+      value: (query: string) => ({
+        matches: query.includes('max-width: 640px'),
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }),
+      configurable: true,
+      writable: true,
+    });
+
+    const user = userEvent.setup();
+    renderWithProviders(<NotesWithChrome />);
+
+    // Corkboard canvas is replaced by regular Card + Row list items.
+    expect(screen.queryByTestId('corkboard-viewport')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Pinned/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Others/i })).toBeInTheDocument();
+    expect(screen.getByText('Ceremony vibe ideas')).toBeInTheDocument();
+    expect(screen.getByText('First dance shortlist')).toBeInTheDocument();
+
+    // Tapping a row's pin button toggles pin without opening the modal.
+    const pinFirstDance = screen.getByRole('button', {
+      name: 'Pin First dance shortlist',
+    });
+    await user.click(pinFirstDance);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Unpin First dance shortlist' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    // Filtering via SegmentedFilter ("Pinned") and Color <Select>.
+    await user.click(screen.getByRole('button', { name: /^Pinned\b/i }));
+    expect(screen.getByText('First dance shortlist')).toBeInTheDocument();
+    expect(screen.queryByText('Day-of emergency kit')).not.toBeInTheDocument();
+
+    const colorSelect = screen.getByRole('combobox', {
+      name: 'Filter notes by color',
+    });
+    await user.selectOptions(colorSelect, 'butter');
+    expect(screen.getByText('First dance shortlist')).toBeInTheDocument();
+    expect(screen.queryByText('Ceremony vibe ideas')).not.toBeInTheDocument();
+
+    // Tapping the note row opens the read-only preview modal first (not the edit form).
+    await user.click(
+      screen.getByRole('button', { name: 'View First dance shortlist' }),
+    );
+    const previewDialog = screen.getByRole('dialog');
+    expect(
+      within(previewDialog).getByRole('heading', { name: 'First dance shortlist' }),
+    ).toBeInTheDocument();
+    expect(within(previewDialog).getByText(/La Vie En Rose/i)).toBeInTheDocument();
+    expect(screen.queryByText('Edit sticky note')).not.toBeInTheDocument();
+
+    // Clicking Edit inside the preview modal opens the note editor.
+    await user.click(within(previewDialog).getByRole('button', { name: 'Edit' }));
+    await waitFor(() => {
+      expect(screen.getByText('Edit sticky note')).toBeInTheDocument();
+    });
   });
 });

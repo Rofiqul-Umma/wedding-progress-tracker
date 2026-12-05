@@ -349,6 +349,9 @@ export const id = {
   notes: {
     stripTotal: 'Total catatan',
     stripPinned: 'Disematkan',
+    colorAll: 'Semua warna',
+    sectionPinned: 'Disematkan',
+    sectionOthers: 'Lainnya',
     composerPlaceholderTitle: 'Judul (opsional)',
     composerPlaceholderBody: 'Tulis catatan untuk papan pernikahanmu…',
     composerTagPlaceholder: 'Label (mis. Venue, Janji)',

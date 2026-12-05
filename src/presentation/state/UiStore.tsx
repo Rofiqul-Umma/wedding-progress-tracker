@@ -14,7 +14,8 @@ export type PreviewTarget =
   | { kind: 'vendor'; id: string }
   | { kind: 'shopping'; id: string }
   | { kind: 'seserahan'; id: string }
-  | { kind: 'guest'; id: string };
+  | { kind: 'guest'; id: string }
+  | { kind: 'note'; id: string };
 
 /** Target for the sticky note editor modal (empty object creates a new note). */
 export interface NoteEditorTarget {
