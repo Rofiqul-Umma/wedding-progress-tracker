@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useNav } from '@presentation/state/NavStore';
 import { renderWithProviders } from '../../../test/renderWithProviders';
 import { Topbar } from './Topbar';
 
@@ -11,6 +12,21 @@ describe('Topbar', () => {
     // Dashboard title is shown by default
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: /search/i })).toBeInTheDocument();
+  });
+
+  it('leaves the task counts in the overview while keeping Add task in the header', async () => {
+    function TasksNav() {
+      const { go } = useNav();
+      return <button type="button" onClick={() => go('tasks')}>Go to Tasks</button>;
+    }
+
+    const user = userEvent.setup();
+    renderWithProviders(<><TasksNav /><Topbar /></>);
+    await user.click(screen.getByRole('button', { name: 'Go to Tasks' }));
+
+    expect(screen.getByRole('heading', { name: 'Tasks' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add task' })).toBeInTheDocument();
+    expect(screen.queryByText(/\d+ open of \d+/)).not.toBeInTheDocument();
   });
 
   it('toggles mobile search bar on clicking mobile search button', async () => {

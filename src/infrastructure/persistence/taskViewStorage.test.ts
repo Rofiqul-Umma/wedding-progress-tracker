@@ -23,7 +23,7 @@ describe('taskViewStorage', () => {
   });
 
   it('persists overview expanded/collapsed state safely', () => {
-    expect(loadTaskOverviewExpanded()).toBe(true);
+    expect(loadTaskOverviewExpanded()).toBe(false);
     saveTaskOverviewExpanded(false);
     expect(loadTaskOverviewExpanded()).toBe(false);
     saveTaskOverviewExpanded(true);

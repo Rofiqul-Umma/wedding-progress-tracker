@@ -180,6 +180,7 @@ describe('local date & calendar window helpers', () => {
   it('partitions all tasks into timeline groups including undated items', () => {
     const sample: Task[] = [
       task({ title: 'Overdue', due: '2026-06-10' }),
+      task({ title: 'Today', due: '2026-06-15' }),
       task({ title: 'Soon', due: '2026-06-20' }),
       task({ title: 'Later', due: '2026-08-01' }),
       task({ title: 'Undated', due: '' }),
@@ -188,11 +189,13 @@ describe('local date & calendar window helpers', () => {
     const groups = groupTasksForTimeline(sample, NOW);
     expect(groups.map((g) => g.key)).toEqual([
       'overdue',
+      'today',
       'soon',
       'upcoming',
       'unscheduled',
       'done',
     ]);
-    expect(groups.flatMap((g) => g.tasks)).toHaveLength(5);
+    expect(groups.find((group) => group.key === 'today')?.tasks.map((item) => item.title)).toEqual(['Today']);
+    expect(groups.flatMap((g) => g.tasks)).toHaveLength(6);
   });
 });

@@ -10,6 +10,7 @@ import { TaskRow } from './TaskRow';
 interface TaskTimelineViewProps {
   tasks: readonly Task[];
   compact?: boolean;
+  dense?: boolean;
   onToggle: (task: Task) => void;
   onOpen: (id: string) => void;
   onMove: (id: string, stage: TaskStage) => void;
@@ -19,6 +20,7 @@ interface TaskTimelineViewProps {
 
 const BUCKET_DOT: Record<TaskTimelineBucketKey, string> = {
   overdue: 'bg-bad',
+  today: 'bg-warn',
   soon: 'bg-warn',
   upcoming: 'bg-info',
   unscheduled: 'bg-faint',
@@ -28,6 +30,7 @@ const BUCKET_DOT: Record<TaskTimelineBucketKey, string> = {
 export function TaskTimelineView({
   tasks,
   compact,
+  dense,
   onToggle,
   onOpen,
   onMove,
@@ -58,13 +61,14 @@ export function TaskTimelineView({
               {group.tasks.length}
             </span>
           </div>
-          <Card className="task-list">
-            <div className="task-list-grid">
+          <Card className={cn('task-list', dense && 'task-list-dense')}>
+            <div className={cn('task-list-grid', dense && 'task-list-grid-dense')}>
               {group.tasks.map((task) => (
                 <TaskRow
                   key={task.id}
                   task={task}
                   compact={compact}
+                  dense={dense}
                   onToggle={() => onToggle(task)}
                   onOpen={() => onOpen(task.id)}
                   onMove={(stage) => onMove(task.id, stage)}

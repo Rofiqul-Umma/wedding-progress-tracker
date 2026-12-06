@@ -12,7 +12,6 @@ import { useUi } from '@presentation/state/UiStore';
 import { useFormat } from '@presentation/hooks/useFormat';
 import { useOpenAdd } from '@presentation/hooks/useOpenAdd';
 import {
-  openTasks,
   sesDone,
   shopBought,
   attendingPax,
@@ -76,10 +75,7 @@ export function Topbar() {
       break;
     case 'tasks':
       title = t('topbar.tasksTitle');
-      sub = t('topbar.tasksSub', {
-        open: openTasks(state.tasks),
-        total: state.tasks.length,
-      });
+      sub = '';
       addLabel = t('topbar.addTask');
       break;
     case 'shopping':
@@ -212,9 +208,7 @@ export function Topbar() {
         <h1 className="truncate text-2xl font-bold tracking-tight max-[520px]:text-xl max-[380px]:text-[17px]">
           {title}
         </h1>
-        <p className="mt-[3px] truncate text-[13px] text-muted max-[460px]:hidden">
-          {sub}
-        </p>
+        {sub && <p className="mt-[3px] truncate text-[13px] text-muted max-[460px]:hidden">{sub}</p>}
       </div>
       <div className="ml-auto flex min-w-0 flex-none items-center gap-2.5 max-[560px]:gap-1.5 max-[420px]:gap-1">
         <label className="flex w-[140px] items-center gap-2 rounded-xl border border-transparent bg-panel px-[13px] py-[9px] transition-colors focus-within:border-ink focus-within:bg-app lg:w-[210px] max-[960px]:hidden">

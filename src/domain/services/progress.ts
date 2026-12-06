@@ -78,7 +78,7 @@ function distributeInt(counts: readonly [number, number, number], targetSum: num
 }
 
 /**
- * Pure analytics snapshot for the Tasks overview Bento, percentage breakdown,
+ * Pure analytics snapshot for the Tasks overview, percentage breakdown,
  * and discrete vertical tick-bar visualization.
  */
 export function taskOverviewStats(

@@ -39,6 +39,7 @@ import {
   Copy,
   Croissant,
   Dog,
+  Ellipsis,
   Eye,
   EyeOff,
   Fence,
@@ -181,6 +182,7 @@ export const ICON_MAP = {
 
   // --- actions ---
   add: Plus,
+  more_horiz: Ellipsis,
   edit: Pencil,
   close: X,
   check: Check,

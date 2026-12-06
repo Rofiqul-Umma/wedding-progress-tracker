@@ -36,6 +36,15 @@ function ActiveTaskForm() {
   return form && <Modal form={form} onClose={closeForm} />;
 }
 
+function measureWorkspace(width: number) {
+  const measure = HTMLElement.prototype.getBoundingClientRect;
+  return vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('tasks-workspace')
+      ? new DOMRect(0, 0, width, 0)
+      : measure.call(this);
+  });
+}
+
 describe('TasksPage (integration)', () => {
   it('toggling a task updates the open count and shows a toast', async () => {
     const user = userEvent.setup();
@@ -405,7 +414,7 @@ describe('TasksPage (integration)', () => {
     expect(planRepository.load().tasks.find((t) => t.title === title)?.description).toContain('- [x] Confirm vase height');
   });
 
-  it('filters via Status Breakdown cards, toggles KPI Open filter, and persists collapse state', async () => {
+  it('keeps the status chart in view, filters by count, and remembers the expanded breakdown', async () => {
     const user = userEvent.setup();
     const today = toLocalISODate(new Date());
     const overdueDate = addDaysLocal(today, -3);
@@ -418,28 +427,35 @@ describe('TasksPage (integration)', () => {
     const page = renderWithTasks(customTasks, <TasksPage />);
     expect(stat('Open')).toBe(2);
 
-    // Click Overdue breakdown card to filter the task list
-    await user.click(screen.getByRole('button', { name: 'Filter by Overdue' }));
+    const chart = screen.getByRole('img', { name: /Task status distribution/ });
+    expect(chart.querySelectorAll('.task-tick')).toHaveLength(32);
+    expect(screen.queryByRole('button', { name: 'Filter by Done (1)' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Overdue 1' }));
     const listRegion = within(page.container.querySelector('.task-list')!);
     expect(listRegion.getByText('Overdue fitting')).toBeInTheDocument();
     expect(listRegion.queryByText('Menu tasting')).not.toBeInTheDocument();
     expect(listRegion.queryByText('Venue booked')).not.toBeInTheDocument();
 
-    // Clicking active card again resets back to all tasks
-    await user.click(screen.getByRole('button', { name: 'Filter by Overdue' }));
+    await user.click(screen.getByRole('button', { name: 'Overdue 1' }));
     expect(listRegion.getByText('Menu tasting')).toBeInTheDocument();
     expect(listRegion.getByText('Venue booked')).toBeInTheDocument();
 
-    // Collapse overview and verify persistence + stat('Open') still works
-    await user.click(screen.getByRole('button', { name: 'Hide overview' }));
-    expect(screen.queryByText('Task Status Overview')).not.toBeInTheDocument();
-    expect(stat('Open')).toBe(2);
+    await user.click(screen.getByRole('button', { name: 'Open 2' }));
+    expect(listRegion.queryByText('Venue booked')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Status Breakdown' }));
+    await user.click(screen.getByRole('button', { name: 'Filter by Done (1)' }));
+    expect(listRegion.getByText('Venue booked')).toBeInTheDocument();
+    expect(listRegion.queryByText('Menu tasting')).not.toBeInTheDocument();
 
     page.unmount();
     renderWithTasks(customTasks, <TasksPage />);
-    expect(screen.queryByText('Task Status Overview')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Show overview' }));
-    expect(screen.getByText('Task Status Overview')).toBeInTheDocument();
+    const breakdown = screen.getByRole('button', { name: 'Status Breakdown' });
+    expect(breakdown).toHaveAttribute('aria-expanded', 'true');
+    await user.click(breakdown);
+    expect(screen.queryByRole('button', { name: 'Filter by Done (1)' })).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Task status distribution/ })).toBeInTheDocument();
   });
 
   it('navigates the Task Calendar, jumps to upcoming tasks, and opens preview from calendar pills', async () => {
@@ -450,12 +466,21 @@ describe('TasksPage (integration)', () => {
     renderWithTasks(
       [
         { id: 'today-1', title: 'Confirm rehearsal', due: today, done: false, cat: 'Venue', created: 'Today' },
+        { id: 'done-1', title: 'Booked rehearsal', due: today, done: true, cat: 'Venue', created: 'Today' },
         { id: 'far-1', title: 'Final headcount', due: farDue, done: false, cat: 'Guests', created: 'Today' },
       ],
       <><TasksPage /><PreviewModal /></>,
     );
 
-    // Click Today's pill on the calendar
+    expect(screen.queryByRole('heading', { name: 'Task Calendar' })).not.toBeInTheDocument();
+    expect(screen.getByText('1 task due in the next 14 days.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'View calendar' }));
+    expect(screen.queryByTitle('Booked rehearsal')).not.toBeInTheDocument();
+    const showCompleted = screen.getByRole('checkbox', { name: 'Show completed tasks' });
+    await user.click(showCompleted);
+    expect(screen.getByTitle('Booked rehearsal')).toBeInTheDocument();
+    await user.click(showCompleted);
+
     const calendarPill = screen.getByRole('button', { name: 'Confirm rehearsal', hidden: false });
     expect(calendarPill).toHaveAttribute('title', 'Confirm rehearsal');
     await user.click(calendarPill);
@@ -474,6 +499,10 @@ describe('TasksPage (integration)', () => {
     await user.click(screen.getByRole('button', { name: 'Next week' }));
     await user.click(screen.getByRole('button', { name: 'Next week' }));
     expect(screen.getByTitle('Final headcount')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Hide calendar' }));
+    expect(screen.queryByRole('heading', { name: 'Task Calendar' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'View calendar' }));
+    expect(screen.getByRole('button', { name: 'Final headcount' })).toBeInTheDocument();
   });
 
   it('renders Timeline view cleanly (preserving undated tasks) and persists timeline choice', async () => {
@@ -481,6 +510,7 @@ describe('TasksPage (integration)', () => {
     const today = toLocalISODate(new Date());
     const timelineTasks: Task[] = [
       { id: 'ov', title: 'Past deadline', due: addDaysLocal(today, -2), done: false, cat: 'Task', created: 'Today' },
+      { id: 'td', title: 'Today deadline', due: today, done: false, cat: 'Task', created: 'Today' },
       { id: 'sn', title: 'Soon deadline', due: addDaysLocal(today, 5), done: false, cat: 'Task', created: 'Today' },
       { id: 'up', title: 'Future deadline', due: addDaysLocal(today, 30), done: false, cat: 'Task', created: 'Today' },
       { id: 'ud', title: 'Flexible errand', due: '', done: false, cat: 'Task', created: 'Today' },
@@ -491,6 +521,7 @@ describe('TasksPage (integration)', () => {
     await user.click(screen.getByRole('button', { name: 'Timeline' }));
 
     expect(screen.getByRole('heading', { name: 'Overdue' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Due soon (14 days)' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Upcoming' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'No due date' })).toBeInTheDocument();
@@ -503,15 +534,6 @@ describe('TasksPage (integration)', () => {
   });
 
   describe('compact workspace', () => {
-    function measureWorkspace(width: number) {
-      const measure = HTMLElement.prototype.getBoundingClientRect;
-      return vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains('tasks-workspace')
-          ? new DOMRect(0, 0, width, 0)
-          : measure.call(this);
-      });
-    }
-
     afterEach(() => vi.restoreAllMocks());
 
     it('collapses the overview by default and remembers the compact preference', async () => {
@@ -520,9 +542,11 @@ describe('TasksPage (integration)', () => {
       const page = renderWithProviders(<TasksPage />);
 
       expect(screen.queryByRole('heading', { name: 'Task Status Overview' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('img', { name: /Task status distribution/ })).not.toBeInTheDocument();
       expect(screen.getByRole('combobox', { name: 'Task view' })).toHaveValue('list');
       await user.click(screen.getByRole('button', { name: /Show overview/ }));
       expect(screen.getByRole('heading', { name: 'Task Status Overview' })).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: /Task status distribution/ })).toBeInTheDocument();
 
       page.unmount();
       renderWithProviders(<TasksPage />);
@@ -648,25 +672,11 @@ describe('TasksPage (integration)', () => {
     expect(screen.getByText('1/2 · 50%')).toBeInTheDocument();
   });
 
-  describe('desktop split TaskDetailDrawer', () => {
-    const originalMatchMedia = window.matchMedia;
+  describe('desktop workspace', () => {
+    afterEach(() => vi.restoreAllMocks());
 
-    afterEach(() => {
-      window.matchMedia = originalMatchMedia;
-    });
-
-    it('opens inline detail drawer on desktop List view, toggles checklists, and closes on Escape or Delete', async () => {
-      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-        matches: query === '(min-width: 1040px)',
-        media: query,
-        onchange: null,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      }));
-
+    it.each([[1100, 'complementary'], [800, 'dialog']] as const)('opens the task detail at %i px, supports checklists, and returns focus', async (width, role) => {
+      measureWorkspace(width);
       const user = userEvent.setup();
       renderWithTasks(
         [
@@ -683,9 +693,10 @@ describe('TasksPage (integration)', () => {
         <TasksPage />,
       );
 
-      await user.click(screen.getByRole('button', { name: 'View Soundcheck cues' }));
-      const drawer = screen.getByRole('complementary', { name: 'Goal Detail' });
-      expect(within(drawer).getByText('Soundcheck cues')).toBeInTheDocument();
+      const row = screen.getByRole('button', { name: 'View Soundcheck cues' });
+      await user.click(row);
+      const drawer = screen.getByRole(role, { name: 'Soundcheck cues' });
+      expect(within(drawer).getByRole('heading', { name: 'Soundcheck cues' })).toBeInTheDocument();
 
       // Toggle checklist inside the drawer -> progress bar updates from 0% to 50%
       await user.click(within(drawer).getByRole('checkbox', { name: /Mic 1/ }));
@@ -695,13 +706,28 @@ describe('TasksPage (integration)', () => {
 
       // Escape closes drawer
       await user.keyboard('{Escape}');
-      expect(screen.queryByRole('complementary', { name: 'Goal Detail' })).not.toBeInTheDocument();
+      expect(screen.queryByRole(role, { name: 'Soundcheck cues' })).not.toBeInTheDocument();
+      await waitFor(() => expect(row).toHaveFocus());
 
       // Re-open and delete -> drawer disappears automatically
-      await user.click(screen.getByRole('button', { name: 'View Soundcheck cues' }));
-      const drawerAgain = screen.getByRole('complementary', { name: 'Goal Detail' });
+      await user.click(row);
+      const drawerAgain = screen.getByRole(role, { name: 'Soundcheck cues' });
       await user.click(within(drawerAgain).getByRole('button', { name: 'Delete' }));
-      expect(screen.queryByRole('complementary', { name: 'Goal Detail' })).not.toBeInTheDocument();
+      expect(screen.queryByRole(role, { name: 'Soundcheck cues' })).not.toBeInTheDocument();
+    });
+
+    it('keeps the move control visible in Board and opens editing from the card actions', async () => {
+      measureWorkspace(1100);
+      const user = userEvent.setup();
+      renderWithProviders(<><TasksPage /><ActiveTaskForm /></>);
+      await user.click(screen.getByRole('button', { name: 'Board' }));
+
+      const title = 'Book catering tasting';
+      const board = within(screen.getByRole('region', { name: /^To do / }));
+      expect(board.getByRole('button', { name: `Move ${title} to another stage` })).toBeInTheDocument();
+      await user.click(board.getByLabelText(`Actions for ${title}`));
+      await user.click(board.getByRole('button', { name: `Edit ${title}` }));
+      expect(screen.getByRole('dialog', { name: 'Update task' })).toBeInTheDocument();
     });
   });
 });

@@ -7,7 +7,7 @@ const BASE =
   'group flex items-center gap-[13px] border-t border-line px-[18px] py-[13px] max-[560px]:gap-2.5 max-[560px]:px-3.5 max-[560px]:py-2.5';
 
 /** Interactive controls inside a row that should NOT trigger the row's activation. */
-const INTERACTIVE = 'a,button,input,select,textarea,label';
+const INTERACTIVE = 'a,button,input,select,textarea,label,details';
 
 /** A list row: flex layout, top divider, and a `group` for hover-reveal actions. */
 export function Row({
@@ -15,12 +15,14 @@ export function Row({
   className,
   onActivate,
   activateLabel,
+  activateId,
 }: {
   children: ReactNode;
   className?: string;
   /** When set, clicking the row (outside its own controls) opens a preview. */
   onActivate?: () => void;
   activateLabel?: string;
+  activateId?: string;
 }) {
   if (!onActivate) {
     return <div className={cn(BASE, className)}>{children}</div>;
@@ -40,6 +42,7 @@ export function Row({
       className={cn(BASE, 'relative cursor-pointer transition-colors hover:bg-panel/60', className)}
     >
       <button
+        id={activateId}
         type="button"
         data-row-overlay=""
         aria-label={activateLabel}

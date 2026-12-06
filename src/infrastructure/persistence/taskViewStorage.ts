@@ -30,7 +30,7 @@ export function loadTaskOverviewExpanded(compact = false): boolean {
   } catch {
     // Use the layout's default when storage is unavailable.
   }
-  return !compact;
+  return false;
 }
 
 export function saveTaskOverviewExpanded(expanded: boolean, compact = false): void {

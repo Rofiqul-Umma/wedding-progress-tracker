@@ -83,9 +83,10 @@ export function TaskStatusControl({ stage, taskName, showStage, compact, id, onM
         }
       }}
       onKeyDown={(event) => {
-        if (nativePopover || event.key !== 'Escape' || !expanded) return;
-        event.preventDefault();
+        if (event.key !== 'Escape' || !expanded) return;
         event.stopPropagation();
+        if (nativePopover) return;
+        event.preventDefault();
         close();
       }}
     >

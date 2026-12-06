@@ -22,6 +22,7 @@ interface TaskDetailProps {
   variant: TaskDetailVariant;
   /** Omit to hide the header edit button (e.g. when a preview footer owns editing). */
   onEdit?: (task: Task) => void;
+  embedded?: boolean;
 }
 
 export function DashboardTaskDetail({ task, onEdit }: Omit<TaskDetailProps, 'variant'>) {
@@ -40,7 +41,7 @@ const SHORT_DATE: Intl.DateTimeFormatOptions = {
   year: '2-digit',
 };
 
-export function TaskDetail({ task, variant, onEdit }: TaskDetailProps) {
+export function TaskDetail({ task, variant, onEdit, embedded = false }: TaskDetailProps) {
   const { t } = useTranslation();
   const { state } = usePlan();
   const { openImage } = useUi();
@@ -143,24 +144,27 @@ export function TaskDetail({ task, variant, onEdit }: TaskDetailProps) {
 
   return (
     <>
-      <div className="mb-5 flex items-center justify-between">
-        <h3 className="text-lg font-bold">{t('detail.title')}</h3>
-        {onEdit && (
-          <button
-            type="button"
-            onClick={() => onEdit(task)}
-            aria-label={t('detail.editAria', { name: task.title })}
-            title={t('common.edit')}
-            className="grid h-8 w-8 place-items-center rounded-[9px] border border-line-2 bg-app text-muted transition-colors hover:bg-panel hover:text-ink"
-          >
-            <Icon name="edit" size={18} />
-          </button>
-        )}
-      </div>
-
-      <Field label={t('detail.goalName')}>
-        <span className="break-words text-[15px] font-bold">{task.title}</span>
-      </Field>
+      {!embedded && (
+        <>
+          <div className="mb-5 flex items-center justify-between">
+            <h3 className="text-lg font-bold">{t('detail.title')}</h3>
+            {onEdit && (
+              <button
+                type="button"
+                onClick={() => onEdit(task)}
+                aria-label={t('detail.editAria', { name: task.title })}
+                title={t('common.edit')}
+                className="grid h-8 w-8 place-items-center rounded-[9px] border border-line-2 bg-app text-muted transition-colors hover:bg-panel hover:text-ink"
+              >
+                <Icon name="edit" size={18} />
+              </button>
+            )}
+          </div>
+          <Field label={t('detail.goalName')}>
+            <span className="break-words text-[15px] font-bold">{task.title}</span>
+          </Field>
+        </>
+      )}
 
       {task.description && (
         <Field label={t('tasks.description')}>
@@ -198,13 +202,15 @@ export function TaskDetail({ task, variant, onEdit }: TaskDetailProps) {
         </Field>
       )}
 
-      <Field label={t('detail.status')}>
-        <span>
-          <Chip variant={task.done ? 'lime' : 'dark'}>
-            {status}
-          </Chip>
-        </span>
-      </Field>
+      {!embedded && (
+        <Field label={t('detail.status')}>
+          <span>
+            <Chip variant={task.done ? 'lime' : 'dark'}>
+              {status}
+            </Chip>
+          </span>
+        </Field>
+      )}
 
       <div className="grid grid-cols-2 gap-3.5">
         <Field label={t('detail.created')}>

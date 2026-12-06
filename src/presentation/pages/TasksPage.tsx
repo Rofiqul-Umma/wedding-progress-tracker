@@ -5,7 +5,7 @@ import { Select } from '@presentation/components/ui/Select';
 import { Card } from '@presentation/components/ui/Card';
 import { Icon } from '@presentation/components/ui/Icon';
 import { TaskBoard } from '@presentation/components/tasks/TaskBoard';
-import { TaskOverviewBento } from '@presentation/components/tasks/TaskOverviewBento';
+import { TaskOverview } from '@presentation/components/tasks/TaskOverview';
 import { TaskRow } from '@presentation/components/tasks/TaskRow';
 import { TaskTimelineView } from '@presentation/components/tasks/TaskTimelineView';
 import { TaskDetailDrawer } from '@presentation/components/tasks/TaskDetailDrawer';
@@ -44,29 +44,8 @@ const VIEW_ICON: Record<TaskView, string> = {
   timeline: 'timeline',
 };
 
-const DESKTOP_DRAWER_QUERY = '(min-width: 1040px)';
 const COMPACT_WORKSPACE_WIDTH = 544;
-
-function useDesktopDrawer(): boolean {
-  const [matches, setMatches] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia(DESKTOP_DRAWER_QUERY).matches
-      : false,
-  );
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return;
-    }
-    const mql = window.matchMedia(DESKTOP_DRAWER_QUERY);
-    setMatches(mql.matches);
-    const onChange = (event: MediaQueryListEvent) => setMatches(event.matches);
-    mql.addEventListener('change', onChange);
-    return () => mql.removeEventListener('change', onChange);
-  }, []);
-
-  return matches;
-}
+const SPLIT_TASK_WORKSPACE_WIDTH = 960;
 
 export function TasksPage() {
   const { t } = useTranslation();
@@ -85,8 +64,10 @@ export function TasksPage() {
   const [filters, setFilters] = useState(DEFAULT_TASK_FILTERS);
   const { status: filter, sort: sortBy, category: categoryFilter } = filters;
   const [drawerTaskId, setDrawerTaskId] = useState<string | null>(null);
-  const isDesktopDrawer = useDesktopDrawer();
-  const [compact, setCompact] = useState(false);
+  const [workspaceWidth, setWorkspaceWidth] = useState(0);
+  const compact = workspaceWidth > 0 && workspaceWidth <= COMPACT_WORKSPACE_WIDTH;
+  const desktop = workspaceWidth > COMPACT_WORKSPACE_WIDTH;
+  const splitDrawer = workspaceWidth >= SPLIT_TASK_WORKSPACE_WIDTH;
   const workspaceRef = useRef<HTMLDivElement>(null);
   const statusFilterRef = useRef<HTMLSelectElement>(null);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
@@ -100,10 +81,7 @@ export function TasksPage() {
   useLayoutEffect(() => {
     const workspace = workspaceRef.current;
     if (!workspace) return;
-    const measure = () => {
-      const width = workspace.getBoundingClientRect().width;
-      setCompact(width > 0 && width <= COMPACT_WORKSPACE_WIDTH);
-    };
+    const measure = () => setWorkspaceWidth(workspace.getBoundingClientRect().width);
     measure();
     if (typeof ResizeObserver === 'undefined') {
       window.addEventListener('resize', measure);
@@ -143,11 +121,21 @@ export function TasksPage() {
     return TASK_STAGES.filter((stage) => stage === filter);
   }, [filter]);
 
-  const showDrawer = view === 'list' && isDesktopDrawer && !compact;
+  const showDrawer = view === 'list' && desktop;
   const activeDrawerTask =
     showDrawer && drawerTaskId
       ? (visible.find((task) => task.id === drawerTaskId) ?? null)
       : null;
+
+  useEffect(() => {
+    if (!drawerTaskId || activeDrawerTask) return;
+    setDrawerTaskId(null);
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) {
+        (compact ? filterButtonRef.current : statusFilterRef.current)?.focus();
+      }
+    });
+  }, [drawerTaskId, activeDrawerTask, compact]);
 
   function changeView(nextView: TaskView) {
     setView(nextView);
@@ -180,6 +168,16 @@ export function TasksPage() {
 
   function focusFilterControls() {
     (compact ? filterButtonRef.current : statusFilterRef.current)?.focus();
+  }
+
+  function closeDrawer() {
+    const id = drawerTaskId;
+    setDrawerTaskId(null);
+    requestAnimationFrame(() => {
+      const trigger = document.getElementById(`task-row-${id}`);
+      if (trigger instanceof HTMLButtonElement) trigger.focus({ preventScroll: true });
+      else focusFilterControls();
+    });
   }
 
   function toggleInList(task: Task) {
@@ -216,7 +214,7 @@ export function TasksPage() {
 
   return (
     <div ref={workspaceRef} className="tasks-workspace">
-      <TaskOverviewBento
+      <TaskOverview
         tasks={state.tasks}
         activeFilter={filter}
         compact={compact}
@@ -239,7 +237,7 @@ export function TasksPage() {
           />
         ) : (
           <div className="task-toolbar-heading">
-            <h2 className="text-[16px] font-bold tracking-tight text-ink">
+            <h2 className={desktop ? 'sr-only' : 'text-[16px] font-bold tracking-tight text-ink'}>
               {t('tasks.allTasks')}
             </h2>
             <div
@@ -279,6 +277,7 @@ export function TasksPage() {
       {view === 'board' ? (
         <TaskBoard
           tasks={visible}
+          dense={desktop}
           stages={boardStages}
           showNoMatches={visible.length === 0}
           onAdd={addToStage}
@@ -291,6 +290,7 @@ export function TasksPage() {
         <TaskTimelineView
           tasks={visible}
           compact={compact}
+          dense={desktop}
           onToggle={toggleInList}
           onOpen={openTask}
           onMove={moveInView}
@@ -300,15 +300,23 @@ export function TasksPage() {
       ) : visible.length ? (
         <div
           className="task-list-workspace"
-          data-has-drawer={Boolean(activeDrawerTask) || undefined}
+          data-has-drawer={(splitDrawer && Boolean(activeDrawerTask)) || undefined}
         >
-          <Card className="task-list">
-            <div className="task-list-grid">
+          <Card className={cn('task-list', desktop && 'task-list-dense')}>
+            <div className={cn('task-list-grid', desktop && 'task-list-grid-dense')}>
+              {desktop && (
+                <div className="task-list-head bg-panel text-xs font-semibold text-muted">
+                  <span className="col-start-2">{t('forms.task.title')}</span>
+                  <span>{t('tasks.sortDue')}</span>
+                  <span>{t('tasks.status')}</span>
+                </div>
+              )}
               {visible.map((task) => (
                 <TaskRow
                   key={task.id}
                   task={task}
                   compact={compact}
+                  dense={desktop}
                   selected={activeDrawerTask?.id === task.id}
                   onToggle={() => toggleInList(task)}
                   onOpen={() => openTask(task.id)}
@@ -323,10 +331,14 @@ export function TasksPage() {
           {activeDrawerTask && (
             <TaskDetailDrawer
               task={activeDrawerTask}
-              onClose={() => setDrawerTaskId(null)}
+              mode={splitDrawer ? 'split' : 'overlay'}
+              onClose={closeDrawer}
               onMove={(stage) => moveInView(activeDrawerTask.id, stage)}
               onEdit={() => editTask(activeDrawerTask)}
-              onDelete={() => deleteTask(activeDrawerTask.id)}
+              onDelete={() => {
+                deleteTask(activeDrawerTask.id);
+                closeDrawer();
+              }}
             />
           )}
         </div>

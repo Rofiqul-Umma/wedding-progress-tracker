@@ -17,6 +17,7 @@ import { TaskStatusControl } from './TaskStatusControl';
 interface TaskRowProps {
   task: Task;
   compact?: boolean;
+  dense?: boolean;
   selected?: boolean;
   onToggle: () => void;
   onOpen: () => void;
@@ -28,6 +29,7 @@ interface TaskRowProps {
 export function TaskRow({
   task,
   compact = false,
+  dense = false,
   selected = false,
   onToggle,
   onOpen,
@@ -38,7 +40,7 @@ export function TaskRow({
   const { t } = useTranslation();
   const catLabel = useCategoryLabel();
   const color = categoryColor(task.cat);
-  const descriptionSnippet = !compact && task.description
+  const descriptionSnippet = !compact && !dense && task.description
     ? stripNoteFormatting(task.description).trim()
     : '';
   const statusControl = (
@@ -56,9 +58,11 @@ export function TaskRow({
       className={cn(
         'task-list-row',
         compact && 'task-list-row-compact',
+        dense && 'task-list-row-dense',
         selected && 'bg-panel/80 ring-1 ring-inset ring-line-2',
       )}
       onActivate={onOpen}
+      activateId={`task-row-${task.id}`}
       activateLabel={t('preview.viewAria', { name: task.title })}
     >
       <Check
@@ -67,7 +71,7 @@ export function TaskRow({
         label={`${task.done ? t('tasks.markTodo') : t('tasks.markComplete')}: ${task.title}`}
         touchTarget={compact}
       />
-      {!compact && (
+      {!compact && !dense && (
         <div className="task-list-avatar">
           <Avatar color={color} icon={itemIcon(task.icon, task.cat)} />
         </div>
@@ -118,7 +122,7 @@ export function TaskRow({
         <div className="task-list-controls">
           <TaskDue task={task} />
           {statusControl}
-          <TaskActions task={task} variant="list" onEdit={onEdit} onDelete={onDelete} />
+          <TaskActions task={task} variant="list" menu={dense} onEdit={onEdit} onDelete={onDelete} />
         </div>
       )}
     </Row>

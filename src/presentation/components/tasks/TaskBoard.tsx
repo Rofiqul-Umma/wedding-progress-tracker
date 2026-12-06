@@ -15,7 +15,7 @@ import { TaskDue } from './TaskDue';
 import { TaskStatusControl } from './TaskStatusControl';
 
 const TASK_DRAG_TYPE = 'application/x-evermore-task';
-const INTERACTIVE_SELECTOR = 'a,button,input,select,textarea,label,[popover]';
+const INTERACTIVE_SELECTOR = 'a,button,input,select,textarea,label,details,[popover]';
 const STAGE_ICONS: Record<TaskStage, string> = {
   todo: 'format_list_bulleted',
   inProgress: 'schedule',
@@ -24,6 +24,7 @@ const STAGE_ICONS: Record<TaskStage, string> = {
 
 interface TaskBoardProps {
   tasks: readonly Task[];
+  dense?: boolean;
   stages?: readonly TaskStage[];
   showNoMatches: boolean;
   onAdd: (stage: TaskStage) => void;
@@ -35,6 +36,7 @@ interface TaskBoardProps {
 
 export function TaskBoard({
   tasks,
+  dense = false,
   stages = TASK_STAGES,
   showNoMatches,
   onAdd,
@@ -160,6 +162,7 @@ export function TaskBoard({
                     <TaskBoardCard
                       key={task.id}
                       task={task}
+                      dense={dense}
                       stage={stage}
                       moveId={`${boardId}-move-${task.id}`}
                       dragging={draggingId === task.id}
@@ -191,6 +194,7 @@ export function TaskBoard({
 
 interface TaskBoardCardProps {
   task: Task;
+  dense: boolean;
   stage: TaskStage;
   moveId: string;
   dragging: boolean;
@@ -205,6 +209,7 @@ interface TaskBoardCardProps {
 
 function TaskBoardCard({
   task,
+  dense,
   stage,
   moveId,
   dragging,
@@ -219,11 +224,11 @@ function TaskBoardCard({
   const { t } = useTranslation();
   const categoryLabel = useCategoryLabel();
   const color = categoryColor(task.cat);
-  const descriptionSnippet = task.description ? stripNoteFormatting(task.description).trim() : '';
+  const descriptionSnippet = !dense && task.description ? stripNoteFormatting(task.description).trim() : '';
 
   return (
     <li
-      className="task-board-card"
+      className={cn('task-board-card', dense && 'task-board-card-dense')}
       draggable
       data-dragging={dragging || undefined}
       data-done={stage === 'done' || undefined}
@@ -264,18 +269,19 @@ function TaskBoardCard({
         </p>
       )}
 
-      <div className="task-board-tags">
+      <div className="task-board-tags items-center">
         <span className="task-board-tag" style={{ backgroundColor: tint(color), color }}>
           <Icon name={itemIcon(task.icon, task.cat)} size={13} />
           {categoryLabel(task.cat) || t('tasks.task')}
         </span>
+        {dense && <TaskChecklistBar description={task.description} compact />}
       </div>
 
-      <TaskChecklistBar description={task.description} className="mt-2.5" />
+      {!dense && <TaskChecklistBar description={task.description} className="mt-2.5" />}
 
       <div className="task-board-footer">
         <TaskStatusControl id={moveId} stage={stage} taskName={task.title} onMove={onMove} />
-        <TaskActions task={task} onEdit={onEdit} onDelete={onDelete} />
+        <TaskActions task={task} menu={dense} onEdit={onEdit} onDelete={onDelete} />
       </div>
     </li>
   );

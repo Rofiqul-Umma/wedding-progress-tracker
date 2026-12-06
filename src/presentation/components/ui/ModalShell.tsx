@@ -12,6 +12,7 @@ interface ModalShellProps {
   labelledBy?: string;
   ariaLabel?: string;
   backDismissActive?: boolean;
+  placement?: 'center' | 'right';
 }
 
 const FOCUSABLE =
@@ -28,6 +29,7 @@ export function ModalShell({
   labelledBy,
   ariaLabel,
   backDismissActive = true,
+  placement = 'center',
 }: ModalShellProps) {
   const layerRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -95,7 +97,12 @@ export function ModalShell({
   const content = (
     <div
       ref={layerRef}
-      className="backdrop-fade-in fixed inset-0 z-[100] grid place-items-center bg-scrim backdrop-blur-[3px] pt-[calc(1.25rem+var(--sa-top))] pb-[calc(1.25rem+var(--sa-bottom))] pl-[calc(1.25rem+var(--sa-left))] pr-[calc(1.25rem+var(--sa-right))] max-[560px]:items-end max-[560px]:px-0 max-[560px]:pb-0 max-[560px]:pt-[calc(0.75rem+var(--sa-top))]"
+      className={cn(
+        'backdrop-fade-in fixed inset-0 z-[100] grid bg-scrim backdrop-blur-[3px]',
+        placement === 'right'
+          ? 'items-stretch justify-items-end pl-[var(--sa-left)]'
+          : 'place-items-center pt-[calc(1.25rem+var(--sa-top))] pb-[calc(1.25rem+var(--sa-bottom))] pl-[calc(1.25rem+var(--sa-left))] pr-[calc(1.25rem+var(--sa-right))] max-[560px]:items-end max-[560px]:px-0 max-[560px]:pb-0 max-[560px]:pt-[calc(0.75rem+var(--sa-top))]',
+      )}
       onPointerDown={(e) => {
         pointerDownOnBackdrop.current = e.target === e.currentTarget;
       }}
@@ -116,18 +123,25 @@ export function ModalShell({
         tabIndex={-1}
         onKeyDown={onKeyDown}
         className={cn(
-          'modal-pop-in max-h-full w-full overflow-auto overscroll-contain rounded-[20px] bg-app shadow-lg focus:outline-none max-[560px]:max-h-[min(92dvh,100%)] max-[560px]:rounded-b-none max-[560px]:rounded-t-[22px] max-[560px]:pl-[var(--sa-left)] max-[560px]:pr-[var(--sa-right)] max-[560px]:pb-[var(--sa-bottom)]',
-          size === 'lg' ? 'max-w-[560px]' : 'max-w-[520px]',
+          'modal-pop-in max-h-full w-full overflow-auto overscroll-contain bg-app shadow-lg focus:outline-none',
+          placement === 'right'
+            ? 'max-w-[28rem] border-l border-line pt-[var(--sa-top)] pr-[var(--sa-right)] pb-[var(--sa-bottom)]'
+            : cn(
+              'rounded-[20px] max-[560px]:max-h-[min(92dvh,100%)] max-[560px]:rounded-b-none max-[560px]:rounded-t-[22px] max-[560px]:pl-[var(--sa-left)] max-[560px]:pr-[var(--sa-right)] max-[560px]:pb-[var(--sa-bottom)]',
+              size === 'lg' ? 'max-w-[560px]' : 'max-w-[520px]',
+            ),
         )}
       >
-        <div
-          ref={handleRef}
-          data-sheet-handle=""
-          aria-hidden="true"
-          className="hidden max-[560px]:sticky max-[560px]:top-0 max-[560px]:z-20 max-[560px]:flex max-[560px]:cursor-grab max-[560px]:touch-none max-[560px]:justify-center max-[560px]:bg-app max-[560px]:pb-1.5 max-[560px]:pt-2.5 max-[560px]:active:cursor-grabbing"
-        >
-          <div className="h-1 w-9 rounded-full bg-line-2" />
-        </div>
+        {placement === 'center' && (
+          <div
+            ref={handleRef}
+            data-sheet-handle=""
+            aria-hidden="true"
+            className="hidden max-[560px]:sticky max-[560px]:top-0 max-[560px]:z-20 max-[560px]:flex max-[560px]:cursor-grab max-[560px]:touch-none max-[560px]:justify-center max-[560px]:bg-app max-[560px]:pb-1.5 max-[560px]:pt-2.5 max-[560px]:active:cursor-grabbing"
+          >
+            <div className="h-1 w-9 rounded-full bg-line-2" />
+          </div>
+        )}
         {children}
       </div>
     </div>

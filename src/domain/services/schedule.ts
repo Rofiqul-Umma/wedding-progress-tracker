@@ -280,7 +280,7 @@ export function nearestTaskDueDate(
   return null;
 }
 
-export type TaskTimelineBucketKey = 'overdue' | 'soon' | 'upcoming' | 'unscheduled' | 'done';
+export type TaskTimelineBucketKey = 'overdue' | 'today' | 'soon' | 'upcoming' | 'unscheduled' | 'done';
 
 export interface TaskTimelineGroup {
   key: TaskTimelineBucketKey;
@@ -289,6 +289,7 @@ export interface TaskTimelineGroup {
 
 const TIMELINE_BUCKET_ORDER: readonly TaskTimelineBucketKey[] = [
   'overdue',
+  'today',
   'soon',
   'upcoming',
   'unscheduled',
@@ -305,6 +306,7 @@ export function groupTasksForTimeline(
 ): TaskTimelineGroup[] {
   const buckets: Record<TaskTimelineBucketKey, { task: Task; dd: number | null }[]> = {
     overdue: [],
+    today: [],
     soon: [],
     upcoming: [],
     unscheduled: [],
@@ -321,6 +323,8 @@ export function groupTasksForTimeline(
       buckets.unscheduled.push({ task, dd: null });
     } else if (dd < 0) {
       buckets.overdue.push({ task, dd });
+    } else if (dd === 0) {
+      buckets.today.push({ task, dd });
     } else if (dd <= 14) {
       buckets.soon.push({ task, dd });
     } else {
