@@ -29,4 +29,12 @@ describe('taskViewStorage', () => {
     saveTaskOverviewExpanded(true);
     expect(loadTaskOverviewExpanded()).toBe(true);
   });
+
+  it('starts the compact overview collapsed and stores its preference separately', () => {
+    expect(loadTaskOverviewExpanded(true)).toBe(false);
+    saveTaskOverviewExpanded(false);
+    saveTaskOverviewExpanded(true, true);
+    expect(loadTaskOverviewExpanded()).toBe(false);
+    expect(loadTaskOverviewExpanded(true)).toBe(true);
+  });
 });

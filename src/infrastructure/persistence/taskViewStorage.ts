@@ -2,6 +2,7 @@ export type TaskView = 'list' | 'board' | 'timeline';
 
 const TASK_VIEW_KEY = 'evermore.tasks.view';
 const TASK_OVERVIEW_KEY = 'evermore.tasksOverview.v1';
+const COMPACT_TASK_OVERVIEW_KEY = 'evermore.tasksOverview.compact.v1';
 
 export function loadTaskView(): TaskView {
   try {
@@ -21,17 +22,23 @@ export function saveTaskView(view: TaskView): void {
   }
 }
 
-export function loadTaskOverviewExpanded(): boolean {
+export function loadTaskOverviewExpanded(compact = false): boolean {
   try {
-    return localStorage.getItem(TASK_OVERVIEW_KEY) !== 'collapsed';
+    const preference = localStorage.getItem(compact ? COMPACT_TASK_OVERVIEW_KEY : TASK_OVERVIEW_KEY);
+    if (preference === 'expanded') return true;
+    if (preference === 'collapsed') return false;
   } catch {
-    return true;
+    // Use the layout's default when storage is unavailable.
   }
+  return !compact;
 }
 
-export function saveTaskOverviewExpanded(expanded: boolean): void {
+export function saveTaskOverviewExpanded(expanded: boolean, compact = false): void {
   try {
-    localStorage.setItem(TASK_OVERVIEW_KEY, expanded ? 'expanded' : 'collapsed');
+    localStorage.setItem(
+      compact ? COMPACT_TASK_OVERVIEW_KEY : TASK_OVERVIEW_KEY,
+      expanded ? 'expanded' : 'collapsed',
+    );
   } catch {
     // Safe fallback when storage is unavailable.
   }

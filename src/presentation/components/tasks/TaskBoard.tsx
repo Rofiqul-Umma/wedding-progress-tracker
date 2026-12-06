@@ -141,7 +141,7 @@ export function TaskBoard({
                   <span className="task-board-stage-icon">
                     <Icon name={STAGE_ICONS[stage]} size={15} />
                   </span>
-                  <span className="truncate">{stageLabel}</span>
+                  <span className="min-w-0 wrap-anywhere">{stageLabel}</span>
                   <span className="task-board-count">{grouped[stage].length}</span>
                 </h2>
                 <button

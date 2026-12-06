@@ -13,6 +13,12 @@ const STAGE_STYLE: Record<TaskStage, string> = {
 const CONTROL =
   'inline-flex min-h-8 items-center gap-1 rounded-md px-2 py-1 text-left text-xs font-bold whitespace-nowrap hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink [@media(pointer:coarse)]:min-h-9';
 
+const COMPACT_STAGE_TEXT: Record<TaskStage, string> = {
+  todo: 'text-muted',
+  inProgress: 'text-info',
+  done: 'text-lime-ink',
+};
+
 function supportsNativePopover(): boolean {
   return (
     typeof HTMLElement !== 'undefined' &&
@@ -24,11 +30,12 @@ interface TaskStatusControlProps {
   stage: TaskStage;
   taskName: string;
   showStage?: boolean;
+  compact?: boolean;
   id?: string;
   onMove: (stage: TaskStage) => void;
 }
 
-export function TaskStatusControl({ stage, taskName, showStage, id, onMove }: TaskStatusControlProps) {
+export function TaskStatusControl({ stage, taskName, showStage, compact, id, onMove }: TaskStatusControlProps) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -93,10 +100,13 @@ export function TaskStatusControl({ stage, taskName, showStage, id, onMove }: Ta
         aria-controls={optionsId}
         onClick={nativePopover ? undefined : () => setExpanded((current) => !current)}
         {...triggerProps}
-        className={cn(CONTROL, showStage ? STAGE_STYLE[stage] : 'text-muted')}
+        className={compact ? cn(
+          'inline-flex min-h-8 max-w-full items-center gap-0.5 rounded-md px-1 text-left text-xs font-semibold wrap-anywhere hover:bg-panel focus-visible:outline-2 focus-visible:outline-ink',
+          COMPACT_STAGE_TEXT[stage],
+        ) : cn(CONTROL, showStage ? STAGE_STYLE[stage] : 'text-muted')}
       >
         {showStage ? currentStage : t('tasks.move')}
-        <Icon name="expand_more" size={15} className={cn('transition-transform', expanded && 'rotate-180')} />
+        <Icon name="expand_more" size={compact ? 13 : 15} className={cn('transition-transform', expanded && 'rotate-180')} />
       </button>
       <div
         ref={popoverRef}

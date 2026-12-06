@@ -1,20 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, EmptyRow } from '@presentation/components/ui/EmptyState';
 import { Select } from '@presentation/components/ui/Select';
 import { Card } from '@presentation/components/ui/Card';
-import { Check } from '@presentation/components/ui/Check';
-import { Row } from '@presentation/components/ui/Row';
-import { Avatar } from '@presentation/components/ui/Avatar';
 import { Icon } from '@presentation/components/ui/Icon';
 import { TaskBoard } from '@presentation/components/tasks/TaskBoard';
-import { TaskActions } from '@presentation/components/tasks/TaskActions';
-import { TaskDue } from '@presentation/components/tasks/TaskDue';
-import { TaskStatusControl } from '@presentation/components/tasks/TaskStatusControl';
 import { TaskOverviewBento } from '@presentation/components/tasks/TaskOverviewBento';
+import { TaskRow } from '@presentation/components/tasks/TaskRow';
 import { TaskTimelineView } from '@presentation/components/tasks/TaskTimelineView';
-import { TaskChecklistBar } from '@presentation/components/tasks/TaskChecklistBar';
 import { TaskDetailDrawer } from '@presentation/components/tasks/TaskDetailDrawer';
+import { TaskFilterControls } from '@presentation/components/tasks/TaskFilterControls';
 import { usePlan } from '@presentation/state/PlanStore';
 import { useSearchMatch } from '@presentation/state/NavStore';
 import { useUi } from '@presentation/state/UiStore';
@@ -24,16 +19,13 @@ import {
   useCategoryLabel,
   useCategoryFilterOptions,
 } from '@presentation/hooks/useCategoryLabel';
-import { categoryColor } from '@domain/value-objects/status';
-import { TASK_STAGES, taskStage, type TaskStage } from '@domain/value-objects/taskStage';
-import { itemIcon } from '@domain/value-objects/icons';
+import { TASK_STAGES, type TaskStage } from '@domain/value-objects/taskStage';
 import { stripNoteFormatting } from '@domain/services/noteFormat';
-import { cn, tint } from '@presentation/lib/cn';
+import { cn } from '@presentation/lib/cn';
 import {
+  DEFAULT_TASK_FILTERS,
   matchesTaskFilter,
   sortTasks,
-  type TaskFilter,
-  type TaskSort,
 } from '@presentation/lib/taskUtils';
 import {
   loadTaskOverviewExpanded,
@@ -53,6 +45,7 @@ const VIEW_ICON: Record<TaskView, string> = {
 };
 
 const DESKTOP_DRAWER_QUERY = '(min-width: 1040px)';
+const COMPACT_WORKSPACE_WIDTH = 544;
 
 function useDesktopDrawer(): boolean {
   const [matches, setMatches] = useState(() =>
@@ -85,37 +78,48 @@ export function TasksPage() {
   const matches = useSearchMatch();
 
   const [view, setView] = useState<TaskView>(loadTaskView);
-  const [overviewExpanded, setOverviewExpanded] = useState<boolean>(
-    loadTaskOverviewExpanded,
-  );
-  const [filter, setFilter] = useState<TaskFilter>('all');
-  const [sortBy, setSortBy] = useState<TaskSort>('due');
+  const [overview, setOverview] = useState(() => ({
+    wide: loadTaskOverviewExpanded(),
+    compact: loadTaskOverviewExpanded(true),
+  }));
+  const [filters, setFilters] = useState(DEFAULT_TASK_FILTERS);
+  const { status: filter, sort: sortBy, category: categoryFilter } = filters;
   const [drawerTaskId, setDrawerTaskId] = useState<string | null>(null);
   const isDesktopDrawer = useDesktopDrawer();
-  const statusFilter = useRef<HTMLSelectElement>(null);
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [compact, setCompact] = useState(false);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const statusFilterRef = useRef<HTMLSelectElement>(null);
+  const filterButtonRef = useRef<HTMLButtonElement>(null);
+  const hasTasks = state.tasks.length > 0;
   const categoryOptions = useCategoryFilterOptions(
     'task',
     state.tasks.map((task) => task.cat),
   );
 
-  const statusOptions = [
-    { value: 'all', label: t('tasks.allStatuses') },
-    { value: 'open', label: t('tasks.stripOpen') },
-    { value: 'overdue', label: t('tasks.filterOverdue') },
-    ...TASK_STAGES.map((stage) => ({
-      value: stage,
-      label: t(`tasks.stage.${stage}`),
-    })),
-  ];
+  // The shell's gutters and safe-area insets are already outside this box.
+  useLayoutEffect(() => {
+    const workspace = workspaceRef.current;
+    if (!workspace) return;
+    const measure = () => {
+      const width = workspace.getBoundingClientRect().width;
+      setCompact(width > 0 && width <= COMPACT_WORKSPACE_WIDTH);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(workspace);
+    return () => observer.disconnect();
+  }, [hasTasks]);
 
-  const sortOptions = [
-    { value: 'due', label: t('tasks.sortDue') },
-    { value: 'stage', label: t('tasks.sortStage') },
-    { value: 'title', label: t('tasks.sortTitle') },
-  ];
+  const viewOptions = TASK_VIEWS.map((option) => ({
+    value: option,
+    label: t(`tasks.view.${option}`),
+  }));
 
-  // Both views search task text and translated category names alongside stored names.
+  // All views search task text and translated category names alongside stored names.
   const visible = useMemo(() => {
     const filtered = state.tasks
       .filter((task) => matchesTaskFilter(task, filter))
@@ -139,8 +143,9 @@ export function TasksPage() {
     return TASK_STAGES.filter((stage) => stage === filter);
   }, [filter]);
 
+  const showDrawer = view === 'list' && isDesktopDrawer && !compact;
   const activeDrawerTask =
-    view === 'list' && isDesktopDrawer && drawerTaskId
+    showDrawer && drawerTaskId
       ? (visible.find((task) => task.id === drawerTaskId) ?? null)
       : null;
 
@@ -151,15 +156,14 @@ export function TasksPage() {
   }
 
   function toggleOverview() {
-    setOverviewExpanded((prev) => {
-      const next = !prev;
-      saveTaskOverviewExpanded(next);
-      return next;
-    });
+    const layout = compact ? 'compact' : 'wide';
+    const expanded = !overview[layout];
+    setOverview({ ...overview, [layout]: expanded });
+    saveTaskOverviewExpanded(expanded, compact);
   }
 
   function openTask(id: string) {
-    if (view === 'list' && isDesktopDrawer) {
+    if (showDrawer) {
       setDrawerTaskId(id);
       return;
     }
@@ -174,27 +178,18 @@ export function TasksPage() {
     openForm(taskForm(task));
   }
 
-  function toggleInList(task: Task) {
-    toggleTask(task.id);
-    if (filter === 'open' && !task.done) statusFilter.current?.focus();
-    else if (filter === 'done' && task.done) statusFilter.current?.focus();
-    else if (filter === 'todo' && !task.done) statusFilter.current?.focus();
-    else if (filter === 'overdue' && !task.done) statusFilter.current?.focus();
+  function focusFilterControls() {
+    (compact ? filterButtonRef.current : statusFilterRef.current)?.focus();
   }
 
-  function moveInList(id: string, stage: TaskStage) {
-    const moved = moveTask(id, stage);
-    if (
-      moved &&
-      filter !== 'all' &&
-      !((filter === 'open' || filter === 'overdue') && stage !== 'done') &&
-      filter !== stage
-    ) {
-      statusFilter.current?.focus();
+  function toggleInList(task: Task) {
+    toggleTask(task.id);
+    if (!matchesTaskFilter({ ...task, done: !task.done, inProgress: undefined }, filter)) {
+      focusFilterControls();
     }
   }
 
-  function moveInBoard(id: string, stage: TaskStage) {
+  function moveInView(id: string, stage: TaskStage) {
     const moved = moveTask(id, stage);
     if (
       moved &&
@@ -202,14 +197,12 @@ export function TasksPage() {
       !((filter === 'open' || filter === 'overdue') && stage !== 'done') &&
       filter !== stage
     ) {
-      statusFilter.current?.focus();
+      focusFilterControls();
     }
     return moved;
   }
 
-  const hasActiveFilter = filter !== 'all' || categoryFilter !== 'all';
-
-  if (!state.tasks.length) {
+  if (!hasTasks) {
     return (
       <EmptyState
         icon="checklist"
@@ -222,85 +215,65 @@ export function TasksPage() {
   }
 
   return (
-    <>
+    <div ref={workspaceRef} className="tasks-workspace">
       <TaskOverviewBento
         tasks={state.tasks}
         activeFilter={filter}
-        expanded={overviewExpanded}
+        compact={compact}
+        expanded={compact ? overview.compact : overview.wide}
         onToggleExpanded={toggleOverview}
-        onSelectFilter={(next) => setFilter(next)}
+        onSelectFilter={(status) => setFilters((current) => ({ ...current, status }))}
         onOpenTask={(id) => openPreview({ kind: 'task', id })}
       />
 
-      <div className="my-4 mb-3 flex flex-wrap items-center justify-between gap-2.5 max-[560px]:my-2.5">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-[16px] font-bold tracking-tight text-ink">
-            {t('tasks.allTasks')}
-          </h2>
-          <div
-            role="group"
+      <div className={compact ? 'my-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2' : 'task-toolbar'}>
+        {compact ? (
+          <Select
+            variant="compact"
             aria-label={t('tasks.view.label')}
-            className="inline-flex shrink-0 gap-1 rounded-xl bg-panel p-1"
-          >
-            {TASK_VIEWS.map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={view === option}
-                onClick={() => changeView(option)}
-                className={cn(
-                  'inline-flex min-h-8 items-center gap-1.5 rounded-[9px] px-2.5 py-1 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
-                  view === option ? 'bg-app text-ink shadow-sm' : 'text-muted hover:text-ink',
-                )}
-              >
-                <Icon name={VIEW_ICON[option]} size={16} />
-                {t(`tasks.view.${option}`)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex min-w-0 flex-wrap items-center gap-2 max-[560px]:w-full">
-          <Select
-            id="taskCategoryFilter"
-            variant="compact"
-            value={categoryFilter}
-            aria-label={t('common.filterCategoryAria')}
-            options={categoryOptions}
-            containerClassName="min-w-0 max-w-full max-[560px]:flex-1"
-            onChange={(e) => setCategoryFilter(e.target.value)}
+            value={view}
+            options={viewOptions}
+            className="min-h-11"
+            containerClassName="min-w-0"
+            onChange={(event) => changeView(event.target.value as TaskView)}
           />
-          <Select
-            ref={statusFilter}
-            variant="compact"
-            value={filter}
-            aria-label={t('tasks.filterStatusAria')}
-            options={statusOptions}
-            containerClassName="min-w-0 max-w-full max-[560px]:flex-1"
-            onChange={(event) => setFilter(event.target.value as TaskFilter)}
-          />
-          <Select
-            variant="compact"
-            value={sortBy}
-            aria-label={t('tasks.sortAria')}
-            options={sortOptions}
-            containerClassName="min-w-0 max-w-full max-[560px]:flex-1"
-            onChange={(event) => setSortBy(event.target.value as TaskSort)}
-          />
-          {hasActiveFilter && (
-            <button
-              type="button"
-              onClick={() => {
-                setFilter('all');
-                setCategoryFilter('all');
-              }}
-              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-line-2 bg-app px-2.5 py-1 text-xs font-semibold text-muted transition-colors hover:bg-panel hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        ) : (
+          <div className="task-toolbar-heading">
+            <h2 className="text-[16px] font-bold tracking-tight text-ink">
+              {t('tasks.allTasks')}
+            </h2>
+            <div
+              role="group"
+              aria-label={t('tasks.view.label')}
+              className="inline-flex gap-1 rounded-xl bg-panel p-1"
             >
-              <Icon name="close" size={14} />
-              {t('tasks.clearFilters')}
-            </button>
-          )}
-        </div>
+              {viewOptions.map(({ value: option, label }) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={view === option}
+                  onClick={() => changeView(option)}
+                  className={cn(
+                    'inline-flex min-h-8 min-w-0 items-center justify-center gap-1.5 rounded-[9px] px-2.5 py-1 text-[13px] font-semibold wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+                    view === option ? 'bg-app text-ink shadow-sm' : 'text-muted hover:text-ink',
+                  )}
+                >
+                  <Icon name={VIEW_ICON[option]} size={16} />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <TaskFilterControls
+          compact={compact}
+          categoryOptions={categoryOptions}
+          values={filters}
+          onChange={setFilters}
+          statusRef={statusFilterRef}
+          triggerRef={filterButtonRef}
+        />
       </div>
 
       {view === 'board' ? (
@@ -311,15 +284,16 @@ export function TasksPage() {
           onAdd={addToStage}
           onEdit={editTask}
           onDelete={deleteTask}
-          onMove={moveInBoard}
+          onMove={moveInView}
           onOpen={openTask}
         />
       ) : view === 'timeline' ? (
         <TaskTimelineView
           tasks={visible}
+          compact={compact}
           onToggle={toggleInList}
           onOpen={openTask}
-          onMove={moveInList}
+          onMove={moveInView}
           onEdit={editTask}
           onDelete={deleteTask}
         />
@@ -334,10 +308,11 @@ export function TasksPage() {
                 <TaskRow
                   key={task.id}
                   task={task}
+                  compact={compact}
                   selected={activeDrawerTask?.id === task.id}
                   onToggle={() => toggleInList(task)}
                   onOpen={() => openTask(task.id)}
-                  onMove={(stage) => moveInList(task.id, stage)}
+                  onMove={(stage) => moveInView(task.id, stage)}
                   onEdit={() => editTask(task)}
                   onDelete={() => deleteTask(task.id)}
                 />
@@ -349,7 +324,7 @@ export function TasksPage() {
             <TaskDetailDrawer
               task={activeDrawerTask}
               onClose={() => setDrawerTaskId(null)}
-              onMove={(stage) => moveInList(activeDrawerTask.id, stage)}
+              onMove={(stage) => moveInView(activeDrawerTask.id, stage)}
               onEdit={() => editTask(activeDrawerTask)}
               onDelete={() => deleteTask(activeDrawerTask.id)}
             />
@@ -358,105 +333,6 @@ export function TasksPage() {
       ) : (
         <EmptyRow>{t('tasks.noFilter')}</EmptyRow>
       )}
-    </>
-  );
-}
-
-interface TaskRowProps {
-  task: Task;
-  selected?: boolean;
-  onToggle: () => void;
-  onOpen: () => void;
-  onMove: (stage: TaskStage) => void;
-  onEdit: () => void;
-  onDelete: () => void;
-}
-
-function TaskRow({
-  task,
-  selected = false,
-  onToggle,
-  onOpen,
-  onMove,
-  onEdit,
-  onDelete,
-}: TaskRowProps) {
-  const { t } = useTranslation();
-  const catLabel = useCategoryLabel();
-  const color = categoryColor(task.cat);
-  const descriptionSnippet = task.description
-    ? stripNoteFormatting(task.description).trim()
-    : '';
-
-  return (
-    <Row
-      className={cn(
-        'task-list-row',
-        selected && 'bg-panel/80 ring-1 ring-inset ring-line-2',
-      )}
-      onActivate={onOpen}
-      activateLabel={t('preview.viewAria', { name: task.title })}
-    >
-      <Check
-        checked={task.done}
-        onChange={onToggle}
-        label={`${task.done ? t('tasks.markTodo') : t('tasks.markComplete')}: ${task.title}`}
-      />
-      <Avatar color={color} icon={itemIcon(task.icon, task.cat)} />
-      <div className="min-w-0 flex-1">
-        <div
-          className={cn(
-            'line-clamp-2 text-[14.5px] font-bold wrap-anywhere',
-            task.done && 'text-faint line-through',
-          )}
-        >
-          {task.title}
-        </div>
-        {descriptionSnippet && (
-          <p
-            className={cn(
-              'mt-0.5 line-clamp-2 text-[13px] leading-snug wrap-anywhere',
-              task.done ? 'text-faint' : 'text-muted',
-            )}
-          >
-            {descriptionSnippet}
-          </p>
-        )}
-        <div
-          className={cn(
-            'flex flex-wrap items-center gap-1.5',
-            descriptionSnippet ? 'mt-1.5' : 'mt-1',
-          )}
-        >
-          <span
-            className={cn(
-              'inline-flex max-w-full items-center rounded-[5px] px-[7px] py-[2px] text-[11px] font-bold leading-[1.35]',
-              task.done && 'opacity-70',
-            )}
-            style={{ backgroundColor: tint(color), color }}
-          >
-            <span className="truncate">
-              {catLabel(task.cat) || t('tasks.task')}
-            </span>
-          </span>
-          <TaskChecklistBar description={task.description} compact />
-        </div>
-      </div>
-      <div className="task-list-controls">
-        <TaskDue task={task} />
-        <TaskStatusControl
-          stage={taskStage(task)}
-          taskName={task.title}
-          showStage
-          onMove={onMove}
-        />
-        <TaskActions
-          task={task}
-          variant="list"
-          onEdit={onEdit}
-          onDelete={onDelete}
-        />
-      </div>
-    </Row>
+    </div>
   );
 }

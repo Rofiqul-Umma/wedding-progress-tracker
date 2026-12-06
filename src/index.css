@@ -976,12 +976,45 @@ dialog::backdrop {
 /* ============================================================
    Tasks Bento Overview, Calendar, Split Drawer & Board
    ============================================================ */
+.tasks-workspace {
+  container: tasks-workspace / inline-size;
+}
+
+.task-toolbar,
+.task-toolbar-heading,
+.task-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.task-toolbar {
+  justify-content: space-between;
+  gap: 0.625rem;
+  margin-block: 1rem 0.75rem;
+}
+
+.task-toolbar-heading {
+  gap: 0.75rem;
+}
+
+.task-filters {
+  min-inline-size: 0;
+  gap: 0.5rem;
+}
+
+.task-filter {
+  min-inline-size: 0;
+  max-inline-size: min(100%, 16rem);
+}
+
 .task-bento {
   container: task-bento / inline-size;
 }
 
 .task-bento-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
@@ -1049,6 +1082,13 @@ dialog::backdrop {
   padding-bottom: 2px;
 }
 
+@media (pointer: coarse) {
+  .task-calendar-nav button {
+    min-inline-size: 2.25rem;
+    min-block-size: 2.25rem;
+  }
+}
+
 .task-calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(6.75rem, 1fr));
@@ -1103,6 +1143,10 @@ dialog::backdrop {
 
 .task-list {
   container: task-list / inline-size;
+}
+
+.task-list-avatar {
+  flex: none;
 }
 
 .task-list-grid > .task-list-row:first-child {
@@ -1160,6 +1204,39 @@ dialog::backdrop {
   }
 }
 
+@container task-list (width <= 24rem) {
+  .task-list-row {
+    align-items: start;
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+
+  .task-list-controls {
+    row-gap: 0.25rem;
+  }
+
+  .task-list-controls > :first-child {
+    flex: 1 1 6rem;
+  }
+
+  .task-list-controls > :last-child {
+    margin-inline-start: auto;
+  }
+}
+
+.task-list-row.task-list-row-compact {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+}
+
+@media (max-width: 560px) {
+  .task-list-actions:not(:has(> :is(a, button))) {
+    display: none;
+  }
+}
+
 .task-status-popover {
   flex-wrap: wrap;
   gap: 0.25rem;
@@ -1181,22 +1258,23 @@ dialog::backdrop {
   }
 }
 
-@supports (position-area: block-end) {
-  [popover].task-status-popover {
-    inset: auto;
-    margin: 4px 0 0;
-    position-area: block-end span-inline-end;
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
-  }
+[popover].task-status-popover {
+  position: fixed;
+  inset: auto calc(0.75rem + var(--sa-right)) calc(0.75rem + var(--sa-bottom)) calc(0.75rem + var(--sa-left));
+  max-inline-size: min(20rem, calc(100vw - 1.5rem - var(--sa-left) - var(--sa-right)));
+  margin-inline: auto;
+  justify-content: center;
 }
 
-@supports not (position-area: block-end) {
-  [popover].task-status-popover {
-    position: fixed;
-    inset: auto calc(0.75rem + var(--sa-right)) calc(0.75rem + var(--sa-bottom)) calc(0.75rem + var(--sa-left));
-    max-inline-size: min(20rem, calc(100vw - 1.5rem - var(--sa-left) - var(--sa-right)));
-    margin-inline: auto;
-    justify-content: center;
+@supports (position-area: block-end) {
+  @container tasks-workspace (width > 34rem) {
+    [popover].task-status-popover {
+      inset: auto;
+      margin: 4px 0 0;
+      justify-content: start;
+      position-area: block-end span-inline-end;
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    }
   }
 }
 
@@ -1207,6 +1285,16 @@ dialog::backdrop {
   z-index: 30;
   width: max-content;
   max-inline-size: 16rem;
+}
+
+@container tasks-workspace (width <= 34rem) {
+  .task-status-popover-fallback {
+    position: static;
+    top: auto;
+    inline-size: auto;
+    max-inline-size: 100%;
+    margin-block-start: 0.25rem;
+  }
 }
 
 .task-board {

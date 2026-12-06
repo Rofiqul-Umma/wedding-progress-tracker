@@ -69,6 +69,7 @@ import {
   Link2,
   List,
   ListChecks,
+  ListFilter,
   ListOrdered,
   ListTodo,
   Lock,
@@ -176,6 +177,7 @@ export const ICON_MAP = {
   chevron_left: ChevronLeft,
   chevron_right: ChevronRight,
   sort: ArrowUpDown,
+  filter_list: ListFilter,
 
   // --- actions ---
   add: Plus,

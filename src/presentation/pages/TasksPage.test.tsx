@@ -502,6 +502,107 @@ describe('TasksPage (integration)', () => {
     expect(screen.getByRole('button', { name: 'Timeline' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  describe('compact workspace', () => {
+    function measureWorkspace(width: number) {
+      const measure = HTMLElement.prototype.getBoundingClientRect;
+      return vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('tasks-workspace')
+          ? new DOMRect(0, 0, width, 0)
+          : measure.call(this);
+      });
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('collapses the overview by default and remembers the compact preference', async () => {
+      measureWorkspace(240);
+      const user = userEvent.setup();
+      const page = renderWithProviders(<TasksPage />);
+
+      expect(screen.queryByRole('heading', { name: 'Task Status Overview' })).not.toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Task view' })).toHaveValue('list');
+      await user.click(screen.getByRole('button', { name: /Show overview/ }));
+      expect(screen.getByRole('heading', { name: 'Task Status Overview' })).toBeInTheDocument();
+
+      page.unmount();
+      renderWithProviders(<TasksPage />);
+      expect(screen.getByRole('button', { name: 'Hide overview' })).toBeInTheDocument();
+    });
+
+    it('applies category, status and sort together, keeps them across views, and restores focus', async () => {
+      measureWorkspace(240);
+      const user = userEvent.setup();
+      renderWithProviders(<TasksPage />);
+
+      const filters = screen.getByRole('button', { name: 'Filters' });
+      await user.click(filters);
+      let sheet = within(screen.getByRole('dialog', { name: 'Filters' }));
+      await user.selectOptions(sheet.getByRole('combobox', { name: 'Category' }), 'Stationery');
+      await user.keyboard('{Escape}');
+      expect(filters).toHaveFocus();
+      expect(screen.getByText('Order wedding bands')).toBeInTheDocument();
+
+      await user.click(filters);
+      sheet = within(screen.getByRole('dialog', { name: 'Filters' }));
+      await user.selectOptions(sheet.getByRole('combobox', { name: 'Category' }), 'Stationery');
+      await user.selectOptions(sheet.getByRole('combobox', { name: 'Status' }), 'todo');
+      await user.selectOptions(sheet.getByRole('combobox', { name: 'Sort tasks' }), 'title');
+      await user.click(sheet.getByRole('button', { name: 'Apply' }));
+      expect(filters).toHaveAccessibleName('Filters 3');
+      expect(filters).toHaveFocus();
+      expect(screen.queryByText('Order wedding bands')).not.toBeInTheDocument();
+      expect(screen.getByText('Send formal invitations')).toBeInTheDocument();
+
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Task view' }), 'board');
+      expect(screen.getByRole('region', { name: /^To do / })).toHaveTextContent('Send formal invitations');
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Task view' }), 'list');
+      await user.click(screen.getByRole('button', { name: 'Mark task complete: Send formal invitations' }));
+      expect(filters).toHaveFocus();
+      expect(screen.queryByText('Send formal invitations')).not.toBeInTheDocument();
+
+      await user.click(filters);
+      sheet = within(screen.getByRole('dialog', { name: 'Filters' }));
+      await user.click(sheet.getByRole('button', { name: 'Clear filters' }));
+      await user.click(sheet.getByRole('button', { name: 'Apply' }));
+      expect(filters).toHaveAccessibleName('Filters');
+      expect(screen.getByText('Order wedding bands')).toBeInTheDocument();
+    });
+
+    it.each(['list', 'timeline'])('keeps status and task details reachable in the compact %s view', async (view) => {
+      measureWorkspace(240);
+      const user = userEvent.setup();
+      const title = 'Confirm photographer arrival and review the full reception shot list';
+      renderWithTasks(
+        [{
+          id: 'photo',
+          title,
+          due: '',
+          done: false,
+          cat: 'Photography and videography coordination',
+          created: 'Today',
+          description: 'Ask for the arrival time.',
+          url: 'https://example.com/shot-list',
+        }],
+        <><TasksPage /><PreviewModal /><ActiveTaskForm /></>,
+      );
+
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Task view' }), view);
+      expect(screen.queryByText('Ask for the arrival time.')).not.toBeInTheDocument();
+      const previewTrigger = screen.getByRole('button', { name: `View ${title}` });
+      const row = within(previewTrigger.parentElement!);
+      await user.click(row.getByRole('button', { name: `To do: change status for ${title}` }));
+      await user.click(row.getByRole('button', { name: 'In progress' }));
+      await user.click(screen.getByRole('button', { name: `View ${title}` }));
+
+      const preview = within(screen.getByRole('dialog'));
+      expect(preview.getByText('In progress')).toBeInTheDocument();
+      expect(preview.getByText('Ask for the arrival time.')).toBeInTheDocument();
+      expect(preview.getByRole('link', { name: 'https://example.com/shot-list' })).toBeInTheDocument();
+      await user.click(preview.getByRole('button', { name: 'Edit' }));
+      expect(screen.getByRole('dialog', { name: 'Update task' })).toBeInTheDocument();
+    });
+  });
+
   it('sorts tasks by title and displays live checklist progress bars only on checklist tasks', async () => {
     const user = userEvent.setup();
     renderWithTasks(

@@ -29,7 +29,7 @@ export function TaskActions({ task, variant = 'board', onEdit, onDelete }: TaskA
   );
 
   return (
-    <div className={`flex min-w-0 items-center gap-0.5 ${variant === 'list' ? 'flex-nowrap' : 'flex-wrap'}`}>
+    <div className={`relative flex min-w-0 flex-wrap items-center gap-0.5 ${variant === 'list' ? 'task-list-actions' : ''}`}>
       {url && (
         <a
           href={url}

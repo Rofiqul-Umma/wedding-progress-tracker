@@ -5,6 +5,18 @@ import { taskStage, type TaskStage } from '@domain/value-objects/taskStage';
 export type TaskFilter = 'all' | 'open' | 'overdue' | TaskStage;
 export type TaskSort = 'due' | 'stage' | 'title';
 
+export interface TaskFilterValues {
+  status: TaskFilter;
+  category: string;
+  sort: TaskSort;
+}
+
+export const DEFAULT_TASK_FILTERS: TaskFilterValues = {
+  status: 'all',
+  category: 'all',
+  sort: 'due',
+};
+
 export function matchesTaskFilter(task: Task, filter: TaskFilter): boolean {
   if (filter === 'all') return true;
   if (filter === 'open') return !task.done;

@@ -9,6 +9,7 @@ import { TaskCalendarStrip } from './TaskCalendarStrip';
 interface TaskOverviewBentoProps {
   tasks: readonly Task[];
   activeFilter: TaskFilter;
+  compact?: boolean;
   expanded: boolean;
   onToggleExpanded: () => void;
   onSelectFilter: (next: TaskFilter) => void;
@@ -27,6 +28,7 @@ const BREAKDOWN_DOT: Record<BreakdownKey, string> = {
 export function TaskOverviewBento({
   tasks,
   activeFilter,
+  compact,
   expanded,
   onToggleExpanded,
   onSelectFilter,
@@ -38,6 +40,26 @@ export function TaskOverviewBento({
   const toggleFilter = (target: TaskFilter) => {
     onSelectFilter(activeFilter === target ? 'all' : target);
   };
+
+  if (compact && !expanded) {
+    return (
+      <button
+        type="button"
+        onClick={onToggleExpanded}
+        aria-expanded={false}
+        className="flex min-h-11 w-full items-center justify-between gap-2 border-b border-line px-1 py-2 text-left text-[13px] font-semibold hover:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      >
+        <span className="sr-only">{t('tasks.overview.expand')}</span>
+        <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 tnum">
+          <span className="text-ink">{t('tasks.overview.compactOpen', { count: stats.open })}</span>
+          {stats.overdue > 0 && (
+            <span className="text-bad">{t('tasks.overview.compactOverdue', { count: stats.overdue })}</span>
+          )}
+        </span>
+        <Icon name="expand_more" size={16} className="text-muted" />
+      </button>
+    );
+  }
 
   if (!expanded) {
     const miniTotal = 18;
@@ -147,7 +169,7 @@ export function TaskOverviewBento({
                 aria-expanded="true"
                 aria-label={t('tasks.overview.collapse')}
                 title={t('tasks.overview.collapse')}
-                className="grid h-7 w-7 place-items-center rounded-lg border border-line-2 bg-panel/60 text-muted transition-colors hover:bg-panel hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className="grid h-7 w-7 flex-none place-items-center rounded-lg border border-line-2 bg-panel/60 text-muted transition-colors hover:bg-panel hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
                 <Icon name="expand_less" size={16} />
               </button>
@@ -225,13 +247,13 @@ export function TaskOverviewBento({
                         aria-hidden="true"
                         className={cn('h-2 w-2 rounded-full', BREAKDOWN_DOT[item.key])}
                       />
-                      <span className="truncate">{item.label}</span>
+                      <span className="min-w-0 wrap-anywhere">{item.label}</span>
                     </span>
                     <div className="mt-2 flex items-baseline justify-between gap-2">
                       <span className="text-[11px] font-semibold text-faint tnum">
                         {item.pct}%
                       </span>
-                      <span className="text-[13.5px] font-extrabold text-ink tnum">
+                      <span className="min-w-0 text-right text-[13.5px] font-extrabold text-ink wrap-anywhere tnum">
                         {t('tasks.overview.taskCount', { count: item.count })}
                       </span>
                     </div>

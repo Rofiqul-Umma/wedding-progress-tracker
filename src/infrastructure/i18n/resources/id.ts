@@ -241,6 +241,7 @@ export const id = {
     allTasks: 'Semua Tugas',
     filterOverdue: 'Terlambat',
     clearFilters: 'Hapus filter',
+    filters: { title: 'Filter', apply: 'Terapkan' },
     sortAria: 'Urutkan tugas',
     sortDue: 'Tenggat waktu',
     sortStage: 'Status',
@@ -256,6 +257,8 @@ export const id = {
       openSubOnTrack: 'Semua tepat waktu',
       collapse: 'Sembunyikan ringkasan',
       expand: 'Tampilkan ringkasan',
+      compactOpen: '{{count}} terbuka',
+      compactOverdue: '{{count}} terlambat',
       filterBy: 'Filter menurut {{label}}',
       chartAria:
         'Distribusi status tugas: {{todo}}% belum mulai, {{inProgress}}% sedang dikerjakan, {{done}}% selesai',

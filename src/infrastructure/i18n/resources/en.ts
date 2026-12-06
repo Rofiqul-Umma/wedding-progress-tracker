@@ -243,6 +243,7 @@ export const en = {
     allTasks: 'All Tasks',
     filterOverdue: 'Overdue',
     clearFilters: 'Clear filters',
+    filters: { title: 'Filters', apply: 'Apply' },
     sortAria: 'Sort tasks',
     sortDue: 'Due date',
     sortStage: 'Status',
@@ -259,6 +260,8 @@ export const en = {
       openSubOnTrack: 'All on track',
       collapse: 'Hide overview',
       expand: 'Show overview',
+      compactOpen: '{{count}} open',
+      compactOverdue: '{{count}} overdue',
       filterBy: 'Filter by {{label}}',
       chartAria:
         'Task status distribution: {{todo}}% to do, {{inProgress}}% in progress, {{done}}% done',

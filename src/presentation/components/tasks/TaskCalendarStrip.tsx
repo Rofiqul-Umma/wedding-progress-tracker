@@ -43,7 +43,7 @@ export function TaskCalendarStrip({ tasks, onOpenTask }: TaskCalendarStripProps)
   return (
     <div className="task-calendar rounded-card border border-line bg-app p-4 shadow-sm max-[560px]:p-3">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-baseline gap-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <h3 className="text-[14px] font-bold tracking-tight text-ink">
             {t('tasks.calendar.title')}
           </h3>
@@ -53,7 +53,7 @@ export function TaskCalendarStrip({ tasks, onOpenTask }: TaskCalendarStripProps)
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="task-calendar-nav flex items-center gap-1">
           <button
             type="button"
             onClick={() => setStartIso((prev) => addDaysLocal(prev, -7))}
