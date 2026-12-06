@@ -9,19 +9,27 @@ import { useUi } from '@presentation/state/UiStore';
 
 interface TaskActionsProps {
   task: Task;
+  variant?: 'list' | 'board';
   onEdit: () => void;
   onDelete: () => void;
 }
 
-export function TaskActions({ task, onEdit, onDelete }: TaskActionsProps) {
+export function TaskActions({ task, variant = 'board', onEdit, onDelete }: TaskActionsProps) {
   const { t } = useTranslation();
   const { openImage } = useUi();
   const url = safeExternalUrl(task.url);
   const attachment = task.attachment;
   const focus = 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink';
 
+  const editDelete = (
+    <>
+      <IconButton icon="edit" onClick={onEdit} label={t('tasks.editAria', { name: task.title })} className={focus} />
+      <IconButton icon="delete" onClick={onDelete} label={t('tasks.deleteAria', { name: task.title })} className={focus} danger />
+    </>
+  );
+
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-0.5">
+    <div className={`flex min-w-0 items-center gap-0.5 ${variant === 'list' ? 'flex-nowrap' : 'flex-wrap'}`}>
       {url && (
         <a
           href={url}
@@ -45,8 +53,13 @@ export function TaskActions({ task, onEdit, onDelete }: TaskActionsProps) {
           className={focus}
         />
       )}
-      <IconButton icon="edit" onClick={onEdit} label={t('tasks.editAria', { name: task.title })} className={focus} />
-      <IconButton icon="delete" onClick={onDelete} label={t('tasks.deleteAria', { name: task.title })} className={focus} danger />
+      {variant === 'list' ? (
+        <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-[560px]:hidden">
+          {editDelete}
+        </div>
+      ) : (
+        editDelete
+      )}
     </div>
   );
 }

@@ -25,7 +25,7 @@ export function TaskDue({ task }: { task: Task }) {
         {dueIn === null ? t('tasks.noDate') : date(task.due, SHORT_DATE)}
       </span>
       {urgency && (
-        <span className={cn('rounded-md px-1.5 py-0.5 text-[11px] font-bold text-ink', overdue ? 'bg-bad-soft' : 'bg-warn-soft')}>
+        <span className={cn('rounded-md px-1.5 py-0.5 text-[11px] font-bold', overdue ? 'bg-bad-soft text-bad' : 'bg-warn-soft text-warn')}>
           {urgency}
         </span>
       )}

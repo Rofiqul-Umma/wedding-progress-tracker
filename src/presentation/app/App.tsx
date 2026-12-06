@@ -91,9 +91,9 @@ function Shell() {
               )}
             </section>
             {effectivePage === 'dashboard' && (
-              <aside className="flex w-[306px] flex-none flex-col overflow-auto border-l border-line px-[22px] pt-6 pr-[calc(1.375rem+var(--sa-right))] pb-[calc(2rem+var(--sa-bottom))] max-[1040px]:hidden">
+              <aside className="flex w-[306px] flex-none flex-col overflow-auto overscroll-contain border-l border-line px-[22px] pt-6 pr-[calc(1.375rem+var(--sa-right))] pb-[calc(2rem+var(--sa-bottom))] max-[1040px]:hidden">
                 <div className="flex-none">
-                  <TaskDetail task={selectedTask} onEdit={(task) => openForm(taskForm(task))} />
+                  <TaskDetail variant="dashboard" task={selectedTask} onEdit={(task) => openForm(taskForm(task))} />
                 </div>
                 {selectedTask && (
                   <div className="relative min-h-0 flex-1 [container-type:size]">

@@ -8,9 +8,11 @@ import {
 } from 'react';
 import type { FormDescriptor } from '@presentation/components/forms/types';
 
+export type TaskDetailVariant = 'dashboard' | 'preview';
+
 /** Which entity a read-only preview dialog should show. */
 export type PreviewTarget =
-  | { kind: 'task'; id: string }
+  | { kind: 'task'; id: string; variant?: TaskDetailVariant }
   | { kind: 'vendor'; id: string }
   | { kind: 'shopping'; id: string }
   | { kind: 'seserahan'; id: string }

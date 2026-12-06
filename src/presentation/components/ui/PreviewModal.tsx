@@ -652,7 +652,7 @@ export function PreviewModal() {
   if (preview.kind === 'task') {
     const task = state.tasks.find((x) => x.id === preview.id);
     if (!task) return null;
-    body = <TaskDetail task={task} />;
+    body = <TaskDetail variant={preview.variant ?? 'preview'} task={task} />;
     onEdit = () => editAndClose(() => openForm(taskForm(task)));
     onDelete = () => deleteAndClose(() => deleteTask(task.id));
   } else if (preview.kind === 'vendor') {

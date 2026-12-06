@@ -41,7 +41,7 @@ interface CardProps {
 function OverviewCard({ hero, icon, label, value, bar, sub, onClick }: CardProps) {
   const classes = cn(
     'flex min-w-0 flex-col gap-[9px] rounded-card border p-4 text-left shadow-sm',
-    hero ? 'relative border-lime bg-lime' : 'border-line bg-app',
+    hero ? 'relative border-lime bg-lime [container-type:inline-size]' : 'border-line bg-app',
     onClick && 'transition-transform hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink',
     'max-[560px]:gap-1.5 max-[560px]:p-3',
     hero ? 'max-[560px]:col-span-2' : 'max-[560px]:last:col-span-2',
@@ -72,11 +72,10 @@ function OverviewCard({ hero, icon, label, value, bar, sub, onClick }: CardProps
       </div>
       <div
         className={cn(
-          'break-words text-[26px] font-extrabold leading-[1.1] tracking-tight tnum',
+          'font-extrabold leading-[1.1] tracking-tight tnum',
           hero
-            ? 'max-[560px]:text-[25px] max-[360px]:text-[22px]'
-            : 'max-[560px]:text-[21px] max-[360px]:text-[17px]',
-          hero && 'max-w-[54%] text-on-lime',
+            ? 'relative z-10 whitespace-nowrap text-[clamp(1.25rem,15.5cqi,1.625rem)] text-on-lime'
+            : 'break-words text-[26px] max-[560px]:text-[21px] max-[360px]:text-[17px]',
         )}
       >
         {value}
@@ -85,7 +84,7 @@ function OverviewCard({ hero, icon, label, value, bar, sub, onClick }: CardProps
       <div
         className={cn(
           'mt-auto text-xs font-semibold max-[560px]:text-[11px] max-[560px]:leading-snug',
-          hero ? 'max-w-[54%] text-on-lime' : 'text-faint',
+          hero ? 'relative z-10 max-w-[calc(100%-4.75rem)] text-on-lime' : 'text-faint',
         )}
       >
         {sub}

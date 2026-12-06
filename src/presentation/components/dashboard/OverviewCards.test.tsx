@@ -23,6 +23,10 @@ describe('OverviewCards', () => {
     const countdown = screen.getByRole('button', { name: /countdown/i });
     const calendar = within(countdown).getByAltText('');
     expect(calendar).toHaveAttribute('src', expect.stringContaining('countdown-calendar.webp'));
+    expect(countdown).toHaveClass('[container-type:inline-size]');
+    const daysValue = within(countdown).getByText(/days/i);
+    expect(daysValue).toHaveClass('whitespace-nowrap');
+    expect(daysValue).not.toHaveClass('max-w-[54%]');
     expect(screen.getByText('Shopping')).toBeVisible();
 
     await user.click(countdown);

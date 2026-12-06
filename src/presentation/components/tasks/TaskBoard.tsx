@@ -7,12 +7,13 @@ import { TASK_STAGES, taskStage, type TaskStage } from '@domain/value-objects/ta
 import { EmptyRow } from '@presentation/components/ui/EmptyState';
 import { Icon } from '@presentation/components/ui/Icon';
 import { useCategoryLabel } from '@presentation/hooks/useCategoryLabel';
-import { tint } from '@presentation/lib/cn';
+import { cn, tint } from '@presentation/lib/cn';
 import { TaskActions } from './TaskActions';
 import { TaskDue } from './TaskDue';
 import { TaskStatusControl } from './TaskStatusControl';
 
 const TASK_DRAG_TYPE = 'application/x-evermore-task';
+const INTERACTIVE_SELECTOR = 'a,button,input,select,textarea,label,[popover]';
 const STAGE_ICONS: Record<TaskStage, string> = {
   todo: 'format_list_bulleted',
   inProgress: 'schedule',
@@ -21,6 +22,7 @@ const STAGE_ICONS: Record<TaskStage, string> = {
 
 interface TaskBoardProps {
   tasks: readonly Task[];
+  stages?: readonly TaskStage[];
   showNoMatches: boolean;
   onAdd: (stage: TaskStage) => void;
   onEdit: (task: Task) => void;
@@ -33,11 +35,21 @@ function byDueDate(a: Task, b: Task): number {
   return (a.due || '9999').localeCompare(b.due || '9999') || a.id.localeCompare(b.id, 'en');
 }
 
-export function TaskBoard({ tasks, showNoMatches, onAdd, onEdit, onDelete, onMove, onOpen }: TaskBoardProps) {
+export function TaskBoard({
+  tasks,
+  stages = TASK_STAGES,
+  showNoMatches,
+  onAdd,
+  onEdit,
+  onDelete,
+  onMove,
+  onOpen,
+}: TaskBoardProps) {
   const { t } = useTranslation();
   const boardId = useId();
   const drag = useRef<{ id: string; stage: TaskStage } | null>(null);
   const pendingFocus = useRef<{ id: string; stage: TaskStage } | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<TaskStage | null>(null);
   const grouped: Record<TaskStage, Task[]> = { todo: [], inProgress: [], done: [] };
 
@@ -60,11 +72,17 @@ export function TaskBoard({ tasks, showNoMatches, onAdd, onEdit, onDelete, onMov
 
   function endDrag() {
     drag.current = null;
+    setDraggingId(null);
     setDropTarget(null);
   }
 
-  function startDrag(event: DragEvent, task: Task, stage: TaskStage) {
+  function startDrag(event: DragEvent, task: Task, stage: TaskStage, fromCard?: boolean) {
+    if (fromCard && (event.target as HTMLElement).closest(INTERACTIVE_SELECTOR)) {
+      event.preventDefault();
+      return;
+    }
     drag.current = { id: task.id, stage };
+    setDraggingId(task.id);
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData(TASK_DRAG_TYPE, task.id);
     const card = event.currentTarget.closest('.task-board-card');
@@ -99,9 +117,13 @@ export function TaskBoard({ tasks, showNoMatches, onAdd, onEdit, onDelete, onMov
 
   return (
     <div className="task-board">
-      {showNoMatches && <EmptyRow>{t('tasks.noFilter')}</EmptyRow>}
-      <div className="task-board-columns">
-        {TASK_STAGES.map((stage) => (
+      {showNoMatches && (
+        <div className="mb-3">
+          <EmptyRow>{t('tasks.noFilter')}</EmptyRow>
+        </div>
+      )}
+      <div className="task-board-columns" data-count={stages.length}>
+        {stages.map((stage) => (
           <section
             key={stage}
             id={`${boardId}-${stage}`}
@@ -127,11 +149,16 @@ export function TaskBoard({ tasks, showNoMatches, onAdd, onEdit, onDelete, onMov
                     task={task}
                     stage={stage}
                     moveId={`${boardId}-move-${task.id}`}
+                    dragging={draggingId === task.id}
                     onOpen={() => onOpen(task.id)}
                     onEdit={() => onEdit(task)}
                     onDelete={() => onDelete(task.id)}
                     onMove={(next) => move(task.id, next)}
-                    onDragStart={(event) => startDrag(event, task, stage)}
+                    onCardDragStart={(event) => startDrag(event, task, stage, true)}
+                    onGripDragStart={(event) => {
+                      event.stopPropagation();
+                      startDrag(event, task, stage);
+                    }}
                     onDragEnd={endDrag}
                   />
                 ))}
@@ -157,36 +184,59 @@ interface TaskBoardCardProps {
   task: Task;
   stage: TaskStage;
   moveId: string;
+  dragging: boolean;
   onOpen: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onMove: (stage: TaskStage) => void;
-  onDragStart: (event: DragEvent) => void;
+  onCardDragStart: (event: DragEvent) => void;
+  onGripDragStart: (event: DragEvent) => void;
   onDragEnd: () => void;
 }
 
 function TaskBoardCard({
-  task, stage, moveId, onOpen, onEdit, onDelete, onMove, onDragStart, onDragEnd,
+  task,
+  stage,
+  moveId,
+  dragging,
+  onOpen,
+  onEdit,
+  onDelete,
+  onMove,
+  onCardDragStart,
+  onGripDragStart,
+  onDragEnd,
 }: TaskBoardCardProps) {
   const { t } = useTranslation();
   const categoryLabel = useCategoryLabel();
   const color = categoryColor(task.cat);
 
   return (
-    <li className="task-board-card">
+    <li
+      className="task-board-card"
+      draggable
+      data-dragging={dragging || undefined}
+      data-done={stage === 'done' || undefined}
+      onDragStart={onCardDragStart}
+      onDragEnd={onDragEnd}
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest(INTERACTIVE_SELECTOR)) return;
+        onOpen();
+      }}
+    >
       <div className="task-board-card-header">
         <button
           type="button"
           onClick={onOpen}
           aria-label={t('preview.viewAria', { name: task.title })}
-          className="task-board-title"
+          className={cn('task-board-title', stage === 'done' && 'text-muted line-through')}
         >
           {task.title}
         </button>
         <span
           aria-hidden="true"
           draggable
-          onDragStart={onDragStart}
+          onDragStart={onGripDragStart}
           onDragEnd={onDragEnd}
           className="task-board-grip"
         >
@@ -195,13 +245,13 @@ function TaskBoardCard({
       </div>
 
       {task.description && (
-        <p className="mt-1.5 line-clamp-2 text-[13px] leading-snug wrap-anywhere text-muted">
+        <p className={cn('mt-1.5 line-clamp-2 text-[13px] leading-snug wrap-anywhere', stage === 'done' ? 'text-faint' : 'text-muted')}>
           {task.description}
         </p>
       )}
 
       <div className="task-board-tags">
-        <span className="task-board-tag" style={{ backgroundColor: tint(color) }}>
+        <span className="task-board-tag" style={{ backgroundColor: tint(color), color }}>
           <Icon name={itemIcon(task.icon, task.cat)} size={13} />
           {categoryLabel(task.cat) || t('tasks.task')}
         </span>

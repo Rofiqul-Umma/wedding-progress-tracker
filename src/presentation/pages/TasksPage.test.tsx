@@ -188,12 +188,13 @@ describe('TasksPage (integration)', () => {
     expect(screen.getByRole('button', { name: `In progress: change status for ${title}` })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Board' }));
     expect(filter).toHaveValue('inProgress');
+    expect(screen.getAllByRole('region')).toHaveLength(1);
     expect(within(screen.getByRole('region', { name: 'In progress 1' })).getByText(title)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: `Mark task complete: ${title}` })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: `Move ${title} to another stage` }));
     await user.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByText(title)).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Done 0' })).toHaveFocus();
+    expect(filter).toHaveFocus();
 
     await user.selectOptions(filter, 'done');
     expect(screen.queryByRole('button', { name: `Mark task as to-do: ${title}` })).not.toBeInTheDocument();
@@ -297,5 +298,51 @@ describe('TasksPage (integration)', () => {
     expect(screen.queryByText('Order wedding bands')).not.toBeInTheDocument();
     await user.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }));
     expect(within(screen.getByRole('region', { name: 'In progress 1' })).getByText('Order wedding bands')).toBeInTheDocument();
+  });
+
+  it('shows done strikethrough in List and Board and opens preview when clicking a Board card body', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<><TasksPage /><ActiveTaskForm /><PreviewModal /></>);
+    const title = 'Order wedding bands';
+
+    await user.click(screen.getByRole('button', { name: `Edit ${title}` }));
+    const edit = within(screen.getByRole('dialog', { name: 'Update task' }));
+    await waitFor(() => expect(edit.getByRole('textbox', { name: 'Task' })).toHaveFocus());
+    const descField = edit.getByRole('textbox', { name: 'Description' });
+    expect(descField).toHaveAttribute('placeholder', 'Add details, checklist notes, or vendor reminders...');
+    await user.type(descField, 'Confirm ring sizing.');
+    await user.selectOptions(edit.getByRole('combobox', { name: 'Status' }), 'done');
+    await user.click(edit.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByText(title)).toHaveClass('line-through');
+
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    const doneColumn = screen.getByRole('region', { name: /^Done / });
+    expect(within(doneColumn).getByRole('button', { name: `View ${title}` })).toHaveClass('line-through');
+
+    await user.click(within(doneColumn).getByText('Confirm ring sizing.'));
+    const preview = within(screen.getByRole('dialog'));
+    expect(preview.getByText(title)).toBeInTheDocument();
+    expect(preview.getByText('Confirm ring sizing.')).toBeInTheDocument();
+  });
+
+  it('hides filtered-out Board columns for Open and renders empty state when zero tasks remain', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TasksPage />);
+
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Filter by status' }), 'open');
+    expect(screen.getAllByRole('region')).toHaveLength(2);
+    expect(screen.getByRole('region', { name: /^To do / })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /^In progress / })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /^Done / })).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Filter by status' }), 'all');
+    for (const deleteBtn of screen.getAllByRole('button', { name: /^Delete / })) {
+      await user.click(deleteBtn);
+    }
+
+    expect(screen.getByText('No tasks yet')).toBeInTheDocument();
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
   });
 });

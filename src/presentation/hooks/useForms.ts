@@ -207,7 +207,13 @@ export function useForms() {
       title: editing ? t('forms.task.updateTitle') : t('forms.task.addTitle'),
       fields: [
         { name: 'title', label: t('forms.task.title'), value: task?.title, placeholder: t('forms.task.titlePh') },
-        { name: 'description', label: t('tasks.description'), type: 'textarea', value: task?.description },
+        {
+          name: 'description',
+          label: t('tasks.description'),
+          type: 'textarea',
+          value: task?.description,
+          placeholder: t('forms.task.descriptionPh'),
+        },
         { name: 'due', label: t('forms.task.due'), type: 'date', value: task?.due, half: true },
         { name: 'cat', label: t('forms.task.cat'), type: 'category', value: task?.cat, options: catOptions('task', state.tasks.map((x) => x.cat)), half: true },
         {

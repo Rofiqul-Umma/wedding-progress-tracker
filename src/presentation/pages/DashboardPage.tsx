@@ -36,7 +36,7 @@ export function DashboardPage() {
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(max-width: 1040px)').matches
     ) {
-      openPreview({ kind: 'task', id: taskId });
+      openPreview({ kind: 'task', id: taskId, variant: 'dashboard' });
     }
   };
 
@@ -48,9 +48,9 @@ export function DashboardPage() {
     }
   }, [state.tasks, selectedTaskId, selectTask]);
 
-  // The translated label is searchable alongside the stored one.
+  // The translated label and description are searchable alongside the stored category.
   const visible = state.tasks.filter((task) =>
-    matches(`${task.title} ${task.cat || ''} ${catLabel(task.cat)}`),
+    matches(`${task.title} ${task.description ?? ''} ${task.cat || ''} ${catLabel(task.cat)}`),
   );
   const progress = visible.filter((task) => !task.done);
   const done = visible.filter((task) => task.done);
@@ -123,6 +123,7 @@ function TaskRow({ task, selected, onSelect }: TaskRowProps) {
   const catLabel = useCategoryLabel();
   const color = categoryColor(task.cat);
   const due = task.due ? date(task.due, SHORT_DATE) : t('dash.noDate');
+  const descriptionPreview = task.description?.replace(/\s+/g, ' ').trim();
 
   return (
     <button
@@ -153,19 +154,41 @@ function TaskRow({ task, selected, onSelect }: TaskRowProps) {
           >
             {task.title}
           </span>
-          <span
-            className={cn(
-              'mt-px block truncate text-[12.5px] max-[560px]:text-[11.5px]',
-              selected ? 'text-on-ink/[.66]' : 'text-muted',
-            )}
-          >
-            {task.created && (
-              <span className="hidden max-[1160px]:inline">
-                {task.created} ·{' '}
+          {descriptionPreview ? (
+            <>
+              <span
+                className={cn(
+                  'mt-px block truncate text-[12.5px] max-[560px]:text-[11.5px]',
+                  selected ? 'text-on-ink/[.72]' : 'text-muted',
+                )}
+              >
+                {descriptionPreview}
               </span>
-            )}
-            {catLabel(task.cat) || t('dash.task')}
-          </span>
+              <span
+                className={cn(
+                  'mt-px hidden truncate text-[11.5px] max-[1160px]:block',
+                  selected ? 'text-on-ink/[.58]' : 'text-faint',
+                )}
+              >
+                {task.created && <>{task.created} · </>}
+                {catLabel(task.cat) || t('dash.task')}
+              </span>
+            </>
+          ) : (
+            <span
+              className={cn(
+                'mt-px block truncate text-[12.5px] max-[560px]:text-[11.5px]',
+                selected ? 'text-on-ink/[.66]' : 'text-muted',
+              )}
+            >
+              {task.created && (
+                <span className="hidden max-[1160px]:inline">
+                  {task.created} ·{' '}
+                </span>
+              )}
+              {catLabel(task.cat) || t('dash.task')}
+            </span>
+          )}
         </span>
       </span>
       <span

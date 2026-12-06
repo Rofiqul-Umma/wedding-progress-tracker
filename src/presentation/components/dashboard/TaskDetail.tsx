@@ -1,12 +1,14 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@presentation/components/ui/Icon';
 import { Chip } from '@presentation/components/ui/Chip';
 import { ProgressBar } from '@presentation/components/ui/ProgressBar';
 import { usePlan } from '@presentation/state/PlanStore';
-import { useUi } from '@presentation/state/UiStore';
+import { useUi, type TaskDetailVariant } from '@presentation/state/UiStore';
 import { useFormat } from '@presentation/hooks/useFormat';
 import { useCategoryLabel } from '@presentation/hooks/useCategoryLabel';
 import { isImageAttachment } from '@presentation/lib/attachments';
+import { cn } from '@presentation/lib/cn';
 import { downloadAttachment } from '@presentation/lib/dataUrl';
 import { safeExternalUrl } from '@presentation/lib/safeUrl';
 import { taskCountdown } from '@domain/services/schedule';
@@ -15,6 +17,7 @@ import type { Task } from '@domain/entities/types';
 
 interface TaskDetailProps {
   task: Task | undefined;
+  variant: TaskDetailVariant;
   /** Omit to hide the header edit button (e.g. when a preview footer owns editing). */
   onEdit?: (task: Task) => void;
 }
@@ -25,12 +28,39 @@ const SHORT_DATE: Intl.DateTimeFormatOptions = {
   year: '2-digit',
 };
 
-export function TaskDetail({ task, onEdit }: TaskDetailProps) {
+export function TaskDetail({ task, variant, onEdit }: TaskDetailProps) {
   const { t } = useTranslation();
   const { state } = usePlan();
   const { openImage } = useUi();
   const { date } = useFormat();
   const catLabel = useCategoryLabel();
+  const descRef = useRef<HTMLParagraphElement>(null);
+  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
+  const [overflowTaskId, setOverflowTaskId] = useState<string | null>(null);
+
+  const taskId = task?.id ?? null;
+  const taskDescription = task?.description;
+  const expanded = taskId !== null && expandedTaskId === taskId;
+  const canExpand = expanded || (taskId !== null && overflowTaskId === taskId);
+
+  useLayoutEffect(() => {
+    if (variant !== 'dashboard' || !taskId || !taskDescription || expanded) return;
+    const el = descRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const overflows = el.scrollHeight > el.clientHeight + 1;
+      setOverflowTaskId((prev) =>
+        overflows ? taskId : prev === taskId ? null : prev,
+      );
+    };
+
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [variant, taskId, taskDescription, expanded]);
 
   if (!task) {
     return (
@@ -45,6 +75,9 @@ export function TaskDetail({ task, onEdit }: TaskDetailProps) {
     );
   }
 
+  const status = variant === 'preview'
+    ? t(`tasks.stage.${taskStage(task)}`)
+    : t(task.done ? 'detail.completed' : 'detail.statusProgress');
   const info = taskCountdown(task, state.wedding);
   const attachment = task.attachment;
   const safeUrl = safeExternalUrl(task.url);
@@ -118,16 +151,40 @@ export function TaskDetail({ task, onEdit }: TaskDetailProps) {
 
       {task.description && (
         <Field label={t('tasks.description')}>
-          <p className="text-[13.5px] leading-relaxed wrap-anywhere whitespace-pre-wrap text-ink-2">
-            {task.description}
-          </p>
+          {variant === 'preview' ? (
+            <p className="text-[13.5px] leading-relaxed wrap-anywhere whitespace-pre-wrap text-ink-2">
+              {task.description}
+            </p>
+          ) : (
+            <div className="rounded-[11px] border border-line bg-panel/60 px-3 py-2">
+              <p
+                ref={descRef}
+                className={cn(
+                  'text-[13px] leading-relaxed wrap-anywhere whitespace-pre-wrap text-ink-2',
+                  !expanded && 'goal-detail-desc-clamped',
+                )}
+              >
+                {task.description}
+              </p>
+              {canExpand && (
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => setExpandedTaskId(expanded ? null : task.id)}
+                  className="mt-1.5 text-xs font-semibold text-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                >
+                  {expanded ? t('detail.showLess') : t('detail.showMore')}
+                </button>
+              )}
+            </div>
+          )}
         </Field>
       )}
 
       <Field label={t('detail.status')}>
         <span>
           <Chip variant={task.done ? 'lime' : 'dark'}>
-            {t(`tasks.stage.${taskStage(task)}`)}
+            {status}
           </Chip>
         </span>
       </Field>
