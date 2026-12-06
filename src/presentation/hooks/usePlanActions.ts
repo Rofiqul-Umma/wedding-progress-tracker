@@ -1,7 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { usePlan } from '@presentation/state/PlanStore';
 import { useToast } from '@presentation/hooks/useToast';
-import { deleteTask, setTaskStage, toggleTaskDone } from '@application/use-cases/tasks';
+import {
+  deleteTask,
+  setTaskStage,
+  toggleTaskChecklistItem,
+  toggleTaskDone,
+} from '@application/use-cases/tasks';
 import {
   toggleBudgetPaid,
   deleteBudgetItem,
@@ -87,6 +92,10 @@ export function usePlanActions() {
     setState((s) => setTaskStage(s, id, stage));
     toast(t('tasks.moved', { name: task.title, stage: t(`tasks.stage.${stage}`) }));
     return true;
+  }
+
+  function toggleTaskChecklistItemAction(id: string, lineIndex: number) {
+    setState((s) => toggleTaskChecklistItem(s, id, lineIndex));
   }
 
   function togglePaid(id: string) {
@@ -302,6 +311,7 @@ export function usePlanActions() {
   return {
     toggleTask,
     moveTask,
+    toggleTaskChecklistItem: toggleTaskChecklistItemAction,
     togglePaid,
     cycleSeserahan,
     toggleSeserahanContent: toggleSeserahanContentAction,

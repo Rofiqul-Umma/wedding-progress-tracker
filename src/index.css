@@ -954,12 +954,13 @@ dialog::backdrop {
    Goal detail & task list / board
    ============================================================ */
 .goal-detail-desc-clamped {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  line-clamp: 3;
+  max-block-size: 5.5rem;
   overflow: hidden;
   overflow: clip;
+}
+
+.goal-detail-desc-clamped[data-fade] {
+  mask-image: linear-gradient(to bottom, #000 68%, transparent);
 }
 
 .task-list {

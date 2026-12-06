@@ -10,6 +10,7 @@ import { useFormat } from '@presentation/hooks/useFormat';
 import { useCategoryLabel } from '@presentation/hooks/useCategoryLabel';
 import { categoryColor } from '@domain/value-objects/status';
 import { itemIcon } from '@domain/value-objects/icons';
+import { stripNoteFormatting } from '@domain/services/noteFormat';
 import { cn } from '@presentation/lib/cn';
 import type { Task } from '@domain/entities/types';
 
@@ -50,7 +51,7 @@ export function DashboardPage() {
 
   // The translated label and description are searchable alongside the stored category.
   const visible = state.tasks.filter((task) =>
-    matches(`${task.title} ${task.description ?? ''} ${task.cat || ''} ${catLabel(task.cat)}`),
+    matches(`${task.title} ${stripNoteFormatting(task.description ?? '')} ${task.description ?? ''} ${task.cat || ''} ${catLabel(task.cat)}`),
   );
   const progress = visible.filter((task) => !task.done);
   const done = visible.filter((task) => task.done);
@@ -123,7 +124,9 @@ function TaskRow({ task, selected, onSelect }: TaskRowProps) {
   const catLabel = useCategoryLabel();
   const color = categoryColor(task.cat);
   const due = task.due ? date(task.due, SHORT_DATE) : t('dash.noDate');
-  const descriptionPreview = task.description?.replace(/\s+/g, ' ').trim();
+  const descriptionPreview = task.description
+    ? stripNoteFormatting(task.description).replace(/\s+/g, ' ').trim()
+    : '';
 
   return (
     <button

@@ -17,7 +17,7 @@ import { cn } from '@presentation/lib/cn';
 
 interface FormattedNoteContentProps {
   content: string;
-  color: NoteColor;
+  color?: NoteColor;
   font?: NoteFont;
   fontSize?: NoteFontSize;
   variant?: 'card' | 'preview';
@@ -128,13 +128,15 @@ export function FormattedNoteContent({
   className,
 }: FormattedNoteContentProps) {
   const { t } = useTranslation();
-  const vars = noteSurfaceVars(color);
+  const vars = color ? noteSurfaceVars(color) : null;
+  const accent = vars?.accent ?? 'var(--color-lime-ink)';
+  const border = vars?.border ?? 'var(--color-line-2)';
   const blocks = parseNoteBlocks(content);
   const resolvedSize = fontSize ?? DEFAULT_NOTE_FONT_SIZE;
 
   const rootStyle: CSSProperties = {
-    fontFamily: noteFontFamilyVar(font),
-    ['--note-accent' as string]: vars.accent,
+    ...(font ? { fontFamily: noteFontFamilyVar(font) } : {}),
+    ['--note-accent' as string]: vars ? vars.accent : 'var(--color-lime)',
   };
 
   function renderBlock(block: NoteBlock, blockIdx: number): ReactNode {
@@ -149,7 +151,7 @@ export function FormattedNoteContent({
               block.level === 1 ? 'text-[1.15em]' : 'text-[1.06em]',
             )}
           >
-            {renderInlineNodes(block.inlines, vars.accent, bKey)}
+            {renderInlineNodes(block.inlines, accent, bKey)}
           </h4>
         );
 
@@ -159,7 +161,7 @@ export function FormattedNoteContent({
             {block.lines.map((line, lineIdx) => (
               <Fragment key={`${bKey}-l-${line.lineIndex}`}>
                 {lineIdx > 0 && <br />}
-                {renderInlineNodes(line.inlines, vars.accent, `${bKey}-l-${lineIdx}`)}
+                {renderInlineNodes(line.inlines, accent, `${bKey}-l-${lineIdx}`)}
               </Fragment>
             ))}
           </p>
@@ -170,7 +172,7 @@ export function FormattedNoteContent({
           <ul key={bKey} className="m-0 list-disc space-y-1 pl-4 text-ink-2">
             {block.items.map((item, idx) => (
               <li key={`${bKey}-i-${item.lineIndex}`}>
-                {renderInlineNodes(item.inlines, vars.accent, `${bKey}-i-${idx}`)}
+                {renderInlineNodes(item.inlines, accent, `${bKey}-i-${idx}`)}
               </li>
             ))}
           </ul>
@@ -181,7 +183,7 @@ export function FormattedNoteContent({
           <ol key={bKey} className="m-0 list-decimal space-y-1 pl-5 text-ink-2">
             {block.items.map((item, idx) => (
               <li key={`${bKey}-o-${item.lineIndex}`} value={item.order}>
-                {renderInlineNodes(item.inlines, vars.accent, `${bKey}-o-${idx}`)}
+                {renderInlineNodes(item.inlines, accent, `${bKey}-o-${idx}`)}
               </li>
             ))}
           </ol>
@@ -237,7 +239,7 @@ export function FormattedNoteContent({
                       item.checked && 'text-muted line-through',
                     )}
                   >
-                    {renderInlineNodes(item.inlines, vars.accent, `${bKey}-c-${idx}`)}
+                    {renderInlineNodes(item.inlines, accent, `${bKey}-c-${idx}`)}
                   </span>
                 </li>
               );
@@ -251,7 +253,7 @@ export function FormattedNoteContent({
             {block.lines.map((line, idx) => (
               <Fragment key={`${bKey}-q-${line.lineIndex}`}>
                 {idx > 0 && <br />}
-                {renderInlineNodes(line.inlines, vars.accent, `${bKey}-q-${idx}`)}
+                {renderInlineNodes(line.inlines, accent, `${bKey}-q-${idx}`)}
               </Fragment>
             ))}
           </blockquote>
@@ -261,7 +263,7 @@ export function FormattedNoteContent({
         return (
           <hr
             key={bKey}
-            style={{ borderColor: vars.border }}
+            style={{ borderColor: border }}
             className="my-1 border-0 border-t"
           />
         );

@@ -16,6 +16,7 @@ import {
   deleteTask,
   insertTask,
   setTaskStage,
+  toggleTaskChecklistItem,
   toggleTaskDone,
 } from './tasks';
 import {
@@ -231,6 +232,20 @@ describe('task use cases', () => {
 
     expect(setTaskStage(state, 'missing-task', 'done')).toBe(state);
     expect(taskStage(state.tasks[0])).toBe(source);
+  });
+
+  it('toggles a checklist item inside a task description', () => {
+    const initial = addTask(
+      base(),
+      { title: 'Pack', due: '', cat: '', description: '- [ ] Rings\n- [x] Vows' },
+      '09:00 AM',
+    );
+    const id = initial.tasks[0].id;
+    const toggled = toggleTaskChecklistItem(initial, id, 0);
+    expect(toggled.tasks[0].description).toBe('- [x] Rings\n- [x] Vows');
+
+    expect(toggleTaskChecklistItem(toggled, 'missing', 0)).toBe(toggled);
+    expect(toggleTaskChecklistItem(toggled, id, 5)).toBe(toggled);
   });
 
   it('updates and restores a task (undo)', () => {

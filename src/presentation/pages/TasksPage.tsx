@@ -26,6 +26,7 @@ import { daysUntil } from '@domain/services/schedule';
 import { categoryColor } from '@domain/value-objects/status';
 import { TASK_STAGES, taskStage, type TaskStage } from '@domain/value-objects/taskStage';
 import { itemIcon } from '@domain/value-objects/icons';
+import { stripNoteFormatting } from '@domain/services/noteFormat';
 import { cn, tint } from '@presentation/lib/cn';
 import { loadTaskView, saveTaskView, type TaskView } from '@infrastructure/persistence/taskViewStorage';
 import type { Task } from '@domain/entities/types';
@@ -72,7 +73,7 @@ export function TasksPage() {
   const visible = state.tasks
     .filter((task) => matchesStatus(taskStage(task), filter))
     .filter((task) => categoryFilter === 'all' || (task.cat?.trim() || '') === categoryFilter)
-    .filter((task) => matches(`${task.title} ${task.description ?? ''} ${task.cat || ''} ${catLabel(task.cat)}`));
+    .filter((task) => matches(`${task.title} ${stripNoteFormatting(task.description ?? '')} ${task.description ?? ''} ${task.cat || ''} ${catLabel(task.cat)}`));
   const boardStages = TASK_STAGES.filter((stage) => matchesStatus(stage, filter));
   const listTasks = view === 'list' ? [...visible].sort((a, b) => {
     if (a.done !== b.done) return a.done ? 1 : -1;
@@ -219,6 +220,7 @@ function TaskRow({ task, onToggle, onOpen, onMove, onEdit, onDelete }: TaskRowPr
   const { t } = useTranslation();
   const catLabel = useCategoryLabel();
   const color = categoryColor(task.cat);
+  const descriptionSnippet = task.description ? stripNoteFormatting(task.description).trim() : '';
 
   return (
     <Row className="task-list-row" onActivate={onOpen} activateLabel={t('preview.viewAria', { name: task.title })}>
@@ -237,17 +239,17 @@ function TaskRow({ task, onToggle, onOpen, onMove, onEdit, onDelete }: TaskRowPr
         >
           {task.title}
         </div>
-        {task.description && (
+        {descriptionSnippet && (
           <p
             className={cn(
               'mt-0.5 line-clamp-2 text-[13px] leading-snug wrap-anywhere',
               task.done ? 'text-faint' : 'text-muted',
             )}
           >
-            {task.description}
+            {descriptionSnippet}
           </p>
         )}
-        <div className={cn('flex items-center', task.description ? 'mt-1.5' : 'mt-1')}>
+        <div className={cn('flex items-center', descriptionSnippet ? 'mt-1.5' : 'mt-1')}>
           <span
             className={cn(
               'inline-flex max-w-full items-center rounded-[5px] px-[7px] py-[2px] text-[11px] font-bold leading-[1.35]',

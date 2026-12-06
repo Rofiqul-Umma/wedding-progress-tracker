@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '@presentation/components/ui/Icon';
 import { Chip } from '@presentation/components/ui/Chip';
 import { ProgressBar } from '@presentation/components/ui/ProgressBar';
+import { FormattedNoteContent } from '@presentation/components/notes/FormattedNoteContent';
 import { usePlan } from '@presentation/state/PlanStore';
 import { useUi, type TaskDetailVariant } from '@presentation/state/UiStore';
+import { usePlanActions } from '@presentation/hooks/usePlanActions';
 import { useFormat } from '@presentation/hooks/useFormat';
 import { useCategoryLabel } from '@presentation/hooks/useCategoryLabel';
 import { isImageAttachment } from '@presentation/lib/attachments';
@@ -32,9 +34,10 @@ export function TaskDetail({ task, variant, onEdit }: TaskDetailProps) {
   const { t } = useTranslation();
   const { state } = usePlan();
   const { openImage } = useUi();
+  const { toggleTaskChecklistItem } = usePlanActions();
   const { date } = useFormat();
   const catLabel = useCategoryLabel();
-  const descRef = useRef<HTMLParagraphElement>(null);
+  const descRef = useRef<HTMLDivElement>(null);
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
   const [overflowTaskId, setOverflowTaskId] = useState<string | null>(null);
 
@@ -152,20 +155,24 @@ export function TaskDetail({ task, variant, onEdit }: TaskDetailProps) {
       {task.description && (
         <Field label={t('tasks.description')}>
           {variant === 'preview' ? (
-            <p className="text-[13.5px] leading-relaxed wrap-anywhere whitespace-pre-wrap text-ink-2">
-              {task.description}
-            </p>
+            <FormattedNoteContent
+              content={task.description}
+              variant="preview"
+              onToggleChecklistLine={(lineIndex) => toggleTaskChecklistItem(task.id, lineIndex)}
+            />
           ) : (
             <div className="rounded-[11px] border border-line bg-panel/60 px-3 py-2">
-              <p
+              <div
                 ref={descRef}
-                className={cn(
-                  'text-[13px] leading-relaxed wrap-anywhere whitespace-pre-wrap text-ink-2',
-                  !expanded && 'goal-detail-desc-clamped',
-                )}
+                data-fade={(canExpand && !expanded) || undefined}
+                className={cn(!expanded && 'goal-detail-desc-clamped')}
               >
-                {task.description}
-              </p>
+                <FormattedNoteContent
+                  content={task.description}
+                  variant="card"
+                  onToggleChecklistLine={(lineIndex) => toggleTaskChecklistItem(task.id, lineIndex)}
+                />
+              </div>
               {canExpand && (
                 <button
                   type="button"

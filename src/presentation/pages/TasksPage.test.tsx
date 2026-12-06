@@ -260,7 +260,7 @@ describe('TasksPage (integration)', () => {
     await user.clear(search);
     await user.click(viewTask());
     const preview = within(screen.getByRole('dialog'));
-    expect(preview.getByText('Request fabric swatches. Compare prices on Friday.').textContent).toBe(description);
+    expect(preview.getByText(/Request fabric swatches\./)).toHaveTextContent(/Request fabric swatches\.\s*Compare prices on Friday\./);
     await user.click(preview.getByRole('button', { name: 'Edit' }));
 
     const edit = within(screen.getByRole('dialog', { name: 'Update task' }));
@@ -344,5 +344,51 @@ describe('TasksPage (integration)', () => {
 
     expect(screen.getByText('No tasks yet')).toBeInTheDocument();
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
+  });
+
+  it('formats task descriptions with toolbar and preview tabs, strips list/board snippets, and toggles preview checklists', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<><TasksPage /><ActiveTaskForm /><PreviewModal /></>);
+    const title = 'Finalize floral centerpiece';
+
+    await user.click(screen.getByRole('button', { name: `Edit Order wedding bands` }));
+    const edit = within(screen.getByRole('dialog', { name: 'Update task' }));
+    await waitFor(() => expect(edit.getByRole('textbox', { name: 'Task' })).toHaveFocus());
+
+    const titleInput = edit.getByRole('textbox', { name: 'Task' });
+    await user.clear(titleInput);
+    await user.type(titleInput, title);
+
+    const descInput = edit.getByRole('textbox', { name: 'Description' }) as HTMLTextAreaElement;
+    await user.type(descInput, 'White roses\nConfirm vase height');
+    descInput.setSelectionRange(0, 'White roses'.length);
+    await user.click(edit.getByRole('button', { name: /Bold/ }));
+    await waitFor(() => expect(descInput).toHaveValue('**White roses**\nConfirm vase height'));
+    const line2Pos = descInput.value.length;
+    descInput.setSelectionRange(line2Pos, line2Pos);
+    await user.click(edit.getByRole('button', { name: /Checklist/ }));
+    await waitFor(() => expect(descInput).toHaveValue('**White roses**\n- [ ] Confirm vase height'));
+
+    await user.click(edit.getByRole('tab', { name: 'Preview' }));
+    expect(edit.getByText('White roses').tagName).toBe('STRONG');
+    expect(edit.getByText('Confirm vase height')).toBeInTheDocument();
+
+    await user.click(edit.getByRole('button', { name: 'Save' }));
+
+    // List view shows stripped plain text without markdown syntax tokens.
+    expect(screen.getByText('White roses ☐ Confirm vase height')).toBeInTheDocument();
+
+    // Board view also strips tokens and opening the card renders formatted content + interactive checklist.
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    expect(screen.getByText('White roses ☐ Confirm vase height')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: `View ${title}` }));
+
+    const preview = within(screen.getByRole('dialog'));
+    expect(preview.getByText('White roses').tagName).toBe('STRONG');
+    const checkbox = preview.getByRole('checkbox', { name: /Confirm vase height/ });
+    expect(checkbox).toHaveAttribute('aria-checked', 'false');
+    await user.click(checkbox);
+    expect(checkbox).toHaveAttribute('aria-checked', 'true');
+    expect(planRepository.load().tasks.find((t) => t.title === title)?.description).toContain('- [x] Confirm vase height');
   });
 });

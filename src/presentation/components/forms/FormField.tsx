@@ -3,6 +3,10 @@ import { useTranslation } from 'react-i18next';
 import type { Field, FormValues } from './types';
 import { Icon } from '@presentation/components/ui/Icon';
 import { Select } from '@presentation/components/ui/Select';
+import { NoteFormatToolbar } from '@presentation/components/notes/NoteFormatToolbar';
+import { FormattedNoteContent } from '@presentation/components/notes/FormattedNoteContent';
+import { runNoteEditorShortcut } from '@presentation/lib/noteEditorShortcuts';
+import type { TextSelectionState } from '@domain/services/noteFormat';
 import {
   FileTooLargeError,
   isImageAttachment,
@@ -52,6 +56,10 @@ export function FormField({
 }: FormFieldProps) {
   const type = field.type ?? 'text';
   const [touched, setTouched] = useState(false);
+
+  if (type === 'richtext') {
+    return <RichTextField field={field} value={value} onValue={onValue} />;
+  }
 
   if (type === 'checkbox') {
     return (
@@ -155,6 +163,96 @@ interface SubFieldProps {
   field: Field;
   value: string;
   onValue: (name: string, value: string) => void;
+}
+
+/** Rich-text editor field reusing the Notes formatting toolbar, shortcuts, and preview. */
+function RichTextField({ field, value, onValue }: SubFieldProps) {
+  const { t } = useTranslation();
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [mode, setMode] = useState<'write' | 'preview'>('write');
+
+  function applySelectionNext(next: TextSelectionState) {
+    onValue(field.name, next.value);
+    const el = textareaRef.current;
+    if (el) {
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange?.(next.selectionStart, next.selectionEnd);
+      });
+    }
+  }
+
+  return (
+    <div className={cn('grid min-w-0 gap-1.5', !field.half && 'col-span-full')}>
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={`f-${field.name}`} className={LABEL}>
+          {field.label}
+        </label>
+        <div
+          role="tablist"
+          aria-label={`${t('notes.tabWrite')} / ${t('notes.tabPreview')}`}
+          className="inline-flex rounded-lg border border-line-2 bg-panel p-0.5"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'write'}
+            onClick={() => setMode('write')}
+            className={cn(
+              'rounded-md px-2.5 py-0.5 text-[11px] font-bold transition-colors',
+              mode === 'write' ? 'bg-app text-ink shadow-sm' : 'text-muted hover:text-ink',
+            )}
+          >
+            {t('notes.tabWrite')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'preview'}
+            onClick={() => setMode('preview')}
+            className={cn(
+              'rounded-md px-2.5 py-0.5 text-[11px] font-bold transition-colors',
+              mode === 'preview' ? 'bg-app text-ink shadow-sm' : 'text-muted hover:text-ink',
+            )}
+          >
+            {t('notes.tabPreview')}
+          </button>
+        </div>
+      </div>
+
+      {mode === 'write' ? (
+        <div className="overflow-hidden rounded-xl border border-line-2 bg-panel focus-within:border-ink focus-within:bg-app focus-within:ring-[3px] focus-within:ring-ink/10">
+          <NoteFormatToolbar
+            textareaRef={textareaRef}
+            value={value}
+            onChange={(next) => onValue(field.name, next)}
+          />
+          <textarea
+            ref={textareaRef}
+            id={`f-${field.name}`}
+            name={field.name}
+            value={value}
+            placeholder={field.placeholder}
+            rows={4}
+            onChange={(e) => onValue(field.name, e.target.value)}
+            onKeyDown={(e) => runNoteEditorShortcut(e, value, applySelectionNext)}
+            className="mwg-note-textarea border-0 bg-transparent px-3.5 py-2.5 text-[16px] sm:text-sm leading-relaxed text-ink placeholder:text-faint focus:outline-none"
+          />
+        </div>
+      ) : (
+        <div
+          role="tabpanel"
+          className="min-h-[104px] rounded-xl border border-line-2 bg-panel/60 px-3.5 py-2.5"
+        >
+          {value.trim() ? (
+            <FormattedNoteContent content={value} variant="preview" />
+          ) : (
+            <p className="text-sm text-faint">{t('notes.previewEmpty')}</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** Image picker: stores the (compressed) image as a data URL string. */

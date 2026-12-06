@@ -210,7 +210,7 @@ export function useForms() {
         {
           name: 'description',
           label: t('tasks.description'),
-          type: 'textarea',
+          type: 'richtext',
           value: task?.description,
           placeholder: t('forms.task.descriptionPh'),
         },

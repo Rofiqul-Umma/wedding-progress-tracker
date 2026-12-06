@@ -4,6 +4,7 @@ import type { Task } from '@domain/entities/types';
 import { itemIcon } from '@domain/value-objects/icons';
 import { categoryColor } from '@domain/value-objects/status';
 import { TASK_STAGES, taskStage, type TaskStage } from '@domain/value-objects/taskStage';
+import { stripNoteFormatting } from '@domain/services/noteFormat';
 import { EmptyRow } from '@presentation/components/ui/EmptyState';
 import { Icon } from '@presentation/components/ui/Icon';
 import { useCategoryLabel } from '@presentation/hooks/useCategoryLabel';
@@ -210,6 +211,7 @@ function TaskBoardCard({
   const { t } = useTranslation();
   const categoryLabel = useCategoryLabel();
   const color = categoryColor(task.cat);
+  const descriptionSnippet = task.description ? stripNoteFormatting(task.description).trim() : '';
 
   return (
     <li
@@ -244,9 +246,9 @@ function TaskBoardCard({
         </span>
       </div>
 
-      {task.description && (
+      {descriptionSnippet && (
         <p className={cn('mt-1.5 line-clamp-2 text-[13px] leading-snug wrap-anywhere', stage === 'done' ? 'text-faint' : 'text-muted')}>
-          {task.description}
+          {descriptionSnippet}
         </p>
       )}
 

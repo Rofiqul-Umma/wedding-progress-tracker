@@ -5,6 +5,7 @@ export type FieldType =
   | 'email'
   | 'tel'
   | 'textarea'
+  | 'richtext'
   | 'select'
   | 'checkbox'
   | 'url'
