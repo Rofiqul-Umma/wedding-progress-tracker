@@ -471,6 +471,38 @@ export function stripNoteFormatting(content: string): string {
   return cleaned.filter(Boolean).join('\n');
 }
 
+export interface ChecklistProgress {
+  done: number;
+  total: number;
+  pct: number;
+}
+
+/**
+ * Count completed vs. total `- [ ]` / `- [x]` checklist items inside formatted
+ * note/description text, returning `null` when no checklist lines exist.
+ */
+export function taskChecklistProgress(content?: string): ChecklistProgress | null {
+  if (!content) return null;
+  const blocks = parseNoteBlocks(content);
+  let total = 0;
+  let done = 0;
+
+  for (const block of blocks) {
+    if (block.type !== 'checklist') continue;
+    for (const item of block.items) {
+      total += 1;
+      if (item.checked) done += 1;
+    }
+  }
+
+  if (total === 0) return null;
+  return {
+    done,
+    total,
+    pct: Math.round((done / total) * 100),
+  };
+}
+
 /** Toggle a single `- [ ]` / `- [x]` checklist item on `lineIndex`. */
 export function toggleNoteChecklistLine(
   content: string,

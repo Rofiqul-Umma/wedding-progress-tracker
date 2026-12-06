@@ -5,12 +5,14 @@ import type {
   Task,
   Vendor,
 } from '@domain/entities/types';
+import { daysUntil } from '@domain/services/schedule';
 import type {
   GuestInvitationType,
   GuestSide,
   RsvpStatus,
   SeserahanStatus,
 } from '@domain/value-objects/status';
+import { taskStage } from '@domain/value-objects/taskStage';
 
 /* ---- Tasks ---- */
 export function tasksDone(tasks: Task[]): number {
@@ -21,6 +23,115 @@ export function openTasks(tasks: Task[]): number {
 }
 export function taskPct(tasks: Task[]): number {
   return tasks.length ? Math.round((tasksDone(tasks) / tasks.length) * 100) : 0;
+}
+
+export interface TaskOverviewStats {
+  total: number;
+  todo: number;
+  inProgress: number;
+  done: number;
+  open: number;
+  overdue: number;
+  upcoming14d: number;
+  todoPct: number;
+  inProgressPct: number;
+  donePct: number;
+  overduePct: number;
+  ticks: {
+    todo: number;
+    inProgress: number;
+    done: number;
+  };
+}
+
+function distributeInt(counts: readonly [number, number, number], targetSum: number, floorOneWhenNonZero: boolean): [number, number, number] {
+  const sum = counts[0] + counts[1] + counts[2];
+  if (sum <= 0 || targetSum <= 0) return [0, 0, 0];
+
+  const nonZeroCount = counts.filter((c) => c > 0).length;
+  const reserve = floorOneWhenNonZero && targetSum >= nonZeroCount ? nonZeroCount : 0;
+  const bases: [number, number, number] = [
+    reserve && counts[0] > 0 ? 1 : 0,
+    reserve && counts[1] > 0 ? 1 : 0,
+    reserve && counts[2] > 0 ? 1 : 0,
+  ];
+
+  const pool = targetSum - (bases[0] + bases[1] + bases[2]);
+  const exact = counts.map((c) => (c / sum) * pool);
+  const ints: [number, number, number] = [
+    bases[0] + Math.floor(exact[0]),
+    bases[1] + Math.floor(exact[1]),
+    bases[2] + Math.floor(exact[2]),
+  ];
+
+  const remainder = targetSum - (ints[0] + ints[1] + ints[2]);
+  const order = [0, 1, 2]
+    .filter((idx) => counts[idx] > 0)
+    .sort((a, b) => {
+      const fracDiff = (exact[b] - Math.floor(exact[b])) - (exact[a] - Math.floor(exact[a]));
+      return fracDiff !== 0 ? fracDiff : counts[b] - counts[a];
+    });
+  for (let i = 0; i < remainder; i += 1) {
+    ints[order[i % order.length]] += 1;
+  }
+  return ints;
+}
+
+/**
+ * Pure analytics snapshot for the Tasks overview Bento, percentage breakdown,
+ * and discrete vertical tick-bar visualization.
+ */
+export function taskOverviewStats(
+  tasks: readonly Task[],
+  now: Date = new Date(),
+  totalTicks = 32,
+): TaskOverviewStats {
+  let todo = 0;
+  let inProgress = 0;
+  let done = 0;
+  let overdue = 0;
+  let upcoming14d = 0;
+
+  for (const task of tasks) {
+    const stage = taskStage(task);
+    if (stage === 'done') {
+      done += 1;
+      continue;
+    }
+    if (stage === 'inProgress') inProgress += 1;
+    else todo += 1;
+
+    const dd = task.due ? daysUntil(task.due, now) : null;
+    if (dd !== null) {
+      if (dd < 0) overdue += 1;
+      else if (dd <= 14) upcoming14d += 1;
+    }
+  }
+
+  const total = tasks.length;
+  const open = todo + inProgress;
+  const [todoPct, inProgressPct, donePct] = distributeInt([todo, inProgress, done], 100, false);
+  const [todoTicks, inProgressTicks, doneTicks] = distributeInt([todo, inProgress, done], totalTicks, true);
+  const overduePct = total > 0 ? Math.round((overdue / total) * 100) : 0;
+
+  return {
+    total,
+    todo,
+    inProgress,
+    done,
+    open,
+    overdue,
+    upcoming14d,
+    todoPct,
+    inProgressPct,
+    donePct,
+    overduePct,
+    ticks: {
+      todo: todoTicks,
+      inProgress: inProgressTicks,
+      done: doneTicks,
+    },
+  };
 }
 
 /* ---- Seserahan ---- */

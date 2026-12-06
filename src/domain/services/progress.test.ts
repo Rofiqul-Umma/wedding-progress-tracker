@@ -4,6 +4,7 @@ import {
   tasksDone,
   openTasks,
   taskPct,
+  taskOverviewStats,
   sesDone,
   sesOpen,
   sesPct,
@@ -30,13 +31,14 @@ import {
   guestsInvitedPct,
 } from './progress';
 
-const task = (done: boolean): Task => ({
+const task = (done: boolean, over: Partial<Task> = {}): Task => ({
   id: 't' + Math.random(),
   title: '',
   due: '',
   done,
   cat: '',
   created: '',
+  ...over,
 });
 
 const ses = (
@@ -85,6 +87,62 @@ describe('task progress', () => {
   });
   it('returns 0% for an empty list', () => {
     expect(taskPct([])).toBe(0);
+  });
+});
+
+describe('taskOverviewStats', () => {
+  const NOW = new Date('2026-06-15T12:00:00');
+
+  it('handles zero tasks safely without NaN or ticks', () => {
+    expect(taskOverviewStats([], NOW)).toEqual({
+      total: 0,
+      todo: 0,
+      inProgress: 0,
+      done: 0,
+      open: 0,
+      overdue: 0,
+      upcoming14d: 0,
+      todoPct: 0,
+      inProgressPct: 0,
+      donePct: 0,
+      overduePct: 0,
+      ticks: { todo: 0, inProgress: 0, done: 0 },
+    });
+  });
+
+  it('counts stages, overdue, and 14-day upcoming deadlines with exact tick & pct sums', () => {
+    const sample: Task[] = [
+      task(false, { due: '2026-06-10' }), // overdue
+      task(false, { inProgress: true, due: '2026-06-15' }), // today -> upcoming14d
+      task(false, { due: '2026-06-29' }), // +14d -> upcoming14d
+      task(false, { due: '2026-06-30' }), // +15d -> not upcoming14d
+      task(false, { due: '' }), // undated
+      task(true, { due: '2026-06-01' }), // completed overdue date ignored in overdue/upcoming
+    ];
+
+    const stats = taskOverviewStats(sample, NOW);
+    expect(stats.total).toBe(6);
+    expect(stats.todo).toBe(4);
+    expect(stats.inProgress).toBe(1);
+    expect(stats.done).toBe(1);
+    expect(stats.open).toBe(5);
+    expect(stats.overdue).toBe(1);
+    expect(stats.upcoming14d).toBe(2);
+    expect(stats.todoPct + stats.inProgressPct + stats.donePct).toBe(100);
+    expect(stats.ticks.todo + stats.ticks.inProgress + stats.ticks.done).toBe(32);
+    expect(stats.ticks.inProgress).toBeGreaterThanOrEqual(1);
+    expect(stats.ticks.done).toBeGreaterThanOrEqual(1);
+  });
+
+  it('guarantees at least 1 tick for small non-zero stages even under heavy skew', () => {
+    const skewed: Task[] = [
+      ...Array.from({ length: 199 }, () => task(false)),
+      task(true),
+    ];
+    const stats = taskOverviewStats(skewed, NOW, 32);
+    expect(stats.ticks.todo).toBe(31);
+    expect(stats.ticks.inProgress).toBe(0);
+    expect(stats.ticks.done).toBe(1);
   });
 });
 

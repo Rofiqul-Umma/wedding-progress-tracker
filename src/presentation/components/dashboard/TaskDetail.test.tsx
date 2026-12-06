@@ -6,10 +6,31 @@ import { PreviewModal } from '@presentation/components/ui/PreviewModal';
 import { DashboardPage } from '@presentation/pages/DashboardPage';
 import { usePlan } from '@presentation/state/PlanStore';
 import { renderWithProviders } from '../../../test/renderWithProviders';
-import { TaskDetail } from './TaskDetail';
+import { DashboardTaskDetail, TaskDetail } from './TaskDetail';
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+it('renders dashboard countdown without duplicating the couple illustration footer', () => {
+  const task: Task = {
+    id: 'invitations', title: 'Send wedding invitations', due: '',
+    done: false, cat: 'Stationery', created: '13:40',
+  };
+  renderWithProviders(<DashboardTaskDetail task={task} />);
+
+  const panel = within(screen.getByRole('complementary'));
+  expect(panel.getByText('Send wedding invitations')).toBeInTheDocument();
+  expect(panel.getByText('Countdown')).toBeInTheDocument();
+  expect(panel.queryByAltText('')).not.toBeInTheDocument();
+});
+
+it('shows empty state cleanly when there is no selected goal', () => {
+  renderWithProviders(<DashboardTaskDetail task={undefined} />);
+
+  const panel = within(screen.getByRole('complementary'));
+  expect(panel.getByText('No task to show yet.')).toBeInTheDocument();
+  expect(panel.queryByAltText('')).not.toBeInTheDocument();
 });
 
 it('shows clamped rich description in Goal Detail while keeping dashboard status and countdown', async () => {

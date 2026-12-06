@@ -8,6 +8,7 @@ import {
   parseNoteInlines,
   safeNoteHref,
   stripNoteFormatting,
+  taskChecklistProgress,
   toggleNoteChecklistLine,
 } from './noteFormat';
 
@@ -225,6 +226,34 @@ describe('noteFormat', () => {
       value: '- [ ] Task\n',
       selectionStart: 11,
       selectionEnd: 11,
+    });
+  });
+
+  it('computes checklist progress counts and percentages accurately', () => {
+    expect(taskChecklistProgress(undefined)).toBeNull();
+    expect(taskChecklistProgress('')).toBeNull();
+    expect(taskChecklistProgress('Just plain notes\n- Bullet item')).toBeNull();
+
+    expect(taskChecklistProgress('- [ ] First\n- [ ] Second')).toEqual({
+      done: 0,
+      total: 2,
+      pct: 0,
+    });
+
+    expect(
+      taskChecklistProgress(
+        '## Rundown\n- [x] Venue deposit\n- [ ] Menu tasting\n\n- [x] Deposit paid',
+      ),
+    ).toEqual({
+      done: 2,
+      total: 3,
+      pct: 67,
+    });
+
+    expect(taskChecklistProgress('- [x] One\n- [X] Two')).toEqual({
+      done: 2,
+      total: 2,
+      pct: 100,
     });
   });
 });

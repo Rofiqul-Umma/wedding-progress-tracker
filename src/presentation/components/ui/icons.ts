@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  ArrowUpDown,
   ArrowUpToLine,
   Baby,
   Ban,
@@ -22,6 +23,9 @@ import {
   Car,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Church,
   CircleCheckBig,
   CircleHelp,
@@ -168,6 +172,10 @@ export const ICON_MAP = {
   search: Search,
   notifications: Bell,
   expand_more: ChevronDown,
+  expand_less: ChevronUp,
+  chevron_left: ChevronLeft,
+  chevron_right: ChevronRight,
+  sort: ArrowUpDown,
 
   // --- actions ---
   add: Plus,

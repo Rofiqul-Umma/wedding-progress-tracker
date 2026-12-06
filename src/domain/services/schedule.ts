@@ -1,4 +1,43 @@
 import type { BudgetItem, Task, Wedding } from '@domain/entities/types';
+import { taskStage } from '@domain/value-objects/taskStage';
+
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Format a local Date into an ISO `YYYY-MM-DD` string without UTC day shift. */
+export function toLocalISODate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** Parse a strict `YYYY-MM-DD` string into local midnight, rejecting impossible calendar dates. */
+export function parseISODateLocal(dateStr: string): Date | null {
+  if (typeof dateStr !== 'string') return null;
+  const match = ISO_DATE_RE.exec(dateStr.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(year, month - 1, day);
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return null;
+  }
+  parsed.setHours(0, 0, 0, 0);
+  return parsed;
+}
+
+/** Add `deltaDays` (positive or negative) to a valid `YYYY-MM-DD` string using local calendar math. */
+export function addDaysLocal(isoDate: string, deltaDays: number): string {
+  const base = parseISODateLocal(isoDate);
+  if (!base) return isoDate;
+  const shifted = new Date(base.getFullYear(), base.getMonth(), base.getDate() + deltaDays);
+  return toLocalISODate(shifted);
+}
 
 /**
  * Whole days from today (local midnight) until an ISO `YYYY-MM-DD` date.
@@ -6,23 +45,9 @@ import type { BudgetItem, Task, Wedding } from '@domain/entities/types';
  *
  * `now` is injectable so the logic stays pure and testable.
  */
-const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
 export function daysUntil(dateStr: string, now: Date = new Date()): number | null {
-  if (typeof dateStr !== 'string') return null;
-  const match = ISO_DATE_RE.exec(dateStr.trim());
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const t = new Date(year, month - 1, day);
-  if (
-    t.getFullYear() !== year ||
-    t.getMonth() !== month - 1 ||
-    t.getDate() !== day
-  ) {
-    return null;
-  }
+  const t = parseISODateLocal(dateStr);
+  if (!t) return null;
   const n = new Date(now);
   if (Number.isNaN(n.getTime())) return null;
   n.setHours(0, 0, 0, 0);
@@ -140,4 +165,183 @@ export function getNotifications(
   }
 
   return out.sort((a, b) => a.sort - b.sort);
+}
+
+export interface TaskCalendarDay {
+  iso: string;
+  isToday: boolean;
+  isPast: boolean;
+  tasks: Task[];
+}
+
+function compareCalendarDayTasks(a: Task, b: Task): number {
+  if (a.done !== b.done) return a.done ? 1 : -1;
+  const stageRank = (t: Task) => {
+    const s = taskStage(t);
+    return s === 'inProgress' ? 0 : s === 'todo' ? 1 : 2;
+  };
+  const rankDiff = stageRank(a) - stageRank(b);
+  if (rankDiff !== 0) return rankDiff;
+  return a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }) || a.id.localeCompare(b.id, 'en');
+}
+
+/**
+ * Build an ordered horizontal `daysCount`-day window starting at `startIso`
+ * with tasks placed strictly by valid local `YYYY-MM-DD` due date.
+ */
+export function buildTaskCalendarWindow(
+  tasks: readonly Task[],
+  startIso: string,
+  daysCount = 7,
+  now: Date = new Date(),
+): TaskCalendarDay[] {
+  const safeNow = Number.isNaN(now.getTime()) ? new Date() : now;
+  const todayIso = toLocalISODate(safeNow);
+  const normalizedStart = parseISODateLocal(startIso) ? startIso.trim() : todayIso;
+  const count = Math.max(1, Math.floor(daysCount));
+
+  const byDate = new Map<string, Task[]>();
+  const days: TaskCalendarDay[] = [];
+
+  for (let i = 0; i < count; i += 1) {
+    const iso = addDaysLocal(normalizedStart, i);
+    const list: Task[] = [];
+    byDate.set(iso, list);
+    days.push({
+      iso,
+      isToday: iso === todayIso,
+      isPast: iso < todayIso,
+      tasks: list,
+    });
+  }
+
+  for (const task of tasks) {
+    if (!task.due) continue;
+    const parsed = parseISODateLocal(task.due);
+    if (!parsed) continue;
+    const iso = toLocalISODate(parsed);
+    const bucket = byDate.get(iso);
+    if (bucket) bucket.push(task);
+  }
+
+  for (const day of days) {
+    if (day.tasks.length > 1) {
+      day.tasks.sort(compareCalendarDayTasks);
+    }
+  }
+
+  return days;
+}
+
+/**
+ * Find the most relevant due date (`YYYY-MM-DD`) for jumping the calendar
+ * when the visible window has no tasks:
+ * 1. Nearest today-or-future open task due date
+ * 2. Most recent overdue open task due date
+ * 3. Any valid dated completed task (closest to today)
+ */
+export function nearestTaskDueDate(
+  tasks: readonly Task[],
+  now: Date = new Date(),
+): string | null {
+  const safeNow = Number.isNaN(now.getTime()) ? new Date() : now;
+  const todayIso = toLocalISODate(safeNow);
+
+  const openUpcoming: string[] = [];
+  const openOverdue: string[] = [];
+  const doneDated: string[] = [];
+
+  for (const task of tasks) {
+    if (!task.due) continue;
+    const parsed = parseISODateLocal(task.due);
+    if (!parsed) continue;
+    const iso = toLocalISODate(parsed);
+    if (task.done) {
+      doneDated.push(iso);
+    } else if (iso >= todayIso) {
+      openUpcoming.push(iso);
+    } else {
+      openOverdue.push(iso);
+    }
+  }
+
+  if (openUpcoming.length > 0) {
+    openUpcoming.sort();
+    return openUpcoming[0];
+  }
+  if (openOverdue.length > 0) {
+    openOverdue.sort();
+    return openOverdue[openOverdue.length - 1];
+  }
+  if (doneDated.length > 0) {
+    doneDated.sort();
+    return doneDated[doneDated.length - 1];
+  }
+  return null;
+}
+
+export type TaskTimelineBucketKey = 'overdue' | 'soon' | 'upcoming' | 'unscheduled' | 'done';
+
+export interface TaskTimelineGroup {
+  key: TaskTimelineBucketKey;
+  tasks: Task[];
+}
+
+const TIMELINE_BUCKET_ORDER: readonly TaskTimelineBucketKey[] = [
+  'overdue',
+  'soon',
+  'upcoming',
+  'unscheduled',
+  'done',
+];
+
+/**
+ * Partition every task into chronological timeline buckets so undated or
+ * invalid-date tasks are preserved cleanly in `unscheduled`.
+ */
+export function groupTasksForTimeline(
+  tasks: readonly Task[],
+  now: Date = new Date(),
+): TaskTimelineGroup[] {
+  const buckets: Record<TaskTimelineBucketKey, { task: Task; dd: number | null }[]> = {
+    overdue: [],
+    soon: [],
+    upcoming: [],
+    unscheduled: [],
+    done: [],
+  };
+
+  for (const task of tasks) {
+    if (task.done) {
+      buckets.done.push({ task, dd: task.due ? daysUntil(task.due, now) : null });
+      continue;
+    }
+    const dd = task.due ? daysUntil(task.due, now) : null;
+    if (dd === null) {
+      buckets.unscheduled.push({ task, dd: null });
+    } else if (dd < 0) {
+      buckets.overdue.push({ task, dd });
+    } else if (dd <= 14) {
+      buckets.soon.push({ task, dd });
+    } else {
+      buckets.upcoming.push({ task, dd });
+    }
+  }
+
+  const result: TaskTimelineGroup[] = [];
+  for (const key of TIMELINE_BUCKET_ORDER) {
+    const list = buckets[key];
+    if (list.length === 0) continue;
+    list.sort((a, b) => {
+      if (key === 'unscheduled') {
+        return a.task.title.localeCompare(b.task.title, 'en', { sensitivity: 'base' });
+      }
+      const ad = a.dd ?? Number.MAX_SAFE_INTEGER;
+      const bd = b.dd ?? Number.MAX_SAFE_INTEGER;
+      if (ad !== bd) return key === 'done' ? bd - ad : ad - bd;
+      return a.task.title.localeCompare(b.task.title, 'en', { sensitivity: 'base' });
+    });
+    result.push({ key, tasks: list.map((entry) => entry.task) });
+  }
+  return result;
 }

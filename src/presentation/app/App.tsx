@@ -3,8 +3,7 @@ import { Providers } from './providers';
 import { Sidebar } from '@presentation/components/layout/Sidebar';
 import { Topbar } from '@presentation/components/layout/Topbar';
 import { MobileDrawer } from '@presentation/components/layout/MobileDrawer';
-import { TaskDetail } from '@presentation/components/dashboard/TaskDetail';
-import birdsJasmine from '@presentation/components/dashboard/assets/birds-jasmine.webp';
+import { DashboardTaskDetail } from '@presentation/components/dashboard/TaskDetail';
 import { Modal } from '@presentation/components/ui/Modal';
 import { NoteEditorModal } from '@presentation/components/notes/NoteEditorModal';
 import { PreviewModal } from '@presentation/components/ui/PreviewModal';
@@ -91,23 +90,7 @@ function Shell() {
               )}
             </section>
             {effectivePage === 'dashboard' && (
-              <aside className="flex w-[306px] flex-none flex-col overflow-auto overscroll-contain border-l border-line px-[22px] pt-6 pr-[calc(1.375rem+var(--sa-right))] pb-[calc(2rem+var(--sa-bottom))] max-[1040px]:hidden">
-                <div className="flex-none">
-                  <TaskDetail variant="dashboard" task={selectedTask} onEdit={(task) => openForm(taskForm(task))} />
-                </div>
-                {selectedTask && (
-                  <div className="relative min-h-0 flex-1 [container-type:size]">
-                    <img
-                      src={birdsJasmine}
-                      alt=""
-                      width={520}
-                      height={650}
-                      loading="lazy"
-                      className="pointer-events-none absolute bottom-0 right-2 hidden h-auto max-h-[calc(100%-1.5rem)] w-[174px] object-contain object-right-bottom [@container(min-height:144px)]:block"
-                    />
-                  </div>
-                )}
-              </aside>
+              <DashboardTaskDetail task={selectedTask} onEdit={(task) => openForm(taskForm(task))} />
             )}
           </div>
         </main>

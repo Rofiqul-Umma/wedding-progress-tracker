@@ -24,6 +24,16 @@ interface TaskDetailProps {
   onEdit?: (task: Task) => void;
 }
 
+export function DashboardTaskDetail({ task, onEdit }: Omit<TaskDetailProps, 'variant'>) {
+  return (
+    <aside className="flex w-[306px] flex-none flex-col overflow-auto overscroll-contain border-l border-line px-[22px] pt-6 pr-[calc(1.375rem+var(--sa-right))] pb-[calc(2rem+var(--sa-bottom))] max-[1040px]:hidden">
+      <div className="flex-none">
+        <TaskDetail variant="dashboard" task={task} onEdit={onEdit} />
+      </div>
+    </aside>
+  );
+}
+
 const SHORT_DATE: Intl.DateTimeFormatOptions = {
   month: 'short',
   day: 'numeric',

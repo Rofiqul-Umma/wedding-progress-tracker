@@ -1,6 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import type { Task, Wedding } from '@domain/entities/types';
-import { daysUntil, taskCountdown, getNotifications } from './schedule';
+import {
+  addDaysLocal,
+  buildTaskCalendarWindow,
+  daysUntil,
+  getNotifications,
+  groupTasksForTimeline,
+  nearestTaskDueDate,
+  taskCountdown,
+  toLocalISODate,
+} from './schedule';
 
 const NOW = new Date('2026-06-15T12:00:00');
 const wedding: Wedding = {
@@ -115,5 +124,75 @@ describe('getNotifications', () => {
       budget: [{ id: 'b', category: '', item: 'x', estimated: 0, actual: 0, paid: false }],
     });
     expect(notes).toHaveLength(0);
+  });
+});
+
+describe('local date & calendar window helpers', () => {
+  it('formats and offsets local dates across month and leap-year boundaries', () => {
+    expect(toLocalISODate(NOW)).toBe('2026-06-15');
+    expect(addDaysLocal('2026-02-27', 3)).toBe('2026-03-02');
+    expect(addDaysLocal('2024-02-28', 1)).toBe('2024-02-29');
+    expect(addDaysLocal('2026-03-01', -1)).toBe('2026-02-28');
+  });
+
+  it('builds a 7-day calendar window, stacking multi-task days cleanly and ignoring invalid dates', () => {
+    const sample: Task[] = [
+      task({ id: 'a', title: 'Done today', due: '2026-06-15', done: true }),
+      task({ id: 'b', title: 'Zebra', due: '2026-06-15' }),
+      task({ id: 'c', title: 'Active today', due: '2026-06-15', inProgress: true }),
+      task({ id: 'd', title: 'No date', due: '' }),
+      task({ id: 'e', title: 'Bad date', due: '2026-02-31' }),
+      task({ id: 'f', title: 'Out of window', due: '2026-06-25' }),
+    ];
+
+    const days = buildTaskCalendarWindow(sample, '2026-06-13', 7, NOW);
+    expect(days).toHaveLength(7);
+    expect(days[0].iso).toBe('2026-06-13');
+    expect(days[0].isPast).toBe(true);
+    expect(days[2]).toMatchObject({ iso: '2026-06-15', isToday: true, isPast: false });
+    expect(days[2].tasks.map((t) => t.title)).toEqual(['Active today', 'Zebra', 'Done today']);
+    expect(days.flatMap((d) => d.tasks)).toHaveLength(3);
+  });
+
+  it('picks the nearest upcoming open date before falling back to overdue or done', () => {
+    expect(nearestTaskDueDate([], NOW)).toBeNull();
+    expect(
+      nearestTaskDueDate(
+        [
+          task({ due: '2026-06-05' }),
+          task({ due: '2026-07-10' }),
+          task({ due: '2026-06-20' }),
+        ],
+        NOW,
+      ),
+    ).toBe('2026-06-20');
+    expect(
+      nearestTaskDueDate(
+        [task({ due: '2026-06-01' }), task({ due: '2026-06-10' })],
+        NOW,
+      ),
+    ).toBe('2026-06-10');
+    expect(
+      nearestTaskDueDate([task({ due: '2026-05-01', done: true })], NOW),
+    ).toBe('2026-05-01');
+  });
+
+  it('partitions all tasks into timeline groups including undated items', () => {
+    const sample: Task[] = [
+      task({ title: 'Overdue', due: '2026-06-10' }),
+      task({ title: 'Soon', due: '2026-06-20' }),
+      task({ title: 'Later', due: '2026-08-01' }),
+      task({ title: 'Undated', due: '' }),
+      task({ title: 'Finished', due: '2026-06-01', done: true }),
+    ];
+    const groups = groupTasksForTimeline(sample, NOW);
+    expect(groups.map((g) => g.key)).toEqual([
+      'overdue',
+      'soon',
+      'upcoming',
+      'unscheduled',
+      'done',
+    ]);
+    expect(groups.flatMap((g) => g.tasks)).toHaveLength(5);
   });
 });

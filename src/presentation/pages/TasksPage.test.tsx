@@ -1,13 +1,23 @@
-import { describe, it, expect } from 'vitest';
-import { fireEvent, screen, within, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { Task } from '@domain/entities/types';
+import { addDaysLocal, toLocalISODate } from '@domain/services/schedule';
+import { seed } from '@infrastructure/persistence/seed';
 import { planRepository } from '@infrastructure/persistence/LocalStoragePlanRepository';
+import { Providers } from '@presentation/app/providers';
 import { Modal } from '@presentation/components/ui/Modal';
 import { PreviewModal } from '@presentation/components/ui/PreviewModal';
 import { useNav } from '@presentation/state/NavStore';
 import { useUi } from '@presentation/state/UiStore';
 import { renderWithProviders } from '../../test/renderWithProviders';
 import { TasksPage } from './TasksPage';
+
+function renderWithTasks(tasks: Task[], ui: ReactElement) {
+  planRepository.save({ ...seed(), tasks });
+  return render(<Providers>{ui}</Providers>);
+}
 
 /** Read the numeric value shown under a StatStrip label. */
 function stat(label: string): number {
@@ -363,7 +373,10 @@ describe('TasksPage (integration)', () => {
     await user.type(descInput, 'White roses\nConfirm vase height');
     descInput.setSelectionRange(0, 'White roses'.length);
     await user.click(edit.getByRole('button', { name: /Bold/ }));
-    await waitFor(() => expect(descInput).toHaveValue('**White roses**\nConfirm vase height'));
+    await waitFor(() => {
+      expect(descInput).toHaveValue('**White roses**\nConfirm vase height');
+      expect(descInput.selectionEnd).toBe(2 + 'White roses'.length);
+    });
     const line2Pos = descInput.value.length;
     descInput.setSelectionRange(line2Pos, line2Pos);
     await user.click(edit.getByRole('button', { name: /Checklist/ }));
@@ -390,5 +403,204 @@ describe('TasksPage (integration)', () => {
     await user.click(checkbox);
     expect(checkbox).toHaveAttribute('aria-checked', 'true');
     expect(planRepository.load().tasks.find((t) => t.title === title)?.description).toContain('- [x] Confirm vase height');
+  });
+
+  it('filters via Status Breakdown cards, toggles KPI Open filter, and persists collapse state', async () => {
+    const user = userEvent.setup();
+    const today = toLocalISODate(new Date());
+    const overdueDate = addDaysLocal(today, -3);
+    const customTasks: Task[] = [
+      { id: 'ov1', title: 'Overdue fitting', due: overdueDate, done: false, cat: 'Attire', created: 'Today' },
+      { id: 'ip1', title: 'Menu tasting', due: addDaysLocal(today, 2), done: false, inProgress: true, cat: 'Catering', created: 'Today' },
+      { id: 'dn1', title: 'Venue booked', due: addDaysLocal(today, -10), done: true, cat: 'Venue', created: 'Today' },
+    ];
+
+    const page = renderWithTasks(customTasks, <TasksPage />);
+    expect(stat('Open')).toBe(2);
+
+    // Click Overdue breakdown card to filter the task list
+    await user.click(screen.getByRole('button', { name: 'Filter by Overdue' }));
+    const listRegion = within(page.container.querySelector('.task-list')!);
+    expect(listRegion.getByText('Overdue fitting')).toBeInTheDocument();
+    expect(listRegion.queryByText('Menu tasting')).not.toBeInTheDocument();
+    expect(listRegion.queryByText('Venue booked')).not.toBeInTheDocument();
+
+    // Clicking active card again resets back to all tasks
+    await user.click(screen.getByRole('button', { name: 'Filter by Overdue' }));
+    expect(listRegion.getByText('Menu tasting')).toBeInTheDocument();
+    expect(listRegion.getByText('Venue booked')).toBeInTheDocument();
+
+    // Collapse overview and verify persistence + stat('Open') still works
+    await user.click(screen.getByRole('button', { name: 'Hide overview' }));
+    expect(screen.queryByText('Task Status Overview')).not.toBeInTheDocument();
+    expect(stat('Open')).toBe(2);
+
+    page.unmount();
+    renderWithTasks(customTasks, <TasksPage />);
+    expect(screen.queryByText('Task Status Overview')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show overview' }));
+    expect(screen.getByText('Task Status Overview')).toBeInTheDocument();
+  });
+
+  it('navigates the Task Calendar, jumps to upcoming tasks, and opens preview from calendar pills', async () => {
+    const user = userEvent.setup();
+    const today = toLocalISODate(new Date());
+    const farDue = addDaysLocal(today, 21);
+
+    renderWithTasks(
+      [
+        { id: 'today-1', title: 'Confirm rehearsal', due: today, done: false, cat: 'Venue', created: 'Today' },
+        { id: 'far-1', title: 'Final headcount', due: farDue, done: false, cat: 'Guests', created: 'Today' },
+      ],
+      <><TasksPage /><PreviewModal /></>,
+    );
+
+    // Click Today's pill on the calendar
+    const calendarPill = screen.getByRole('button', { name: 'Confirm rehearsal', hidden: false });
+    expect(calendarPill).toHaveAttribute('title', 'Confirm rehearsal');
+    await user.click(calendarPill);
+    expect(within(screen.getByRole('dialog')).getByText('Confirm rehearsal')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    // Move ahead 1 week where no task is due -> Jump to next due button appears
+    await user.click(screen.getByRole('button', { name: 'Next week' }));
+    expect(screen.getByText('No tasks due in this 7-day window.')).toBeInTheDocument();
+    const jumpBtn = screen.getByRole('button', { name: /^Jump to / });
+    await user.click(jumpBtn);
+    expect(screen.getByTitle('Confirm rehearsal')).toBeInTheDocument();
+
+    // Navigate 3 weeks forward to inspect far-out deadline
+    await user.click(screen.getByRole('button', { name: 'Next week' }));
+    await user.click(screen.getByRole('button', { name: 'Next week' }));
+    await user.click(screen.getByRole('button', { name: 'Next week' }));
+    expect(screen.getByTitle('Final headcount')).toBeInTheDocument();
+  });
+
+  it('renders Timeline view cleanly (preserving undated tasks) and persists timeline choice', async () => {
+    const user = userEvent.setup();
+    const today = toLocalISODate(new Date());
+    const timelineTasks: Task[] = [
+      { id: 'ov', title: 'Past deadline', due: addDaysLocal(today, -2), done: false, cat: 'Task', created: 'Today' },
+      { id: 'sn', title: 'Soon deadline', due: addDaysLocal(today, 5), done: false, cat: 'Task', created: 'Today' },
+      { id: 'up', title: 'Future deadline', due: addDaysLocal(today, 30), done: false, cat: 'Task', created: 'Today' },
+      { id: 'ud', title: 'Flexible errand', due: '', done: false, cat: 'Task', created: 'Today' },
+      { id: 'dn', title: 'Finished item', due: '', done: true, cat: 'Task', created: 'Today' },
+    ];
+
+    const page = renderWithTasks(timelineTasks, <TasksPage />);
+    await user.click(screen.getByRole('button', { name: 'Timeline' }));
+
+    expect(screen.getByRole('heading', { name: 'Overdue' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Due soon (14 days)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Upcoming' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'No due date' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Completed' })).toBeInTheDocument();
+    expect(screen.getByText('Flexible errand')).toBeInTheDocument();
+
+    page.unmount();
+    renderWithTasks(timelineTasks, <TasksPage />);
+    expect(screen.getByRole('button', { name: 'Timeline' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('sorts tasks by title and displays live checklist progress bars only on checklist tasks', async () => {
+    const user = userEvent.setup();
+    renderWithTasks(
+      [
+        {
+          id: 'z-task',
+          title: 'Zebra seating chart',
+          due: '2026-08-01',
+          done: false,
+          cat: 'Guests',
+          description: '- [x] Table 1\n- [ ] Table 2',
+          created: 'Today',
+        },
+        {
+          id: 'a-task',
+          title: 'Arrange bouquet',
+          due: '2026-09-01',
+          done: false,
+          cat: 'Decor',
+          description: 'Pick seasonal white blooms',
+          created: 'Today',
+        },
+      ],
+      <TasksPage />,
+    );
+
+    // Only Zebra seating chart has a checklist progress bar (1/2 = 50%)
+    const bars = screen.getAllByRole('progressbar');
+    expect(bars).toHaveLength(1);
+    expect(bars[0]).toHaveAttribute('aria-valuenow', '50');
+
+    // Sort by Title (A–Z)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort tasks' }), 'title');
+    const rowButtons = screen.getAllByRole('button', { name: /^View (Arrange bouquet|Zebra seating chart)$/ });
+    expect(rowButtons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'View Arrange bouquet',
+      'View Zebra seating chart',
+    ]);
+
+    // Switch to Board view and confirm card Progress label renders cleanly
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    expect(screen.getByText('Progress')).toBeInTheDocument();
+    expect(screen.getByText('1/2 · 50%')).toBeInTheDocument();
+  });
+
+  describe('desktop split TaskDetailDrawer', () => {
+    const originalMatchMedia = window.matchMedia;
+
+    afterEach(() => {
+      window.matchMedia = originalMatchMedia;
+    });
+
+    it('opens inline detail drawer on desktop List view, toggles checklists, and closes on Escape or Delete', async () => {
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(min-width: 1040px)',
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
+
+      const user = userEvent.setup();
+      renderWithTasks(
+        [
+          {
+            id: 'draw-1',
+            title: 'Soundcheck cues',
+            due: '',
+            done: false,
+            cat: 'Music',
+            description: '- [ ] Mic 1\n- [ ] Mic 2',
+            created: 'Today',
+          },
+        ],
+        <TasksPage />,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'View Soundcheck cues' }));
+      const drawer = screen.getByRole('complementary', { name: 'Goal Detail' });
+      expect(within(drawer).getByText('Soundcheck cues')).toBeInTheDocument();
+
+      // Toggle checklist inside the drawer -> progress bar updates from 0% to 50%
+      await user.click(within(drawer).getByRole('checkbox', { name: /Mic 1/ }));
+      expect(
+        screen.getByRole('progressbar', { name: '1 of 2 checklist items completed' }),
+      ).toHaveAttribute('aria-valuenow', '50');
+
+      // Escape closes drawer
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('complementary', { name: 'Goal Detail' })).not.toBeInTheDocument();
+
+      // Re-open and delete -> drawer disappears automatically
+      await user.click(screen.getByRole('button', { name: 'View Soundcheck cues' }));
+      const drawerAgain = screen.getByRole('complementary', { name: 'Goal Detail' });
+      await user.click(within(drawerAgain).getByRole('button', { name: 'Delete' }));
+      expect(screen.queryByRole('complementary', { name: 'Goal Detail' })).not.toBeInTheDocument();
+    });
   });
 });

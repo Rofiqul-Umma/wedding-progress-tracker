@@ -10,6 +10,7 @@ import { Icon } from '@presentation/components/ui/Icon';
 import { useCategoryLabel } from '@presentation/hooks/useCategoryLabel';
 import { cn, tint } from '@presentation/lib/cn';
 import { TaskActions } from './TaskActions';
+import { TaskChecklistBar } from './TaskChecklistBar';
 import { TaskDue } from './TaskDue';
 import { TaskStatusControl } from './TaskStatusControl';
 
@@ -30,10 +31,6 @@ interface TaskBoardProps {
   onDelete: (id: string) => void;
   onMove: (id: string, stage: TaskStage) => boolean;
   onOpen: (id: string) => void;
-}
-
-function byDueDate(a: Task, b: Task): number {
-  return (a.due || '9999').localeCompare(b.due || '9999') || a.id.localeCompare(b.id, 'en');
 }
 
 export function TaskBoard({
@@ -124,58 +121,69 @@ export function TaskBoard({
         </div>
       )}
       <div className="task-board-columns" data-count={stages.length}>
-        {stages.map((stage) => (
-          <section
-            key={stage}
-            id={`${boardId}-${stage}`}
-            aria-labelledby={`${boardId}-${stage}-title`}
-            tabIndex={-1}
-            className="task-board-column"
-            data-stage={stage}
-            data-drop-target={dropTarget === stage || undefined}
-            onDragOver={(event) => dragOver(event, stage)}
-            onDragLeave={(event) => leaveColumn(event, stage)}
-            onDrop={(event) => drop(event, stage)}
-          >
-            <h2 id={`${boardId}-${stage}-title`} className="task-board-heading">
-              <span className="task-board-stage-icon"><Icon name={STAGE_ICONS[stage]} size={16} /></span>
-              {t(`tasks.stage.${stage}`)}
-              <span className="task-board-count">{grouped[stage].length}</span>
-            </h2>
-            {grouped[stage].length > 0 && (
-              <ul className="task-board-cards" role="list">
-                {grouped[stage].sort(byDueDate).map((task) => (
-                  <TaskBoardCard
-                    key={task.id}
-                    task={task}
-                    stage={stage}
-                    moveId={`${boardId}-move-${task.id}`}
-                    dragging={draggingId === task.id}
-                    onOpen={() => onOpen(task.id)}
-                    onEdit={() => onEdit(task)}
-                    onDelete={() => onDelete(task.id)}
-                    onMove={(next) => move(task.id, next)}
-                    onCardDragStart={(event) => startDrag(event, task, stage, true)}
-                    onGripDragStart={(event) => {
-                      event.stopPropagation();
-                      startDrag(event, task, stage);
-                    }}
-                    onDragEnd={endDrag}
-                  />
-                ))}
-              </ul>
-            )}
-            <button
-              type="button"
-              className="task-board-add"
-              aria-label={t('tasks.board.addToStage', { stage: t(`tasks.stage.${stage}`) })}
-              onClick={() => onAdd(stage)}
+        {stages.map((stage) => {
+          const stageLabel = t(`tasks.stage.${stage}`);
+          return (
+            <section
+              key={stage}
+              id={`${boardId}-${stage}`}
+              aria-labelledby={`${boardId}-${stage}-title`}
+              tabIndex={-1}
+              className="task-board-column"
+              data-stage={stage}
+              data-drop-target={dropTarget === stage || undefined}
+              onDragOver={(event) => dragOver(event, stage)}
+              onDragLeave={(event) => leaveColumn(event, stage)}
+              onDrop={(event) => drop(event, stage)}
             >
-              <Icon name="add" size={17} />
-              {t('topbar.addTask')}
-            </button>
-          </section>
-        ))}
+              <div className="task-board-column-header">
+                <h2 id={`${boardId}-${stage}-title`} className="task-board-heading">
+                  <span className="task-board-stage-icon">
+                    <Icon name={STAGE_ICONS[stage]} size={15} />
+                  </span>
+                  <span className="truncate">{stageLabel}</span>
+                  <span className="task-board-count">{grouped[stage].length}</span>
+                </h2>
+                <button
+                  type="button"
+                  className="task-board-header-add"
+                  aria-label={t('tasks.board.addToStage', { stage: stageLabel })}
+                  title={t('tasks.board.addToStage', { stage: stageLabel })}
+                  onClick={() => onAdd(stage)}
+                >
+                  <Icon name="add" size={16} />
+                </button>
+              </div>
+              {grouped[stage].length > 0 ? (
+                <ul className="task-board-cards" role="list">
+                  {grouped[stage].map((task) => (
+                    <TaskBoardCard
+                      key={task.id}
+                      task={task}
+                      stage={stage}
+                      moveId={`${boardId}-move-${task.id}`}
+                      dragging={draggingId === task.id}
+                      onOpen={() => onOpen(task.id)}
+                      onEdit={() => onEdit(task)}
+                      onDelete={() => onDelete(task.id)}
+                      onMove={(next) => move(task.id, next)}
+                      onCardDragStart={(event) => startDrag(event, task, stage, true)}
+                      onGripDragStart={(event) => {
+                        event.stopPropagation();
+                        startDrag(event, task, stage);
+                      }}
+                      onDragEnd={endDrag}
+                    />
+                  ))}
+                </ul>
+              ) : (
+                <p className="task-board-empty">
+                  {t('tasks.board.emptyColumn', { stage: stageLabel })}
+                </p>
+              )}
+            </section>
+          );
+        })}
       </div>
     </div>
   );
@@ -226,6 +234,10 @@ function TaskBoardCard({
         onOpen();
       }}
     >
+      <div className="mb-2">
+        <TaskDue task={task} />
+      </div>
+
       <div className="task-board-card-header">
         <button
           type="button"
@@ -259,12 +271,11 @@ function TaskBoardCard({
         </span>
       </div>
 
+      <TaskChecklistBar description={task.description} className="mt-2.5" />
+
       <div className="task-board-footer">
-        <TaskDue task={task} />
-        <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-1">
-          <TaskStatusControl id={moveId} stage={stage} taskName={task.title} onMove={onMove} />
-          <TaskActions task={task} onEdit={onEdit} onDelete={onDelete} />
-        </div>
+        <TaskStatusControl id={moveId} stage={stage} taskName={task.title} onMove={onMove} />
+        <TaskActions task={task} onEdit={onEdit} onDelete={onDelete} />
       </div>
     </li>
   );

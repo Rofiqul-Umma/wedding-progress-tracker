@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { NoteFont, NoteFontSize } from '@domain/entities/types';
 import {
@@ -74,6 +74,13 @@ export function NoteFormatToolbar({
   onFontSizeChange,
 }: NoteFormatToolbarProps) {
   const { t } = useTranslation();
+  const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
   function applyTransform(transform: (state: TextSelectionState) => TextSelectionState) {
     const el = textareaRef.current;
@@ -82,7 +89,9 @@ export function NoteFormatToolbar({
     const next = transform({ value, selectionStart, selectionEnd });
     onChange(next.value);
     if (el) {
-      requestAnimationFrame(() => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
         el.focus();
         el.setSelectionRange?.(next.selectionStart, next.selectionEnd);
       });

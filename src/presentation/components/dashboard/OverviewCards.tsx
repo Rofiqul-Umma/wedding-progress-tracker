@@ -27,6 +27,11 @@ import {
 } from '@domain/services/progress';
 import { cn } from '@presentation/lib/cn';
 import countdownCalendar from './assets/countdown-calendar.webp';
+import goalTimelineCouple from './assets/goal-timeline-couple.webp';
+import budgetIllustration from './assets/overview-budget.webp';
+import guestsIllustration from './assets/overview-guests.webp';
+import seserahanIllustration from './assets/overview-seserahan.webp';
+import shoppingIllustration from './assets/overview-shopping.webp';
 
 interface CardProps {
   hero?: boolean;
@@ -35,20 +40,23 @@ interface CardProps {
   value: string;
   bar?: { value: number; color: string };
   sub: string;
+  backdropArt?: string;
   onClick?: () => void;
 }
 
-function OverviewCard({ hero, icon, label, value, bar, sub, onClick }: CardProps) {
+function OverviewCard({ hero, icon, label, value, bar, sub, backdropArt, onClick }: CardProps) {
+  const hasBackdrop = Boolean(backdropArt);
   const classes = cn(
     'flex min-w-0 flex-col gap-[9px] rounded-card border p-4 text-left shadow-sm',
     hero ? 'relative border-lime bg-lime [container-type:inline-size]' : 'border-line bg-app',
+    hasBackdrop && 'relative overflow-hidden',
     onClick && 'transition-transform hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink',
     'max-[560px]:gap-1.5 max-[560px]:p-3',
     hero ? 'max-[560px]:col-span-2' : 'max-[560px]:last:col-span-2',
   );
   const content = (
     <>
-      <div className="flex items-center gap-[9px] max-[560px]:gap-2">
+      <div className={cn('flex items-center gap-[9px] max-[560px]:gap-2', hasBackdrop && 'relative z-10')}>
         <span
           className={cn(
             'grid h-[30px] w-[30px] place-items-center rounded-[9px] max-[560px]:h-6 max-[560px]:w-6 max-[560px]:rounded-lg',
@@ -75,16 +83,22 @@ function OverviewCard({ hero, icon, label, value, bar, sub, onClick }: CardProps
           'font-extrabold leading-[1.1] tracking-tight tnum',
           hero
             ? 'relative z-10 whitespace-nowrap text-[clamp(1.25rem,15.5cqi,1.625rem)] text-on-lime'
-            : 'break-words text-[26px] max-[560px]:text-[21px] max-[360px]:text-[17px]',
+            : cn('break-words text-[26px] max-[560px]:text-[21px] max-[360px]:text-[17px]', hasBackdrop && 'relative z-10'),
         )}
       >
         {value}
       </div>
-      {bar && <ProgressBar value={bar.value} color={bar.color} height={7} />}
+      {bar && (
+        <div className={cn(hasBackdrop && 'relative z-10')}>
+          <ProgressBar value={bar.value} color={bar.color} height={7} />
+        </div>
+      )}
       <div
         className={cn(
           'mt-auto text-xs font-semibold max-[560px]:text-[11px] max-[560px]:leading-snug',
-          hero ? 'relative z-10 max-w-[calc(100%-4.75rem)] text-on-lime' : 'text-faint',
+          hero
+            ? 'relative z-10 max-w-[calc(100%-4.75rem)] text-on-lime'
+            : cn('text-faint', hasBackdrop && 'relative z-10'),
         )}
       >
         {sub}
@@ -96,6 +110,16 @@ function OverviewCard({ hero, icon, label, value, bar, sub, onClick }: CardProps
           width={400}
           height={400}
           className="pointer-events-none absolute bottom-3 right-3 h-[calc(100%-3.5rem)] max-h-[75px] w-[36%] max-w-[75px] rotate-[4deg] object-contain object-right-bottom max-[560px]:bottom-2 max-[560px]:right-4 max-[560px]:h-[calc(100%-1.5rem)]"
+        />
+      )}
+      {backdropArt && (
+        <img
+          src={backdropArt}
+          alt=""
+          width={768}
+          height={768}
+          loading="lazy"
+          className="overview-card-watermark pointer-events-none absolute -bottom-2 -right-1.5 z-0 h-[116px] w-[116px] object-contain object-right-bottom max-[560px]:-bottom-1.5 max-[560px]:-right-1 max-[560px]:h-[92px] max-[560px]:w-[92px]"
         />
       )}
     </>
@@ -172,6 +196,7 @@ export function OverviewCards() {
       value={`${budPct}%`}
       bar={{ value: budPct, color: rem < 0 ? 'var(--color-bad)' : 'var(--color-lime-2)' }}
       sub={budgetSub}
+      backdropArt={budgetIllustration}
     />,
     <OverviewCard
       key="tasks"
@@ -180,6 +205,7 @@ export function OverviewCards() {
       value={`${tasksDone(tasks)}/${tasks.length}`}
       bar={{ value: taskPct(tasks), color: 'var(--color-info)' }}
       sub={t('overview.stillOpen', { count: openTasks(tasks) })}
+      backdropArt={goalTimelineCouple}
     />,
     <OverviewCard
       key="seserahan"
@@ -188,6 +214,7 @@ export function OverviewCards() {
       value={`${sesDone(seserahan)}/${sT}`}
       bar={{ value: sesPct(seserahan), color: 'var(--color-warn)' }}
       sub={sT ? t('overview.prepared', { pct: sesPct(seserahan) }) : t('overview.noItems')}
+      backdropArt={seserahanIllustration}
     />,
     <OverviewCard
       key="shopping"
@@ -196,6 +223,7 @@ export function OverviewCards() {
       value={`${shopBought(shopping)}/${shopT}`}
       bar={{ value: shopPct(shopping), color: 'var(--color-lime-2)' }}
       sub={shopT ? t('overview.bought', { pct: shopPct(shopping) }) : t('overview.noItems')}
+      backdropArt={shoppingIllustration}
     />,
     <OverviewCard
       key="guests"
@@ -204,6 +232,7 @@ export function OverviewCards() {
       value={`${attCount}/${guests.length}`}
       bar={{ value: guestsInvitedPct(guests), color: 'var(--color-info)' }}
       sub={guestsSub}
+      backdropArt={guestsIllustration}
       onClick={() => go('guests')}
     />,
   ];
