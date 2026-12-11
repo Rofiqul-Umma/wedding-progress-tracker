@@ -14,6 +14,7 @@ import type {
   VendorItem,
 } from '@domain/entities/types';
 import { DEFAULT_NOTE_COLOR, isNoteColor } from '@domain/value-objects/noteColors';
+import { SHOP_ORDER, type ShoppingStatus } from '@domain/value-objects/status';
 import {
   DEFAULT_NOTE_FONT,
   DEFAULT_NOTE_FONT_SIZE,
@@ -148,12 +149,24 @@ export function migrate(input: unknown): PlanState {
       icon: str(i.icon),
     })),
     shopping: asObjArray(s.shopping).map((i) => {
+      const statusRaw = str(i.status);
+      const status: ShoppingStatus = (SHOP_ORDER as readonly string[]).includes(statusRaw)
+        ? (statusRaw as ShoppingStatus)
+        : 'toBuy';
       const statusUpdatedAt = positiveAmount(i.statusUpdatedAt);
       const baseItem: ShoppingItem = {
         ...(i as unknown as ShoppingItem),
         id: str(i.id) || uid(),
         name: str(i.name),
+        category: str(i.category),
+        store: str(i.store),
+        price: Math.max(0, num(i.price)),
+        qty: Math.max(1, Math.round(num(i.qty)) || 1),
+        status,
         icon: str(i.icon),
+        url: str(i.url),
+        image: str(i.image),
+        notes: str(i.notes),
       };
       if (statusUpdatedAt > 0) {
         baseItem.statusUpdatedAt = statusUpdatedAt;

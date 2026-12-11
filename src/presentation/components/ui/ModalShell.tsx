@@ -64,6 +64,7 @@ export function ModalShell({
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'Escape') {
+      e.preventDefault();
       e.stopPropagation();
       onClose();
       return;

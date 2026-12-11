@@ -4,6 +4,8 @@ import { cn } from '@presentation/lib/cn';
 interface ProgressBarProps {
   /** Fill percentage 0–100. */
   value: number;
+  /** Accessible label when the bar needs to identify what it measures. */
+  ariaLabel?: string;
   /** CSS color for the fill (accepts theme vars via arbitrary values). */
   color: string;
   /** Track height in px. */
@@ -17,6 +19,7 @@ interface ProgressBarProps {
 
 export function ProgressBar({
   value,
+  ariaLabel,
   color,
   height = 8,
   className,
@@ -40,6 +43,7 @@ export function ProgressBar({
   return (
     <div
       role="progressbar"
+      aria-label={ariaLabel}
       aria-valuenow={target}
       aria-valuemin={0}
       aria-valuemax={100}

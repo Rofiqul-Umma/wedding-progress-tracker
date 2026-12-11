@@ -74,7 +74,7 @@ export function paidShoppingItems(shopping: ShoppingItem[]): ShoppingItem[] {
 
 /** The line total of one shopping item, with the quantity clamped to one line. */
 export function shoppingLineTotal(item: ShoppingItem): number {
-  return (+item.price || 0) * Math.max(1, +item.qty || 1);
+  return Math.max(0, finite(item.price)) * Math.max(1, finite(item.qty) || 1);
 }
 
 /** Money spent on shopping: the line total of every purchased item. */

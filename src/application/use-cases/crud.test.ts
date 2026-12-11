@@ -32,6 +32,8 @@ import {
   deleteShopping,
   insertShopping,
   cycleShoppingStatus,
+  applyShoppingStatusChange,
+  prepareShoppingStatusChange,
   sortShoppingItems,
 } from './shopping';
 import { addContact, deleteContact } from './contacts';
@@ -390,6 +392,28 @@ describe('shopping use cases', () => {
     expect(s.shopping[0].status).toBe('purchased');
     s = cycleShoppingStatus(s, id);
     expect(s.shopping[0].status).toBe('toBuy');
+  });
+
+  it('sets an explicit status and only undoes the matching change, preserving other edits', () => {
+    const state = addShopping(base(), shopInput({ name: 'Place cards' }));
+    const { id } = state.shopping[0];
+    const change = prepareShoppingStatusChange(state, id, 'purchased', 1000)!;
+    const undo = { id, before: change.after, after: change.before };
+    const purchased = applyShoppingStatusChange(state, change);
+    expect(purchased.shopping[0]).toMatchObject({ status: 'purchased', statusUpdatedAt: 1000 });
+    expect(prepareShoppingStatusChange(purchased, id, 'purchased')).toBeNull();
+
+    const edited = updateShopping(purchased, id, { notes: 'Ask about paper stock.' });
+    const restored = applyShoppingStatusChange(edited, undo);
+    expect(restored.shopping[0]).toMatchObject({ status: 'toBuy', notes: 'Ask about paper stock.' });
+    expect(restored.shopping[0].statusUpdatedAt).toBeUndefined();
+    expect('statusUpdatedAt' in restored.shopping[0]).toBe(false);
+
+    const reordered = updateShopping(purchased, id, { status: 'ordered' }, 2000);
+    const laterPurchase = updateShopping(reordered, id, { status: 'purchased' }, 3000);
+    expect(applyShoppingStatusChange(laterPurchase, undo)).toBe(laterPurchase);
+    const removed = deleteShopping(purchased, id).state;
+    expect(applyShoppingStatusChange(removed, undo)).toBe(removed);
   });
 
   it('deletes then restores an item at its original index (undo)', () => {

@@ -6,6 +6,7 @@ import { TaskDetail } from '@presentation/components/dashboard/TaskDetail';
 import { Button } from '@presentation/components/ui/Button';
 import { Icon } from '@presentation/components/ui/Icon';
 import { ModalShell } from '@presentation/components/ui/ModalShell';
+import { hasActiveOverlay } from '@presentation/lib/overlayStack';
 import { TaskStatusControl } from './TaskStatusControl';
 
 interface TaskDetailDrawerProps {
@@ -29,7 +30,7 @@ export function TaskDetailDrawer({ task, mode, onClose, onMove, onEdit, onDelete
   useEffect(() => {
     if (mode !== 'split') return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) onClose();
+      if (event.key === 'Escape' && !event.defaultPrevented && !hasActiveOverlay()) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

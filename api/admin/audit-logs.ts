@@ -1,5 +1,5 @@
 import { listFirestoreDocs } from '../_lib/firebaseAdmin.js';
-import { createDualHandler } from '../_lib/pushFormat.js';
+import { createDualHandler } from '../_lib/http.js';
 import { jsonResponse, requireAdminAuth } from './_auth.js';
 import type { AdminAuditAction, AdminAuditEntry, ManagedUser } from '../../src/domain/entities/user';
 

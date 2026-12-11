@@ -13,7 +13,6 @@ import { useFormat } from '@presentation/hooks/useFormat';
 import { useOpenAdd } from '@presentation/hooks/useOpenAdd';
 import {
   sesDone,
-  shopBought,
   attendingPax,
   guestsAttendingCount,
   guestsDeclinedCount,
@@ -80,10 +79,7 @@ export function Topbar() {
       break;
     case 'shopping':
       title = t('topbar.shoppingTitle');
-      sub = t('topbar.shoppingSub', {
-        bought: shopBought(state.shopping),
-        total: state.shopping.length,
-      });
+      sub = '';
       addLabel = t('topbar.addShopping');
       break;
     case 'seserahan':

@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import { handleRegisterRequest } from '../../../api/auth/register';
 import { handleRecordLoginRequest } from '../../../api/auth/record-login';
-import { handleAdminUsersRequest } from '../../../api/admin/users';
+import adminUsersDualHandler, { handleAdminUsersRequest } from '../../../api/admin/users';
 import { handleAdminUserByUidRequest } from '../../../api/admin/users/[uid]';
 import { handleRoomNotifyRequest } from '../../../api/room-notify';
 import { toFirestoreFields } from '../../../api/_lib/firebaseAdmin';
+import { createDualHandler, type VercelNodeRes } from '../../../api/_lib/http';
 
 const PROJECT_ID = 'evermore-test-proj';
 
@@ -596,5 +597,103 @@ describe('Auth & Admin API handlers', () => {
     );
     expect(deletedRes.status).toBe(403);
     expect(store.profiles.has('deleted-profile-user')).toBe(false);
+  });
+
+  it('handles Vercel Node-style (req, res) invocations on /api/admin/users via createDualHandler', async () => {
+    const createMockNodeRes = () => {
+      let statusCode = 0;
+      const headers: Record<string, string> = {};
+      let bodyText = '';
+      const res: VercelNodeRes = {
+        status(code) {
+          statusCode = code;
+          return res;
+        },
+        setHeader(name, value) {
+          headers[name.toLowerCase()] = value;
+        },
+        send(body) {
+          bodyText = body;
+        },
+      };
+      return {
+        res,
+        read: () => ({ statusCode, headers, body: JSON.parse(bodyText) as Record<string, unknown> }),
+      };
+    };
+
+    const unauthMock = createMockNodeRes();
+    await adminUsersDualHandler(
+      { method: 'GET', url: '/api/admin/users', headers: {} },
+      unauthMock.res,
+    );
+    const unauthOut = unauthMock.read();
+    expect(unauthOut.statusCode).toBe(401);
+    expect(unauthOut.headers['content-type']).toContain('application/json');
+    expect(unauthOut.body).toEqual({ ok: false, error: 'Missing Authorization Bearer token' });
+
+    const store: FakeStore = {
+      authUsers: new Map([
+        ['admin-1', { uid: 'admin-1', email: 'admin@evermore.app', displayName: 'Admin', disabled: false }],
+        ['user-1', { uid: 'user-1', email: 'partner@evermore.app', displayName: 'Partner', disabled: false }],
+      ]),
+      profiles: new Map([
+        [
+          'admin-1',
+          {
+            uid: 'admin-1',
+            email: 'admin@evermore.app',
+            displayName: 'Admin',
+            role: 'admin',
+            status: 'active',
+            createdAt: '2026-10-01T00:00:00Z',
+            updatedAt: '2026-10-01T00:00:00Z',
+          },
+        ],
+        [
+          'user-1',
+          {
+            uid: 'user-1',
+            email: 'partner@evermore.app',
+            displayName: 'Partner',
+            role: 'user',
+            status: 'pending',
+            createdAt: '2026-10-02T00:00:00Z',
+            updatedAt: '2026-10-02T00:00:00Z',
+          },
+        ],
+      ]),
+      auditLogs: [],
+    };
+    const fakeFetch = createFakeFetch(store);
+    const adminToken = await signIdToken({
+      sub: 'admin-1',
+      email: 'admin@evermore.app',
+      role: 'admin',
+      status: 'active',
+    });
+
+    const nodeHandler = createDualHandler((req) => handleAdminUsersRequest(req, fakeFetch));
+    const listMock = createMockNodeRes();
+    await nodeHandler(
+      {
+        method: 'GET',
+        url: '/api/admin/users',
+        headers: { authorization: `Bearer ${adminToken}` },
+      },
+      listMock.res,
+    );
+    const listOut = listMock.read();
+    expect(listOut.statusCode).toBe(200);
+    expect(listOut.body.ok).toBe(true);
+    expect(listOut.body.users).toHaveLength(2);
+    expect(listOut.body.summary).toEqual({
+      total: 2,
+      pending: 1,
+      active: 1,
+      disabled: 0,
+      rejected: 0,
+      admins: 1,
+    });
   });
 });

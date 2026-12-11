@@ -16,6 +16,7 @@ import {
   vendorsPaid,
   vendorItemsTotal,
   effectiveVendorCost,
+  shoppingLineTotal,
   shoppingPaid,
   shoppingTotal,
   seserahanCost,
@@ -379,5 +380,17 @@ describe('budget service', () => {
     ] as unknown as SeserahanItem[];
     expect(seserahanTotal(seserahan)).toBe(460);
     expect(seserahanTotal([])).toBe(0);
+  });
+
+  it('clamps negative and non-finite shopping prices to 0 across line total, paid, and total', () => {
+    const shopping = [
+      { price: -50, qty: 2, status: 'purchased' },
+      { price: NaN, qty: 3, status: 'purchased' },
+      { price: 40, qty: 2, status: 'purchased' },
+    ] as unknown as ShoppingItem[];
+    expect(shoppingLineTotal(shopping[0])).toBe(0);
+    expect(shoppingLineTotal(shopping[1])).toBe(0);
+    expect(shoppingPaid(shopping)).toBe(80);
+    expect(shoppingTotal(shopping)).toBe(80);
   });
 });

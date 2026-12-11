@@ -1,5 +1,5 @@
 import { getFirestoreDoc, sendAdminPasswordReset } from '../../../_lib/firebaseAdmin.js';
-import { createDualHandler } from '../../../_lib/pushFormat.js';
+import { createDualHandler } from '../../../_lib/http.js';
 import { jsonResponse, mapUserProfileDoc, requireAdminAuth, writeAuditLog } from '../../_auth.js';
 
 function extractUid(requestUrl: string): string | null {

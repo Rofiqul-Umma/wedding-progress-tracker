@@ -1,5 +1,5 @@
 import type { PlanState, ShoppingItem } from '@domain/entities/types';
-import { nextShoppingStatus } from '@domain/value-objects/status';
+import { nextShoppingStatus, type ShoppingStatus } from '@domain/value-objects/status';
 import { shoppingLineTotal } from '@domain/services/budget';
 import { addTo, insertInto, removeFrom } from './_collection';
 import { uid } from './id';
@@ -57,6 +57,47 @@ export function updateShopping(
     shopping: state.shopping.map((i) =>
       i.id === id ? { ...i, ...nextPatch } : i,
     ),
+  };
+}
+
+type ShoppingStatusSnapshot = Pick<ShoppingItem, 'status' | 'statusUpdatedAt'>;
+
+export interface ShoppingStatusChange {
+  id: string;
+  before: ShoppingStatusSnapshot;
+  after: ShoppingStatusSnapshot;
+}
+
+export function prepareShoppingStatusChange(
+  state: PlanState,
+  id: string,
+  status: ShoppingStatus,
+  now = Date.now(),
+): ShoppingStatusChange | null {
+  const item = state.shopping.find((item) => item.id === id);
+  if (!item || item.status === status) return null;
+  return {
+    id,
+    before: { status: item.status, statusUpdatedAt: item.statusUpdatedAt },
+    after: { status, statusUpdatedAt: nextStatusTimestamp(state.shopping, now) },
+  };
+}
+
+export function applyShoppingStatusChange(
+  state: PlanState,
+  { id, before, after }: ShoppingStatusChange,
+): PlanState {
+  const item = state.shopping.find((item) => item.id === id);
+  if (item?.status !== before.status || item.statusUpdatedAt !== before.statusUpdatedAt) return state;
+  return {
+    ...state,
+    shopping: state.shopping.map((item) => {
+      if (item.id !== id) return item;
+      const next: ShoppingItem = { ...item, status: after.status };
+      if (after.statusUpdatedAt !== undefined) next.statusUpdatedAt = after.statusUpdatedAt;
+      else delete next.statusUpdatedAt;
+      return next;
+    }),
   };
 }
 

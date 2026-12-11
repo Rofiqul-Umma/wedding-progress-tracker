@@ -6,7 +6,7 @@ import {
   setFirestoreDoc,
   updateAuthUser,
 } from '../../_lib/firebaseAdmin.js';
-import { createDualHandler } from '../../_lib/pushFormat.js';
+import { createDualHandler } from '../../_lib/http.js';
 import { jsonResponse, mapUserProfileDoc, requireAdminAuth, writeAuditLog } from '../_auth.js';
 import { validateDisplayName } from '../../../src/application/use-cases/authValidation.js';
 import { canChangeRole, canChangeStatus, canDeleteUser } from '../../../src/application/use-cases/userManagement.js';

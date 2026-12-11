@@ -5,6 +5,10 @@
  */
 const stack: HTMLElement[] = [];
 
+export function hasActiveOverlay(): boolean {
+  return stack.length > 0;
+}
+
 export function acquireOverlayLayer(layer: HTMLElement | null): () => void {
   const shell = typeof document !== 'undefined' ? document.getElementById('app-shell') : null;
   if (layer) {

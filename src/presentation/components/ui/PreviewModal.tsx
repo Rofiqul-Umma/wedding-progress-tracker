@@ -8,6 +8,7 @@ import { Chip, type ChipVariant } from './Chip';
 import { Avatar } from './Avatar';
 import { Check } from './Check';
 import { TaskDetail } from '@presentation/components/dashboard/TaskDetail';
+import { ShoppingItemDetails } from '@presentation/components/shopping/ShoppingItemDetails';
 import { FormattedNoteContent } from '@presentation/components/notes/FormattedNoteContent';
 import { usePlan } from '@presentation/state/PlanStore';
 import { useNav } from '@presentation/state/NavStore';
@@ -29,12 +30,10 @@ import {
   RSVP_CHIP_VARIANT,
   type VendorStatus,
   type SeserahanStatus,
-  type ShoppingStatus,
 } from '@domain/value-objects/status';
 import type {
   Guest,
   Vendor,
-  ShoppingItem,
   SeserahanItem,
   StickyNote,
 } from '@domain/entities/types';
@@ -47,11 +46,6 @@ const VENDOR_CHIP: Record<VendorStatus, ChipVariant> = {
   deposit: 'warn',
   booked: 'lime',
   inquiry: 'gray',
-};
-const SHOP_CHIP: Record<ShoppingStatus, ChipVariant> = {
-  toBuy: 'gray',
-  ordered: 'warn',
-  purchased: 'lime',
 };
 const SES_CHIP: Record<SeserahanStatus, ChipVariant> = {
   pending: 'gray',
@@ -239,86 +233,6 @@ function VendorBody({
         </Field>
       )}
       <Notes label={t('forms.vendor.notes')} value={v.notes} />
-    </>
-  );
-}
-
-function ShoppingBody({
-  item,
-  onViewImage,
-  t,
-  money,
-}: {
-  item: ShoppingItem;
-  onViewImage: (src: string, alt: string) => void;
-  t: TFunction;
-  money: Money;
-}) {
-  const qty = Math.max(1, +item.qty || 1);
-  const lineTotal = (+item.price || 0) * qty;
-  return (
-    <>
-      <Header
-        eyebrow={t('entity.shopping')}
-        category={item.category}
-        title={item.name}
-        icon={item.icon}
-      />
-      {item.image && (
-        <button
-          type="button"
-          onClick={() => onViewImage(item.image, item.name)}
-          className="mb-4 block w-full"
-        >
-          <img
-            src={item.image}
-            alt={item.name}
-            className="max-h-48 w-full rounded-xl border border-line-2 object-cover"
-          />
-        </button>
-      )}
-      <Field label={t('forms.shopping.status')}>
-        <span>
-          <Chip variant={SHOP_CHIP[item.status]} dot>
-            {t(`status.shop.${item.status}`)}
-          </Chip>
-        </span>
-      </Field>
-      <div className="grid grid-cols-2 gap-3.5">
-        <Field label={t('forms.shopping.category')}>
-          <span className="text-[13.5px] font-semibold">
-            {categoryLabel(item.category, t) || '—'}
-          </span>
-        </Field>
-        <Field label={t('forms.shopping.store')}>
-          <span className="text-[13.5px] font-semibold">{item.store || '—'}</span>
-        </Field>
-        <Field label={t('forms.shopping.price')}>
-          <span className="text-[13.5px] font-semibold tnum">{money(+item.price || 0)}</span>
-        </Field>
-        <Field label={t('forms.shopping.qty')}>
-          <span className="text-[13.5px] font-semibold tnum">{qty}</span>
-        </Field>
-      </div>
-      {lineTotal > 0 && (
-        <Field label={t('preview.total')}>
-          <span className="text-[15px] font-extrabold tnum">{money(lineTotal)}</span>
-        </Field>
-      )}
-      {item.url && safeExternalUrl(item.url) && (
-        <Field label={t('forms.shopping.url')}>
-          <a
-            href={safeExternalUrl(item.url)!}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1.5 truncate text-[13.5px] font-semibold text-info hover:underline"
-          >
-            <Icon name="link" size={16} />
-            <span className="truncate">{item.url}</span>
-          </a>
-        </Field>
-      )}
-      <Notes label={t('forms.shopping.notes')} value={item.notes} />
     </>
   );
 }
@@ -679,7 +593,12 @@ export function PreviewModal() {
   } else if (preview.kind === 'shopping') {
     const item = state.shopping.find((x) => x.id === preview.id);
     if (!item) return null;
-    body = <ShoppingBody item={item} onViewImage={openImage} t={t} money={money} />;
+    body = (
+      <>
+        <Header eyebrow={t('entity.shopping')} category={item.category} title={item.name} icon={item.icon} />
+        <ShoppingItemDetails item={item} />
+      </>
+    );
     onEdit = () => editAndClose(() => openForm(shoppingForm(item)));
     onDelete = () => deleteAndClose(() => deleteShopping(item.id));
   } else if (preview.kind === 'guest') {

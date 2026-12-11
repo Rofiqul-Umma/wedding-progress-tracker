@@ -9,7 +9,7 @@ import {
   setFirestoreDoc,
   updateAuthUser,
 } from '../_lib/firebaseAdmin.js';
-import { createDualHandler } from '../_lib/pushFormat.js';
+import { createDualHandler } from '../_lib/http.js';
 import { jsonResponse } from '../admin/_auth.js';
 import {
   normalizeEmail,

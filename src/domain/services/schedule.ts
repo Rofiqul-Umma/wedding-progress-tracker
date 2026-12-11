@@ -1,5 +1,5 @@
 import type { BudgetItem, Task, Wedding } from '@domain/entities/types';
-import { taskStage } from '@domain/value-objects/taskStage';
+import { taskStage } from '../value-objects/taskStage.js';
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 

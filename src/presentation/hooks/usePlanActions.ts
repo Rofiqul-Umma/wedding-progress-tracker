@@ -17,8 +17,9 @@ import {
   toggleSeserahanContent,
 } from '@application/use-cases/seserahan';
 import {
-  cycleShoppingStatus,
+  applyShoppingStatusChange,
   deleteShopping,
+  prepareShoppingStatusChange,
 } from '@application/use-cases/shopping';
 import { deleteVendor } from '@application/use-cases/vendors';
 import { deleteContact } from '@application/use-cases/contacts';
@@ -49,7 +50,7 @@ import {
 import {
   nextRsvpStatus,
   nextSeserahanStatus,
-  nextShoppingStatus,
+  type ShoppingStatus,
 } from '@domain/value-objects/status';
 import type { NoteColor, PlanCollectionKey, PlanState } from '@domain/entities/types';
 import { taskStage, type TaskStage } from '@domain/value-objects/taskStage';
@@ -120,13 +121,21 @@ export function usePlanActions() {
     setState((s) => toggleSeserahanContent(s, itemId, contentId));
   }
 
-  function cycleShopping(id: string) {
-    const item = state.shopping.find((x) => x.id === id);
-    setState((s) => cycleShoppingStatus(s, id));
-    if (item) {
-      const next = nextShoppingStatus(item.status);
-      toast(t('shopping.advanced', { name: item.name, status: t(`status.shop.${next}`) }));
-    }
+  function changeShoppingStatus(id: string, status: ShoppingStatus) {
+    const change = prepareShoppingStatusChange(state, id, status);
+    const item = state.shopping.find((item) => item.id === id);
+    if (!change || !item) return false;
+
+    setState((s) => applyShoppingStatusChange(s, change));
+    toast(t('shopping.advanced', { name: item.name, status: t(`status.shop.${status}`) }), {
+      action: t('toast.undo'),
+      onAction: () => setState((s) => applyShoppingStatusChange(s, {
+        id,
+        before: change.after,
+        after: change.before,
+      })),
+    });
+    return true;
   }
 
   function softDelete<T extends { id: string }>(
@@ -315,7 +324,7 @@ export function usePlanActions() {
     togglePaid,
     cycleSeserahan,
     toggleSeserahanContent: toggleSeserahanContentAction,
-    cycleShopping,
+    changeShoppingStatus,
     deleteVendor: deleteVendorAction,
     deleteBudget: deleteBudgetAction,
     deleteTask: deleteTaskAction,

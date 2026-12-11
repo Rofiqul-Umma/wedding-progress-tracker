@@ -8,7 +8,7 @@ import {
   setFirestoreDoc,
   updateAuthUser,
 } from '../_lib/firebaseAdmin.js';
-import { createDualHandler } from '../_lib/pushFormat.js';
+import { createDualHandler } from '../_lib/http.js';
 import { jsonResponse, mapUserProfileDoc, requireAdminAuth, writeAuditLog } from './_auth.js';
 import {
   normalizeEmail,

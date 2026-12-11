@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, EmptyRow } from '@presentation/components/ui/EmptyState';
 import { Select } from '@presentation/components/ui/Select';
@@ -15,6 +15,7 @@ import { useSearchMatch } from '@presentation/state/NavStore';
 import { useUi } from '@presentation/state/UiStore';
 import { useForms } from '@presentation/hooks/useForms';
 import { usePlanActions } from '@presentation/hooks/usePlanActions';
+import { useWorkspaceWidth } from '@presentation/hooks/useWorkspaceWidth';
 import {
   useCategoryLabel,
   useCategoryFilterOptions,
@@ -64,33 +65,17 @@ export function TasksPage() {
   const [filters, setFilters] = useState(DEFAULT_TASK_FILTERS);
   const { status: filter, sort: sortBy, category: categoryFilter } = filters;
   const [drawerTaskId, setDrawerTaskId] = useState<string | null>(null);
-  const [workspaceWidth, setWorkspaceWidth] = useState(0);
+  const hasTasks = state.tasks.length > 0;
+  const { ref: workspaceRef, width: workspaceWidth } = useWorkspaceWidth(hasTasks);
   const compact = workspaceWidth > 0 && workspaceWidth <= COMPACT_WORKSPACE_WIDTH;
   const desktop = workspaceWidth > COMPACT_WORKSPACE_WIDTH;
   const splitDrawer = workspaceWidth >= SPLIT_TASK_WORKSPACE_WIDTH;
-  const workspaceRef = useRef<HTMLDivElement>(null);
   const statusFilterRef = useRef<HTMLSelectElement>(null);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
-  const hasTasks = state.tasks.length > 0;
   const categoryOptions = useCategoryFilterOptions(
     'task',
     state.tasks.map((task) => task.cat),
   );
-
-  // The shell's gutters and safe-area insets are already outside this box.
-  useLayoutEffect(() => {
-    const workspace = workspaceRef.current;
-    if (!workspace) return;
-    const measure = () => setWorkspaceWidth(workspace.getBoundingClientRect().width);
-    measure();
-    if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', measure);
-      return () => window.removeEventListener('resize', measure);
-    }
-    const observer = new ResizeObserver(measure);
-    observer.observe(workspace);
-    return () => observer.disconnect();
-  }, [hasTasks]);
 
   const viewOptions = TASK_VIEWS.map((option) => ({
     value: option,

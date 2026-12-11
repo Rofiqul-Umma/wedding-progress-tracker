@@ -395,6 +395,41 @@ describe('migrate', () => {
     expect('statusUpdatedAt' in s.shopping[2]).toBe(false);
   });
 
+  it('normalizes invalid or missing shopping status, negative price, qty, and string fields', () => {
+    const s = migrate({
+      shopping: [
+        { id: 's1', name: 'Partial' },
+        { id: 's2', name: 'Negative', price: -25, qty: 0, status: 'bogus', category: 123, store: null },
+      ],
+    });
+    expect(s.shopping[0]).toMatchObject({
+      id: 's1',
+      name: 'Partial',
+      category: '',
+      store: '',
+      price: 0,
+      qty: 1,
+      status: 'toBuy',
+      icon: '',
+      url: '',
+      image: '',
+      notes: '',
+    });
+    expect(s.shopping[1]).toMatchObject({
+      id: 's2',
+      name: 'Negative',
+      category: '',
+      store: '',
+      price: 0,
+      qty: 1,
+      status: 'toBuy',
+      icon: '',
+      url: '',
+      image: '',
+      notes: '',
+    });
+  });
+
   it('preserves valid non-default note typography and drops default or invalid values', () => {
     const s = migrate({
       notes: [
